@@ -1,0 +1,60 @@
+[project]
+name = "regintel"
+version = "0.1.0"
+description = "Autonomous Regulatory Intelligence Platform — Phase 4 onboarding slice"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "pydantic>=2.10.0",
+    "pyyaml>=6.0.2",
+    "httpx>=0.28.0",
+    "pymupdf>=1.25.0",
+    "psycopg[binary]>=3.2.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "jsonschema>=4.23.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+regintel = "regintel.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+regintel = ["py.typed", "contracts/*.json", "contracts/*.yaml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["src/regintel/contracts/artifacts.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "live: opt-in live-network smoke (deselect with -m 'not live')",
+]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["regintel"]
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false

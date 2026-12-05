@@ -1,0 +1,55 @@
+"""Process configuration. Production and the dev mock share this code."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+def repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    object_store_url: str
+    agent_runtime: str
+    history_mode: str
+    live_http: bool
+    allow_demo_key: bool
+    egress: str
+    operator: str
+    fixtures_dir: Path
+    specs_dir: Path
+    policy_path: Path
+
+    @property
+    def fixture_mode(self) -> bool:
+        return not self.live_http
+
+
+def load_settings() -> Settings:
+    root = repo_root()
+    history = os.environ.get("REGINTEL_HISTORY_MODE", "sample")
+    live = os.environ.get("REGINTEL_LIVE_HTTP", "0") == "1"
+    # DEMO_KEY is refused unless a mock run opts in. Sample history alone is not enough:
+    # the flag must be set, which the fixture CLI does and production config does not.
+    allow_demo = os.environ.get("REGINTEL_ALLOW_DEMO_KEY", "0") == "1"
+    return Settings(
+        database_url=os.environ.get(
+            "DATABASE_URL",
+            "postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel",
+        ),
+        object_store_url=os.environ.get("OBJECT_STORE_URL", f"file://{root / '.data' / 'objects'}"),
+        agent_runtime=os.environ.get("AGENT_RUNTIME", "fixture"),
+        history_mode=history,
+        live_http=live,
+        allow_demo_key=allow_demo,
+        egress=os.environ.get("REGINTEL_EGRESS", "box"),
+        operator=os.environ.get("REGINTEL_OPERATOR", "local"),
+        fixtures_dir=Path(os.environ.get("REGINTEL_FIXTURES", str(root / "samples"))),
+        specs_dir=Path(os.environ.get("REGINTEL_SPECS", str(root / "specs" / "fcc"))),
+        policy_path=Path(os.environ.get("REGINTEL_POLICY", str(root / "policy" / "autonomy_policy.yaml"))),
+    )

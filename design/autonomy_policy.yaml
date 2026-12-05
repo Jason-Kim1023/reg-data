@@ -1,0 +1,109 @@
+# autonomy_policy.yaml — decides, per gate, whether the onboarding loop proceeds on its own (auto)
+# or parks the step in waiting_approval (human). Evaluated by workflow/gates.py at every gate.
+# Precedence: hard_rules > per-gate overrides (connector type, change size) > gate default.
+policy_version: "1.0.0"
+active_profile: pilot
+
+hard_rules:            # never promotable, in any profile
+  - id: no_access_bypass
+    when: "access_barrier in [captcha, login_required, explicit_access_control, tos_prohibits]"
+    decision: block           # -> BLOCKED_NEEDS_HUMAN; the agent stops, does not try another route
+  - id: no_write_methods
+    when: "any(m not in [GET, HEAD] for m in spec.access.allowed_methods)"
+    decision: block
+  - id: large_schema_change
+    when: "change_size == large"
+    decision: human           # new/modified shared concept or relationship (ladder 3-5)
+  - id: destructive_migration
+    when: "migration.backward_compatible == false"
+    decision: human
+  - id: new_jurisdiction_pii
+    when: "jurisdiction.data_protection_regime != 'none' and jurisdiction.first_source"
+    decision: human
+  - id: egress_blocked           # Phase 3: Akamai 403 on apps.fcc.gov / www.fcc.gov from the box
+    when: "any(b.status in [401, 403] and b.egress == 'vm' for b in spec.access.observed_barriers)"
+    decision: block           # treated as access control: stop, flag, write a CoverageReport gap; never rotate IPs, spoof clients, or otherwise evade a WAF/403
+  - id: no_crafted_internal_rpc  # Phase 3: ServiceNow widget RPC accepts arbitrary table/filter
+    when: "spec.fetch.request uses internal endpoints with parameters the public UI never sends"
+    decision: block           # never: no custom widget table/filter/fields, no Table API, no login
+
+repair:
+  max_repairs_per_stage: {pilot: 3, mature: 5}
+  max_repairs_per_run: {pilot: 8, mature: 12}
+  backoff_seconds: [60, 300, 1800]
+  on_exhausted: PARKED           # escalate: open human task with all failing reports attached
+  same_failure_twice: escalate   # identical failing check signature twice in a row -> stop early
+
+profiles:
+  pilot:
+    gates:
+      discovery_review:        {default: human}
+      access_policy:           {default: auto, overrides: {fetch_mode.browser: human}}
+      spec_acceptance:         {default: human, overrides: {connector.bulk_file: auto_if_validator_pass}}
+      schema_change:           {small: auto, medium: human_quick, large: human}
+      integration_package:     {default: auto_if_validator_pass, overrides: {template.custom_plugin: human}}
+      sandbox_to_shadow:       {default: auto_if_validator_pass}
+      shadow_to_production:    {default: human}
+      entity_merge:            {exact_identifier: auto, scored: human, llm_adjudicated: human}  # affiliates: affiliated_with only, never same_as
+      drift_reentry:           {info: auto, warn: auto, breaking: human}
+      document_extract:        {default: auto_if_validator_pass}
+      document_vision_fallback: {default: auto}   # hard pages only; every call is audited
+      backfill_start:          {default: human}   # confirm start of a full_history run; mode itself is not optional in prod
+    human_quick_sla_hours: 24          # medium change: one-click sign-off, reminder after SLA
+  mature:                               # example end-state after promotion, not the starting point
+    gates:
+      discovery_review:        {default: auto_if_validator_pass}
+      access_policy:           {default: auto, overrides: {fetch_mode.browser: auto_if_validator_pass}}
+      spec_acceptance:         {default: auto_if_validator_pass}
+      schema_change:           {small: auto, medium: auto_if_validator_pass, large: human}
+      integration_package:     {default: auto_if_validator_pass, overrides: {template.custom_plugin: human}}
+      sandbox_to_shadow:       {default: auto_if_validator_pass}
+      shadow_to_production:    {default: auto_if_validator_pass, overrides: {connector.browser: human_quick}}
+      entity_merge:            {exact_identifier: auto, scored: auto_if_score_ge_0_97, llm_adjudicated: human}
+      drift_reentry:           {info: auto, warn: auto, breaking: auto_if_validator_pass}
+      document_extract:        {default: auto_if_validator_pass}
+      document_vision_fallback: {default: auto}
+      backfill_start:          {default: auto}
+    human_quick_sla_hours: 8
+
+robots:                # decided 5 Dec 2026: default is respect; an override is never implied
+  default: respect       # disallow_all / restrictive robots.txt → do not fetch unless an approved override exists
+  override:
+    requires: [approver, approved_at, reason]
+    also_requires: [stricter_rate_limit, request_logging]
+    approved:
+      - source_key: fcc.icfs
+        scope_key: icfs.sat
+        approver: Jason
+        approved_at: "2026-12-05"
+        reason: "public regulatory records, UI-equivalent access only"
+        max_requests_per_min: 6
+        max_concurrency: 1
+        min_delay_ms: 10000
+        allowed: "page views the public UI itself performs, plus exhibit downloads; replay of UI-issued widget calls only"
+        denied: "custom table/filter/fields on the widget RPC; /api/now/table; login; CSV/Excel list.do exports"
+
+history:               # decided 5 Dec 2026
+  mock: sample           # small fixture / bounded slice; same workflow, sample_limit on the checkpoint
+  production:
+    official_archive: full_history                 # ULS microwave, ECFS 23-320
+    otherwise: reachable_plus_gap_report           # ELS, ICFS: load what is legitimately reachable; emit CoverageReport
+  coverage_report: required_when_gaps_or_reachable_mode
+
+
+promotion:             # human -> auto, per (gate, connector_type), measured from workflow.gate_metric
+  window: last_90_days
+  promote_when:
+    min_decisions: 20                    # human decisions on this gate+connector type
+    validator_agreement_gte: 0.95        # validator verdict == human verdict
+    approved_unedited_rate_gte: 0.90     # human approved the artifact without edits
+    production_incidents: 0              # incidents traced to artifacts passed by this gate
+    min_distinct_sources: 3
+  steps: [human, human_quick, auto_if_validator_pass, auto]   # promote one step at a time
+  requires_signoff: true                 # Jason (or delegate) confirms each promotion; logged as an ADR
+  shadow_period_days: 14                 # after promotion, a human samples 10% of auto decisions
+  sample_rate_after_promotion: 0.10
+demotion:
+  on_incident: drop_two_steps            # any production incident caused by an auto decision
+  on_agreement_below: {threshold: 0.90, action: drop_one_step}
+  on_policy_change: reset_to_profile_default

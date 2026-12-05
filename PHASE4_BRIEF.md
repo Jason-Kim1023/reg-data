@@ -1,0 +1,143 @@
+# Phase 4 brief — minimal end-to-end slice
+
+For a coding agent working in **https://github.com/Jason-Kim1023/reg-data**. Design-only files already live on the box at `/workspace/regintel/design/`. **Do not push to GitHub** unless Jason explicitly asks.
+
+Status as of 5 Dec 2026, America/New_York. Phase 3 decisions are settled (see the Phase 3 Page). This brief is the build plan for the first running slice.
+
+## Goal
+
+Stand up the modular monolith far enough that a single `onboard(target)` path can:
+
+1. Ingest a **sample** of ULS microwave (bulk files) into bitemporal canonical tables.
+2. Ingest ECFS docket **23-320** non-express filings plus **FCC-issued** PDFs on `docs.fcc.gov`, and store versioned Markdown in Postgres.
+3. Load ICFS SAT from **fixtures** plus a short, logged, UI-equivalent crawl under the recorded robots override, and extract the two saved exhibits.
+4. Resolve exact-FRN parties automatically; queue name-only matches; record **affiliates as `affiliated_with`, never `same_as`**.
+5. Answer one cited question from `document_text_chunk` without fetching the original PDF.
+
+The dev mock uses `history_mode=sample`. Production later uses `full_history` for ULS and ECFS, and `reachable_plus_gap_report` for ICFS (and ELS, once un-parked). ELS is **out of this slice**.
+
+## Slice scope
+
+| Source | In the mock / this slice? | What to build |
+|---|---|---|
+| ULS microwave (`uls.microwave`) | Yes | `bulk_file` template; sample of `l_micro.zip` / a daily delta; resumable backfill |
+| ECFS 23-320 (`ecfs.docket.23-320`) | Yes | `rest_paged` + `document_harvest`; 577 non-express filings; FCC-issued PDFs on `docs.fcc.gov` |
+| ICFS SAT (`icfs.sat`) | Yes | `custom_plugin` / browser mode; fixtures + slow UI-equivalent crawl; exhibit GETs |
+| ELS Part 5 (`els.part5`) | **No — parked** | Keep `els_part5.spec.yaml` in the repo as `status: parked`. `onboard(fcc.els)` must exit parked and make **no** live fetches |
+
+Out of this slice: live ELS crawling; ECFS filer-upload PDFs on `www.fcc.gov/ecfs/document` (stance: `access_pending` — re-test from the VM, then harvest or write a gap; never evade); OCR at scale (the engine is installed, but no tested document needed it); a full embedding bake-off; Temporal.
+
+## Stack
+
+- Python 3.12+, uv, ruff, typ checking (mypy or pyright)
+- FastAPI + a small review-console later (API-only is fine for this slice)
+- PostgreSQL 17 + pgvector + pg_trgm + btree_gist; SQLAlchemy 2 + Alembic
+- Pydantic v2 contracts
+- Postgres-native orchestration (`workflow_run` / `workflow_step` / `job`, `SKIP LOCKED`); Orchestrator port, no Temporal
+- httpx / polars for bulk; Playwright in a container for ICFS
+- Document extract: pymupdf + docling (native), **ocrmypdf + Tesseract in the image now**, Grok vision as audited fallback
+- Object storage: S3 API (MinIO in the mock)
+- Agents: `AgentRunner` port — `FixtureRunner` in CI, `XAIAPIRunner` / `GrokCLIRunner` when configured. Do not invent Grok CLI flags that have not been verified.
+
+## What to port from `/workspace/regintel/design`
+
+Copy these files into the repo and treat them as the source of truth for v1. Do not “improve” policy or access rules while porting.
+
+| File | Goes to (suggested) | Notes |
+|---|---|---|
+| `schema.sql` | `migrations/` baseline (Alembic from this DDL) | 67 tables, 14 schemas. Includes `registry.robots_override`, `registry.access_observation`, `quality.coverage_report`, document text tables, `workflow.backfill_checkpoint` |
+| `artifacts.py` | `src/regintel/contracts/artifacts.py` | 15 artifact models including `CoverageReport`; `AutonomyPolicy` with `robots` |
+| `artifacts.schema.json` | `src/regintel/contracts/` (CI artifact) | Regenerated from the Pydantic models |
+| `source_spec.schema.yaml` | `src/regintel/contracts/` | JSON Schema for specs |
+| `uls_microwave.spec.yaml` | `specs/fcc/` | `status: active`; `production_mode: full_history` |
+| `ecfs_docket.spec.yaml` | `specs/fcc/` | `status: active`; secret ref; `docs.fcc.gov` in scope; filer uploads `access_pending` |
+| `icfs_sat.spec.yaml` | `specs/fcc/` | `status: active`; recorded `robots_override`; UI-equivalent only |
+| `els_part5.spec.yaml` | `specs/fcc/` | **`status: parked`** — do not wire a live connector |
+| `autonomy_policy.yaml` | `policy/autonomy_policy.yaml` | 7 hard rules; robots default `respect` + ICFS override; history modes |
+| `smoke_test.sql` | `tests/` or `migrations/` smoke | Must keep passing after the Alembic baseline |
+
+Supporting context (do not need to compile): `/workspace/regintel/fcc_source_research.md`, `/workspace/regintel/samples/` (fixtures with URL + ET timestamps), `/workspace/regintel/extract_probe.py`.
+
+Suggested layout (from the Phase 2 design; trim if needed, do not invent a second stack):
+
+```
+reg-data/
+  pyproject.toml
+  docker-compose.yml          # postgres17+pgvector, minio
+  migrations/                 # Alembic from schema.sql
+  policy/autonomy_policy.yaml
+  specs/fcc/                  # the four specs
+  src/regintel/
+    contracts/
+    registry/ workflow/ runtime/ agents/ extract/
+    connectors/templates/     # bulk_file, rest_paged, html_table, document_harvest
+    fetch/ ingest/ mapping/ resolution/ validation/ search/ api/
+  tests/golden/               # copied samples
+```
+
+## Hard rules (non-negotiable)
+
+- **GET and HEAD only.** Never POST/PUT/PATCH/DELETE to a regulator. ECFS write endpoints would create an official filing. Block them at the egress proxy and in `access.allowed_methods`.
+- **No evasion.** A CAPTCHA, login wall, or WAF/Akamai **403** is recorded (`registry.access_observation`) and stops the source (`egress_blocked`). Do not rotate IPs, spoof clients, or try another path around the block. Re-test from the production VM; if still blocked, write a `CoverageReport` gap.
+- **Robots.** Default is **respect**. Fetching a `disallow_all` host requires a row in `registry.robots_override` **and** a matching entry in `autonomy_policy.robots.override.approved` (approver, date, reason), plus a stricter rate limit and request logging. ICFS already has that override (Jason, 2026-12-05, “public regulatory records, UI-equivalent access only”, ≤6 req/min, concurrency 1, ≥10 s delay). No other source does.
+- **No custom queries to internal portal APIs** (`no_crafted_internal_rpc`, decision: `block`). ICFS may replay widget/page calls the public UI itself sends. Do not invent `table` / `filter` / `fields`. No `/api/now/table`. No login. No CSV/Excel `list.do` exports.
+- **Secrets via env / a secret manager**, never in the repo or in prompts. ECFS: `secret://fcc/api_data_gov_key` (Jason will register an api.data.gov key). **`DEMO_KEY` is only for mock smoke tests.**
+- Public PII may be stored, tagged in the spec, with a per-jurisdiction flag. Affiliates stay separate parties linked by `affiliated_with`.
+
+## Dev mock
+
+`docker-compose.yml` starts:
+
+- Postgres 17 with pgvector (and pg_trgm, btree_gist)
+- MinIO (S3 API)
+
+Same application code as production. Config is the only difference (`DATABASE_URL`, `OBJECT_STORE_URL`, `AGENT_RUNTIME=fixture` in CI, secret env vars). Playwright runs in a container with an egress allowlist. OCR packages (`tesseract-ocr`, `ocrmypdf`) are in the worker/container image even though the current fixtures are born-digital.
+
+## AgentRunner and CI
+
+```text
+AgentRunner.run(AgentRunRequest) -> AgentRunResult
+  runtime = fixture | xai_api | grok_cli
+```
+
+- **CI:** `FixtureRunner` only. No live Grok calls, no live FCC fetches beyond what a recorded fixture already contains (optional: a tightly capped ULS/ECFS smoke against public official feeds if the job is explicitly marked as such — default off).
+- **Local / VM:** xAI API or headless Grok Baremetal CLI behind the same port. Log every invocation to `audit.agent_run` (and `audit.llm_call` when tokens are used). CLI flags stay **to-confirm** — do not invent them.
+- Every agent step emits one artifact that validates against its contract, or the step fails.
+
+## History and coverage
+
+- Mock: `sample` (checkpoint `sample_limit`).
+- Production: ULS and ECFS `full_history`; ICFS (and parked ELS) `reachable_plus_gap_report`.
+- Emit a `CoverageReport` (table `quality.coverage_report`) whenever the mode is `reachable_plus_gap_report`, or a host is `access_pending` / blocked (ECFS filer uploads are the first gap).
+
+## Acceptance tests
+
+These are the exit criteria for the slice. Automate what you can; AT9 may be a golden Q&A fixture.
+
+- **AT1 ULS parse.** A CP sample yields 68,210 records from 74,374 physical lines; every LO row has 51 fields and every AN row 38; the one SF row with an extra pipe is quarantined (see Phase 3 notes). In the mock, assert the same rules on the fixture slice, not necessarily the full weekly file.
+- **AT2 ULS bitemporal.** A delta that changes license status closes the prior version; a correction keeps transaction time; overlapping beliefs are rejected.
+- **AT3 Backfill resume.** Stop mid-run, resume from `backfill_checkpoint`, no duplicate keys.
+- **AT4 ECFS.** GET-only paging of 23-320 reconciles within 0.5% of aggregations; a deliberately bogus filter fails a filter-echo check. Production key from env; `DEMO_KEY` only in mock smoke tests.
+- **AT5 Documents.** The three FCC PDFs (`DA-25-613A1`, `DA-25-613A1_Rcd`, `FCC-24-52A1`) and two ICFS exhibits get an active Markdown row within 2% of the Phase 3 probe character counts, with page locators on every chunk. `_Rcd` is linked as a rendition of the same order, not a second document. Filer-upload URLs are not fetched; they appear as `access_pending` in the coverage report.
+- **AT6 ELS parked.** `onboard` of `fcc.els` / `els.part5` ends in a parked / skipped state, issues **zero** live requests, and leaves the spec `status: parked`.
+- **AT7 ICFS override.** Onboarding proceeds under the recorded robots override (logged, ≤6 req/min). Crafted widget `table`/`filter` values are blocked by `no_crafted_internal_rpc`. Fixtures still map to the ontology. A `CoverageReport` lists SAT history the public UI does not show.
+- **AT8 Entities.** The three SpaceX ULS names merge on FRN `0025897208`. ELS/ECFS SpaceX name matches go to the review queue (no FRN). Astranis ICFS (`Astranis Projects USA LLC`, FRN `0032990756`) and ECFS (`Astranis Space Technologies Corp.`) are proposed as `affiliated_with`, never `same_as`.
+- **AT9 Q&A.** Grok (or the fixture runner in CI) answers which dockets FCC 24-52 covers (23-320 and 17-108) from `document_text_chunk` with a page-1 citation, without opening the PDF.
+- **AT10 Drift.** A fixture with 52 LO fields raises breaking drift and goes to a human; ingest of the live version is not auto-switched.
+
+Also keep the existing `smoke_test.sql` passing on the Alembic baseline (bitemporal correction, job claim, document re-extract, backfill checkpoint, access observation, robots override, coverage report).
+
+## Implementation order (suggested)
+
+1. Repo skeleton, Compose, Alembic baseline from `schema.sql`, contracts package, policy loader, `smoke_test.sql` in CI.
+2. Workflow engine (runs, steps, jobs, gates, reaper, `backfill_checkpoint`) + `AgentRunner` with `FixtureRunner`.
+3. `bulk_file` + ingest writers; ULS sample through shadow and a sample backfill (AT1–AT3).
+4. `rest_paged` + `document_harvest` + `document_extract` for ECFS 23-320 official docs (AT4–AT5, AT9).
+5. ICFS fixture path + guarded browser fetch under the override (AT7). Hard-wire AT6 so ELS cannot be activated by accident.
+6. Entity resolution (AT8) and a synthetic drift fixture (AT10). Review-queue API as needed for human gates.
+
+## References
+
+- Phase 1 Page: https://cursor.com/canvas/store-4e33f131-03d7-48f1-8b3c-dfba5444c9da/58addd42-fa8e-4d01-988d-e77149a680e6
+- Phase 2 Page: https://cursor.com/canvas/store-4e33f131-03d7-48f1-8b3c-dfba5444c9da/44d5f6e5-f5ef-49f6-8bcc-63feb7e81917
+- Phase 3 Page: https://cursor.com/canvas/store-4e33f131-03d7-48f1-8b3c-dfba5444c9da/2040b925-5727-4ea8-9e46-9e2bf1154bfa
