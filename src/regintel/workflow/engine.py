@@ -334,41 +334,45 @@ def run_batched(
     *,
     stop_after: int | None = None,
     key_of=lambda item: str(item),
+    commit_every: int | None = 1000,
 ) -> str:
-    """Apply `writer` from the checkpoint. A paused run resumes without repeating keys."""
+    """Apply `writer` from the checkpoint. Commit every `commit_every` rows.
+
+    A paused run resumes without repeating keys. `commit_every` None keeps the
+    caller's transaction open (tests that assert uncommitted state).
+    """
     state = checkpoint_row(session, checkpoint_id)
     index = int((state["cursor"] or {}).get("index") or 0)
     done = int(state["records_done"])
+    since_commit = 0
+
+    def _save(position: int, status: str) -> None:
+        save_checkpoint(
+            session,
+            checkpoint_id,
+            cursor={"index": position},
+            records_done=done,
+            status=status,
+            last_natural_key=state["last_natural_key"],
+        )
+
     for position in range(index, len(items)):
         if stop_after is not None and done >= stop_after:
-            save_checkpoint(
-                session,
-                checkpoint_id,
-                cursor={"index": position},
-                records_done=done,
-                status="paused",
-                last_natural_key=state["last_natural_key"],
-            )
+            _save(position, "paused")
+            if commit_every:
+                session.commit()
             return "paused"
         item = items[position]
         writer(item)
         done += 1
+        since_commit += 1
         natural = key_of(item)
         state["last_natural_key"] = natural
-        save_checkpoint(
-            session,
-            checkpoint_id,
-            cursor={"index": position + 1},
-            records_done=done,
-            status="running",
-            last_natural_key=natural,
-        )
-    save_checkpoint(
-        session,
-        checkpoint_id,
-        cursor={"index": len(items)},
-        records_done=done,
-        status="completed",
-        last_natural_key=state["last_natural_key"],
-    )
+        if commit_every and since_commit >= commit_every:
+            _save(position + 1, "running")
+            session.commit()
+            since_commit = 0
+    _save(len(items), "completed")
+    if commit_every and since_commit:
+        session.commit()
     return "completed"
