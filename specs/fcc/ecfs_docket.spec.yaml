@@ -1,0 +1,168 @@
+# ECFS docket: declarative source spec (pilot source 2). Template: rest_paged + document_harvest.
+# Decided: docket 23-320 (52,679 filings; 577 non-express). GET-only. ECFS API also accepts filings via POST, which policy and the egress proxy deny.
+# Phase 3 (5 Dec 2026): proceeding JSON paths verified on samples/ecfs/proceedings_23-320.json; submission type codes verified on aggregations;
+# document hosts split (docs.fcc.gov 200 from box; www.fcc.gov/ecfs/document 403 from box).
+spec_format_version: "1.0"
+status: active
+source: {key: fcc.ecfs, authority: FCC, sub_authority: OS, jurisdiction: US}
+scope:
+  key: ecfs.docket.23-320
+  description: "Filings, proceeding metadata, and attachments for WC docket 23-320 (Safeguarding and Securing the Open Internet). Pilot set for document_extract, together with ICFS SAT exhibits."
+  filter: {proceedings.name: "23-320"}
+documentation:
+  - {title: "ECFS public API", url: "https://www.fcc.gov/ecfs/public-api-docs.html", kind: api_docs}
+  - {title: "api.data.gov keys", url: "https://api.data.gov/signup/", kind: help_page}
+access:
+  kind: rest_api
+  base_url: "https://publicapi.fcc.gov/ecfs/"
+  is_official_feed: true
+  auth: api_key
+  secret_ref: "secret://fcc/api_data_gov_key"   # registered api.data.gov key from env in prod; DEMO_KEY only in the mock smoke tests
+  allowed_methods: [GET]
+  egress_allowlist: [publicapi.fcc.gov, docs.fcc.gov, www.fcc.gov]
+  barrier_policy: stop_and_flag
+  robots: unknown
+  observed_barriers:
+    - {host: publicapi.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:39-05:00", note: "DEMO_KEY: x-ratelimit-limit 10 reported; remaining stayed 9 across calls. Use a registered api.data.gov key in production"}
+    - {host: docs.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:44-05:00", note: "FCC-issued documents (orders) download fine; HEAD returns 405 so use GET with Range or plain GET; robots.txt itself returns 403"}
+    - {host: www.fcc.gov, status: 403, egress: box, observed_at: "2026-12-05", note: "Akamai block on /ecfs/document/<id>/<n> (filer-uploaded attachments) for curl and headless Chrome. Recorded, not evaded. Re-test from the VM egress IP; if still 403, CoverageReport gap, never evade"}
+  document_hosts:
+    - {host: docs.fcc.gov, stance: in_scope, note: "FCC-issued orders and notices"}
+    - {host: www.fcc.gov, path_prefix: /ecfs/document, stance: access_pending, note: "filer uploads; 403 from box; harvest only after a VM re-test returns 200"}
+fetch:
+  template: rest_paged
+  mode: http
+  request:
+    path: "filings"
+    params: {proceedings.name: "{docket}", sort: "date_disseminated,ASC", api_key: "{secret}"}
+  pagination:
+    style: offset_limit
+    page_size: 25
+    params: {offset: offset, limit: limit}
+    stop_when: "len(filing) == 0"
+  parse: {format: json}
+  politeness: {max_requests_per_min: 60, max_concurrency: 2, min_delay_ms: 500, cache_ttl_seconds: 3600, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
+update:
+  style: date_window
+  cadence: "hourly"
+  upsert_key: [id_submission]
+  delete_signal: "none observed; filings are append-only. Missing ids on reconcile -> flag, never delete"
+  reconcile_with_full: "monthly count reconcile against aggregations"
+  backfill:
+    order: chronological
+    cursor_key: "date_disseminated,id_submission"
+    production_mode: full_history
+    coverage_required: true
+    # production: every filing in 23-320 (52,679 → ~2,108 pages at 25), checkpointed by API offset, then hourly incremental.
+    # Attachments: harvest FCC-issued docs on docs.fcc.gov; filer uploads (www.fcc.gov) stay access-pending and go in the CoverageReport until the VM re-test.
+    # Express comments (52,102) are mostly text_data; dedup by hash before any LLM/vision step.
+    # mock: a small page of filings plus the three docs.fcc.gov PDFs as fixtures. API key = DEMO_KEY in mock smoke tests only.
+    sample_limit: 100
+records:
+  - name: filing
+    grain: "one ECFS submission"
+    key: [id_submission]
+    identifiers:
+      - {field: id_submission, scheme: fcc.ecfs_submission, scope: source}
+    fields:
+      - {name: id_submission, path: "$.id_submission", type: string, nullable: false, basis: observed}
+      - {name: submission_type, path: "$.submissiontype.short", type: enum, enum: ecfs_submission_type, basis: observed, note: "short differs from description: NOTICE vs 'NOTICE OF EXPARTE'"}
+      - {name: submission_type_desc, path: "$.submissiontype.description", type: string, basis: observed}
+      - {name: date_received, path: "$.date_received", type: datetime, basis: observed}
+      - {name: date_disseminated, path: "$.date_disseminated", type: datetime, basis: observed}
+      - {name: express_comment, path: "$.express_comment", type: integer, basis: observed}
+      - {name: proceedings, path: "$.proceedings[*].name", type: json, basis: observed, note: "one filing can sit in several dockets (6 observed on one Media Relations filing)"}
+      - {name: filers, path: "$.filers[*].name", type: json, pii: true, basis: observed, note: "free-text names, no FRN; individuals and companies mixed"}
+      - {name: authors, path: "$.authors[*].name", type: json, basis: observed}
+      - {name: law_firms, path: "$.lawfirms[*].name", type: json, basis: observed}
+      - {name: filer_address, path: "$.addressentity", type: json, pii: true, basis: observed}
+      - {name: text_data, path: "$.text_data", type: text, pii: true, basis: observed}
+      - {name: documents, path: "$.documents", type: json, basis: observed, note: "src host decides fetchability: docs.fcc.gov (FCC-issued) vs www.fcc.gov/ecfs/document (filer uploads)"}
+  - name: proceeding
+    grain: "one docket"
+    key: [name]
+    identifiers:
+      - {field: name, scheme: fcc.docket, scope: authority}
+      - {field: id_proceeding, scheme: fcc.ecfs_proceeding_id, scope: source}
+    fields:
+      - {name: name, path: "$.name", type: string, nullable: false, basis: observed}
+      - {name: id_proceeding, path: "$.id_proceeding", type: integer, basis: observed}
+      - {name: description, path: "$.description", type: text, basis: observed}
+      - {name: bureau_code, path: "$.bureau.code", type: string, basis: observed}
+      - {name: bureau, path: "$.bureau.name", type: string, basis: observed}
+      - {name: kind, path: "$.flag_rulemaking_or_docket", type: string, basis: observed, note: "'D' observed for 23-320; meaning of other values unverified"}
+      - {name: date_created, path: "$.date_proceeding_created", type: datetime, basis: observed}
+      - {name: date_closed, path: "$.date_closed", type: datetime, nullable: true, basis: observed}
+      - {name: flag_open_close, path: "$.flag_open_close", type: string, nullable: true, basis: observed, note: "null on 23-320 although the docket is active"}
+      - {name: flag_archived, path: "$.flag_archived", type: string, basis: observed}
+      - {name: flag_exparte_allowed, path: "$.flag_exparte_allowed", type: string, basis: observed}
+      - {name: date_last_modified, path: "$.date_last_modified", type: datetime, basis: observed}
+      - {name: tags, path: "$.tags", type: json, basis: observed}
+joins:
+  - {from: filing, to: proceeding, "on": [[proceedings, name]], cardinality: many_to_many, basis: observed}
+enumerations:
+  ecfs_submission_type:
+    basis: observed
+    source_doc: "aggregations.submissiontype_description on 23-320 non-express (577) + submissiontype.short on samples"
+    values:
+      COMMENT: {label: Comment, canonical: comment}
+      REPLY: {label: "Reply / reply to comments", canonical: reply}
+      NOTICE: {label: "Notice of ex parte", canonical: ex_parte}
+      LETTER: {label: Letter, canonical: letter}
+      ORDER: {label: "Order (FCC-issued)", canonical: agency_issuance}
+      COMPLAINT: {label: Complaint, canonical: complaint}
+      PETITION: {label: Petition, canonical: petition}
+      ERRATA: {label: "Errata / erratum / addendum (short unverified)", canonical: correction}
+      OTHER: {label: Other, canonical: other}
+lifecycles:
+  - record: proceeding
+    field: derived_status
+    basis: inferred
+    states:
+      open: {codes: ["date_closed is null and flag_archived = N"]}
+      closed: {codes: ["date_closed not null"], terminal: false}
+      archived: {codes: ["flag_archived = Y"], terminal: true}
+mapping:
+  ontology_version: "1.0.0"
+  entities:
+    - {from: proceeding, concept: Proceeding, extension: ext_fcc_ecfs_proceeding, rules: {docket_number: name, title: description, opened_at: date_created, closed_at: date_closed, "ext.bureau": bureau}, identifiers: [{field: name, scheme: fcc.docket}, {field: id_proceeding, scheme: fcc.ecfs_proceeding_id}]}
+    - {from: filing, concept: Filing, extension: ext_fcc_ecfs_filing,
+       rules: {filing_kind: "enum(ecfs_submission_type, submission_type)", received_at: date_received, published_at: date_disseminated, "ext.express": "express_comment == 1", "ext.text_dedup_hash": "simhash(normalize(text_data))"},
+       identifiers: [{field: id_submission, scheme: fcc.ecfs_submission}], valid_from: date_disseminated}
+    - {from: filing, concept: Action, when: "submission_type == 'ORDER'", rules: {action_kind: "'agency_order'", issued_at: date_disseminated, "ext.fcc_doc_id": "doc_id_from(documents[*].src)"}}
+    - {from: filing, concept: Party, when: "filers[*]", rules: {name: "each(filers)", party_kind: "infer_party_kind(name)"}}
+  relationships:
+    - {type: filed_in, from: filing, to: proceeding, via: proceedings}
+    - {type: filed_by, from: "filing.filers[*]", to: filing}
+    - {type: represented_by, from: "filing.filers[*]", to: "filing.law_firms[*]", when: "law_firms non-empty"}
+  source_attributes: [filing.authors, filing.documents, proceeding.tags]
+  ignored:
+    - {field: filing.text_data, reason: "stored in doc.document_text (markdown) + document_text_chunk, not as a canonical attribute"}
+provenance:
+  locator: {api_response_sha256: "$raw_object", json_pointer: "/filing/$index", id_submission: "$id_submission"}
+  timestamps: {source_published_at: date_disseminated, legal_effective_at: null}
+  document_capture: full_text_with_spans
+  extract:
+    enabled: true
+    native: [pymupdf, docling]
+    ocr: ocrmypdf_tesseract
+    vision_fallback: grok_vision
+    quality: {native_min: 0.7, ocr_min: 0.6, garbled_max_ratio: 0.15}
+    chunk: {target_chars: 2000, overlap_chars: 200, split: heading_then_size}
+pii:
+  default_tag: personal_public
+  fields: [filing.filers, filing.filer_address, filing.text_data]
+  jurisdiction_flag: US
+validation:
+  - {name: id_unique, kind: unique_key, target: filing.id_submission}
+  - {name: count_reconcile, kind: row_count_reconcile, target: filing, params: {against: "aggregations (total for proceedings.name={docket})", tolerance_pct: 0.5}}
+  - {name: docket_present, kind: custom_sql, target: filing, params: {sql: "proceedings @> '[\"{docket}\"]'"}}
+  - {name: disseminated_after_received, kind: custom_sql, target: filing, params: {sql: "date_disseminated >= date_received"}, blocking: false}
+  - {name: type_domain, kind: enum_domain, target: filing.submission_type, blocking: false}
+uncertainties:
+  - {statement: "Filer-uploaded attachments (www.fcc.gov/ecfs/document) are 403 from the box (Akamai) and access-pending; re-test from the VM, and if still blocked write a CoverageReport gap and do not evade. FCC-issued docs on docs.fcc.gov are in scope", basis: observed, confidence: 0.9}
+  - {statement: "Unknown query parameters are silently ignored (submissiontype.description=ORDER returned all types). Every filter must be verified against the response, not assumed", basis: observed, confidence: 0.9}
+  - {statement: "q= full-text search matches mentions in any filing (q=Astranis returned Kayhan, SIA, T-Mobile filings): never treat q= hits as 'filed by'", basis: observed, confidence: 0.95}
+  - {statement: "23-320 has 52,102 express comments of 52,679; dedup by text hash before any LLM/vision step", basis: observed, confidence: 0.95}
+  - {statement: "Short codes for ERRATA/REPLY TO COMMENTS not seen in samples; only aggregation descriptions seen", basis: inferred, confidence: 0.5}
+  - {statement: "All 3 FCC-issued PDFs tested (5, 5, 512 pages) are born-digital: no page needed OCR. Filer uploads (blocked) are where scans are expected; OCR need there is unmeasured", basis: observed, confidence: 0.8}

@@ -1,0 +1,34 @@
+HTTP/2 200 
+date: Sat, 05 Dec 2026 20:39:45 GMT
+content-type: application/json; charset=utf-8
+content-length: 25592
+vary: Accept-Encoding
+access-control-allow-headers: origin, X-Requested-With,Content-Type,Accept, Authorization
+access-control-allow-origin: *
+age: 0
+cache-control: max-age=60
+etag: W/"63f8-vUCW5e+Hf4yu1v7Syq4US9LrhP8:dtagent10347260902154543W/oW"
+limit: 10
+offset: 0
+server-timing: dtSInfo;desc="0", dtRpid;desc="-1060305698"
+set-cookie: dtCookie=v_4_srv_9_sn_C63BDB869FCAF7F6BA46E90566B0C8FF_perc_100000_ol_0_mul_1_app-3Aea7c4b59f27d43eb_1_rcs-3Acss_0; Path=/; Domain=.elb.us-east-1.amazonaws.com; SameSite=Lax; secure
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+total: 577
+vary: Accept-Encoding
+via: https/1.1 api-umbrella (ApacheTrafficServer [cMsSf ])
+x-amz-apigw-id: H7d2xFdRoAMEF0A=
+x-amzn-remapped-connection: keep-alive
+x-amzn-remapped-content-length: 25592
+x-amzn-remapped-date: Sat, 05 Dec 2026 20:39:45 GMT
+x-amzn-requestid: eca815ff-ea8f-43b4-ab04-a7132c12971e
+x-amzn-trace-id: Root=1-6b147691-557a49753e91158e39f257d2
+x-api-umbrella-request-id: d28vniebtd0dr3ajfto0
+x-cache: MISS
+x-content-type-options: nosniff
+x-powered-by: Express
+x-ratelimit-limit: 10
+x-ratelimit-remaining: 9
+x-response-time: 106.424ms
+x-vcap-request-id: 10549525-867f-44f0-50aa-d3bab04c8c75
+x-frame-options: DENY
+

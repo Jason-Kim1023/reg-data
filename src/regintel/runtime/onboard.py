@@ -1,0 +1,399 @@
+"""onboard(target): the Phase 4 entry point."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from regintel.config import Settings, load_settings
+from regintel.connectors.spec_loader import find_spec, is_parked, load_specs
+from regintel.db import exec_, first, scalar
+from regintel.fetch.store import store_for
+from regintel.policy.loader import load_policy
+from regintel.resolution.entities import resolve_parties
+from regintel.runtime.pipelines import (
+    UlsWriter,
+    ecfs_fetch_policy,
+    fetch_count,
+    harvest_official_pdfs,
+    icfs_fetch_policy,
+    ingest_ecfs,
+    ingest_els_name_mentions,
+    ingest_icfs,
+    recorded_from_fixture,
+    uls_items,
+)
+from regintel.runtime.platform import PlatformIds, seed_platform
+from regintel.workflow.engine import (
+    audit,
+    claim_job,
+    create_request,
+    create_run,
+    enqueue_step,
+    ensure_checkpoint,
+    finish_step,
+    record_gate_decision,
+    run_batched,
+    set_run,
+)
+from regintel.workflow.gates import evaluate_gate, evaluate_hard_rules
+
+
+@dataclass
+class OnboardResult:
+    target: str
+    status: str
+    run_id: str | None = None
+    fetch_count: int = 0
+    detail: dict[str, Any] = field(default_factory=dict)
+
+
+def _run_step(session: Session, run_id: UUID, name: str, queue: str = "ingest") -> tuple[Any, Any]:
+    step_id, job_id = enqueue_step(
+        session,
+        run_id=run_id,
+        step_name=name,
+        queue=queue,
+        idempotency_key=f"{run_id}:{name}",
+    )
+    claimed = claim_job(session, queue, "worker-1")
+    if claimed is None or int(claimed["job_id"]) != int(job_id):
+        raise RuntimeError(f"failed to claim {name}")
+    return step_id, job_id
+
+
+def _ctx(spec: dict) -> dict[str, Any]:
+    return {
+        "allowed_methods": spec["access"].get("allowed_methods") or [],
+        "observed_barriers": spec["access"].get("observed_barriers") or [],
+        "fetch_mode": spec["fetch"].get("mode"),
+        "connector": spec["fetch"].get("template"),
+        "template": spec["fetch"].get("template"),
+        "crafted_internal_rpc": False,
+        "validator_passed": spec.get("status") == "active",
+    }
+
+
+def _record_override(session: Session, source_id: UUID, policy) -> None:
+    entry = next(item for item in policy.robots.override.approved if item.source_key == "fcc.icfs")
+    exec_(
+        session,
+        """
+        INSERT INTO registry.robots_override (
+            source_id, scope_key, approver, approved_at, reason,
+            max_requests_per_min, max_concurrency, min_delay_ms, scope
+        ) VALUES (
+            :source, :scope, :approver, :approved, :reason, :rpm, :conc, :delay, 'ui_equivalent_only'
+        )
+        ON CONFLICT (source_id) DO NOTHING
+        """,
+        source=source_id,
+        scope=entry.scope_key,
+        approver=entry.approver,
+        approved=entry.approved_at,
+        reason=entry.reason,
+        rpm=entry.max_requests_per_min,
+        conc=entry.max_concurrency,
+        delay=entry.min_delay_ms,
+    )
+
+
+def onboard_target(
+    session: Session,
+    target: str,
+    *,
+    settings: Settings | None = None,
+    confirm_sample_backfill: bool = False,
+    stop_after: int | None = None,
+    platform: PlatformIds | None = None,
+) -> OnboardResult:
+    settings = settings or load_settings()
+    policy = load_policy(settings.policy_path)
+    specs = load_specs(settings.specs_dir)
+    spec = find_spec(target, specs)
+    platform = platform or seed_platform(session, specs)
+    source_key = spec["source"]["key"]
+    scope_key = spec["scope"]["key"]
+    source_id = platform.sources[source_key]
+    request_id = create_request(
+        session,
+        target_ref=f"{source_key}/{scope_key}",
+        idempotency_key=f"onboard:{scope_key}:{settings.history_mode}",
+        history_mode=settings.history_mode
+        if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
+        else "sample",
+        requested_by=settings.operator,
+    )
+    run_id = create_run(
+        session,
+        request_id=request_id,
+        source_id=source_id,
+        scope_key=scope_key,
+        idempotency_key=f"run:{scope_key}:{settings.history_mode}",
+    )
+    existing = first(
+        session,
+        "SELECT status, state FROM workflow.workflow_run WHERE run_id = :id",
+        id=run_id,
+    )
+    if existing and existing["status"] == "completed":
+        return OnboardResult(
+            target,
+            "completed",
+            str(run_id),
+            fetch_count(session, source_id),
+            {"resumed": "already_completed"},
+        )
+    if existing and existing["status"] == "parked":
+        return OnboardResult(
+            target, "parked", str(run_id), fetch_count(session, source_id), {"resumed": "parked"}
+        )
+    if (
+        existing
+        and existing["status"] == "waiting"
+        and existing["state"] == "BACKFILLING"
+        and scope_key == "uls.microwave"
+    ):
+        paused = first(
+            session,
+            "SELECT checkpoint_id FROM workflow.backfill_checkpoint WHERE run_id = :id AND status = 'paused'",
+            id=run_id,
+        )
+        if paused:
+            detail = _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after)
+            if detail["checkpoint"] == "paused":
+                return OnboardResult(target, "paused", str(run_id), fetch_count(session, source_id), detail)
+            set_run(session, run_id, state="COMPLETED", status="completed")
+            return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
+    hard = evaluate_hard_rules(policy, _ctx(spec))
+    if hard is not None and hard.decision == "block":
+        set_run(session, run_id, state="BLOCKED_NEEDS_HUMAN", status="failed")
+        return OnboardResult(target, "blocked", str(run_id), 0, {"rule": hard.policy_key})
+
+    if is_parked(spec):
+        step_id, job_id = _run_step(session, run_id, "parked")
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="skipped",
+            decision="auto",
+            gate_policy_key="spec.status.parked",
+        )
+        set_run(session, run_id, state="PARKED", status="parked")
+        exec_(
+            session,
+            "UPDATE registry.integration SET state = 'parked' WHERE source_id = :source AND scope_key = :scope",
+            source=source_id,
+            scope=scope_key,
+        )
+        exec_(
+            session,
+            "UPDATE workflow.onboard_request SET status = 'completed', finished_at = now() WHERE request_id = :id",
+            id=request_id,
+        )
+        audit(session, "policy:parked", "onboard.parked", scope_key, {"live_http": False})
+        return OnboardResult(
+            target, "parked", str(run_id), fetch_count(session, source_id), {"scope": scope_key}
+        )
+
+    access = evaluate_gate(policy, "access_policy", _ctx(spec))
+    step_id, job_id = _run_step(session, run_id, "gate:access_policy", "agents")
+    if access.decision == "human_required":
+        approved = any(item.source_key == source_key for item in policy.robots.override.approved)
+        if spec["fetch"]["mode"] == "browser" and approved:
+            record_gate_decision(session, step_id, "approve", "Jason", "recorded robots override 2026-12-05")
+            finish_step(
+                session,
+                job_id=job_id,
+                step_id=step_id,
+                status="succeeded",
+                decision="human_required",
+                gate_policy_key=access.policy_key,
+            )
+            _record_override(session, source_id, policy)
+        else:
+            finish_step(
+                session,
+                job_id=job_id,
+                step_id=step_id,
+                status="waiting_approval",
+                decision="human_required",
+                gate_policy_key=access.policy_key,
+            )
+            set_run(session, run_id, state="ACCESS_POLICY", status="waiting")
+            return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "access_policy"})
+    else:
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="succeeded",
+            decision="auto",
+            gate_policy_key=access.policy_key,
+        )
+
+    spec_gate = evaluate_gate(policy, "spec_acceptance", _ctx(spec))
+    step_id, job_id = _run_step(session, run_id, "gate:spec_acceptance", "agents")
+    if spec.get("status") == "active":
+        who = "policy:auto" if spec_gate.decision == "auto" else "Jason"
+        comment = "checked-in spec status active (Phase 3 approval)"
+        record_gate_decision(session, step_id, "approve", who, comment)
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="succeeded",
+            decision="auto" if spec_gate.decision == "auto" else "human_required",
+            gate_policy_key=spec_gate.policy_key,
+        )
+    else:
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="waiting_approval",
+            decision="human_required",
+            gate_policy_key=spec_gate.policy_key,
+        )
+        set_run(session, run_id, state="SPEC_ACCEPTED", status="waiting")
+        return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "spec_acceptance"})
+
+    backfill_gate = evaluate_gate(policy, "backfill_start", _ctx(spec))
+    step_id, job_id = _run_step(session, run_id, "gate:backfill_start", "agents")
+    sample = settings.history_mode == "sample"
+    if sample and confirm_sample_backfill:
+        record_gate_decision(session, step_id, "approve", settings.operator, "CLI --confirm-sample-backfill")
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="succeeded",
+            decision="human_required",
+            gate_policy_key=backfill_gate.policy_key,
+        )
+    elif backfill_gate.decision == "auto":
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="succeeded",
+            decision="auto",
+            gate_policy_key=backfill_gate.policy_key,
+        )
+    else:
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="waiting_approval",
+            decision="human_required",
+            gate_policy_key=backfill_gate.policy_key,
+        )
+        set_run(session, run_id, state="BACKFILLING", status="waiting")
+        return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "backfill_start"})
+
+    if settings.live_http:
+        raise RuntimeError(
+            "live HTTP is off in this slice unless a test opts in; fixture path does not call it"
+        )
+
+    store = store_for(settings)
+    detail: dict[str, Any] = {}
+    set_run(session, run_id, state="BACKFILLING", status="running")
+    if scope_key == "uls.microwave":
+        detail = _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after)
+        if detail["checkpoint"] == "paused":
+            set_run(session, run_id, state="BACKFILLING", status="waiting")
+            return OnboardResult(target, "paused", str(run_id), fetch_count(session, source_id), detail)
+    elif scope_key == "ecfs.docket.23-320":
+        detail = ingest_ecfs(session, settings, platform, spec, store, run_id, ecfs_fetch_policy(spec))
+        detail["documents"] = harvest_official_pdfs(session, settings, platform, store)
+    elif scope_key == "icfs.sat":
+        recorded = recorded_from_fixture(settings)
+        detail = ingest_icfs(
+            session,
+            settings,
+            platform,
+            store,
+            run_id,
+            icfs_fetch_policy(spec, recorded, approved=True),
+        )
+    else:
+        raise KeyError(scope_key)
+
+    set_run(session, run_id, state="COMPLETED", status="completed")
+    exec_(
+        session,
+        "UPDATE workflow.onboard_request SET status = 'completed', finished_at = now() WHERE request_id = :id",
+        id=request_id,
+    )
+    return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
+
+
+def _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after) -> dict[str, Any]:
+    store = store_for(settings)
+    items = uls_items(settings, spec)
+    writer = UlsWriter(session, platform, store, run_id)
+    checkpoint = ensure_checkpoint(
+        session,
+        run_id=run_id,
+        source_id=source_id,
+        scope_key="uls.microwave",
+        mode="sample",
+        sample_limit=(spec.get("update") or {}).get("backfill", {}).get("sample_limit"),
+    )
+    status = run_batched(
+        session, checkpoint, items, writer, stop_after=stop_after, key_of=lambda item: item["key"]
+    )
+    return {"checkpoint": status, "records_this_call": writer.written, "items": len(items)}
+
+
+def onboard_pilot(
+    session: Session,
+    *,
+    settings: Settings | None = None,
+    confirm_sample_backfill: bool = False,
+) -> list[OnboardResult]:
+    """The three active sources, then cross-source resolution. ELS is not called."""
+    settings = settings or load_settings()
+    specs = load_specs(settings.specs_dir)
+    platform = seed_platform(session, specs)
+    results = []
+    for target in ("uls.microwave", "ecfs.docket.23-320", "icfs.sat"):
+        results.append(
+            onboard_target(
+                session,
+                target,
+                settings=settings,
+                confirm_sample_backfill=confirm_sample_backfill,
+                platform=platform,
+            )
+        )
+    mentions = ingest_els_name_mentions(session, settings, platform)
+    resolved = resolve_parties(session)
+    results.append(
+        OnboardResult(
+            "resolution",
+            "completed",
+            detail={"els_name_mentions": mentions, **resolved},
+        )
+    )
+    return results
+
+
+def active_version_count(session: Session, scope_key: str) -> int:
+    return int(
+        scalar(
+            session,
+            """
+            SELECT count(*) FROM registry.integration_version v
+              JOIN registry.integration i ON i.integration_id = v.integration_id
+             WHERE i.scope_key = :scope AND v.status = 'active'
+            """,
+            scope=scope_key,
+        )
+    )

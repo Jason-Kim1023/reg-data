@@ -1,0 +1,1518 @@
+AN|966583|||KWE31||1|1||T||102.1|Mark Antenna|P-9A72G|-.4|V|12.5|22.1|50.0|||||||||||KMOX-Park Pacif, MO|||1|||||
+AN|966583|||KWE31||1|2||R||16.7|Mark Antenna|P-9A72G|||12.5|22.1||||||||||||KMOX TX, IL|||1|||||
+AN|973129|||WCX458||1|1||T||32.0||||H|13.0|22.2|292.4||||||||||||||1|||||
+AN|973129|||WCX458||1|2||R||61.0|||||||||||||||||||||1|||||
+AN|990109|||WLE812||1|1||T||102.1|Mark Products|P-9A72G|-.3|V|12.5|22.1|241.1|||||||||||KYKY Park Pacific MO|||1|||||
+AN|990109|||WLE812||1|2||R||51.8|Mark Products|P-9A72G|||12.5|22.1||||||||||||KKYKY Main Tx, MO|||1|||||
+AN|990863|||WLF812||1|1||T||102.1|Mark Antenna|P-9A72G|-.3|V|12.5|22.1|241.1|||||||||||KEZK-Park Pacific MO|||1|||||
+AN|990863|||WLF812||1|2||R||51.8|Mark Antenna|P-9A72G|||12.5|22.1||||||||||||KEZK Main TX, MO|||1|||||
+AN|996477|||WLP264||1|1||T||15.2|MARTI|SC-48|-.1|V|16.0|18.9|354.1|||||||||||KVVS-FM STUDIO|||1|||||
+AN|996477|||WLP264|||2||R||15.2|MARTI|SC-48|||16.0|18.9||||||||||||KVVS-FM TRANSMITTER|||1|||||
+AN|998775|||WLU316||2|1||T||48.8||||V|2.0|38.8|143.9|||||||||||TAFT|||2|||||
+AN|998775|||WLU316||1|3||R||42.7|||||2.0|38.8||||||||||||MARICOPA|||2|||||
+AN|1001281|||WMG436||1|1||T||5.5|||2.0|V|16.0||174.0||||||||||||||1|||||
+AN|1001281|||WMG436||1|2||R|||||||||||||||||||||||1|||||
+AN|1023278|||WNTK528||1|1||T||16.2|OMNI|OMNI||V|360.0|10.0|360.0|||||||||||OAT MOUNTAIN|||1|||||
+AN|1023278|||WNTK528||2|1||R||6.1|OMNI|OMNI|||360.0|10.0||||||||||||OAT MOUNTAIN|||1|||||
+AN|1023278|||WNTK528||3|1||T||6.1|OMNI|OMNI||V|360.0|10.0|360.0|||||||||||OAT MOUNTAIN|||2|||||
+AN|1023278|||WNTK528||4|1||R||16.2|OMNI|OMNI|||360.0|10.0||||||||||||OAT MOUNTAIN|||2|||||
+AN|1045775|||WPNM406||1|1||T||22.9|||5.0|V|16.0|16.2|69.7||||||||||||||1|||||
+AN|1045775|||WPNM406||1|2||R||157.3|||||||||||||||||||||1|||||
+AN|1046511|||WPNN365||1|1||T||16.8|||1.0|H|1.4|41.5|88.8|||||||||||GARDEN GROVE|||1|||||
+AN|1046511|||WPNN365||1|2||R||19.8||||||41.5||||||||||||LOMA RIDGE|||1|||||
+AN|1046511|||WPNN365||2|1||T||39.6|COMSCOPE|PL8-59D||V|1.4|41.5|318.4|||||||||||GARDEN GROVE|||2|||||
+AN|1046511|||WPNN365||1|3||R||45.7|COMSCOPE|PL8-59D|||1.4|41.5||||||||||||LA PALMA|||2|||||
+AN|1049381|||WPOR950||1|1||T||102.1|Mark Antenna|P-9A72G|-.2|H|12.5|22.1|261.4|||||||||||KEZK Park Pacific MO|||1|||||
+AN|1049381|||WPOR950||1|2||R||64.0|Mark Antenna|P-9A72G|||12.5|22.1||||||||||||KEZK  Aux TX, MO|||1|||||
+AN|1053412|||WLN376||6|1||T||50.3|ANDREW CORPORATION|HPX10-59E|-.2|H|1.1|43.1|281.5|||||||||||PANORAMA|||6|||||
+AN|1053412|||WLN376||1|6||R||48.8|ANDREW CORPORATION|HPX10-59E|||1.1|43.1|||38.1|43.1|1.1|||||||BUTTONWILLOW|||6|||||
+AN|1053457|||WLU329||2|1||T||19.8|||-.1|V|1.4|41.3|143.4|||||||||||KETTLEMAN CITY|||2|||||
+AN|1053457|||WLU329||1|3||R||38.1||||||41.3|||27.4|41.3||||||||LOST HILLS|||2|||||
+AN|1958117|||WPSF385||1|1||T||16.8|Andrew|P6-122F|1.4|H|.9|45.1|271.2|||||||||||Studio|||1|||||
+AN|1958117|||WPSF385||1|2||R||91.4|Andrew|HPX6-130|||.9|45.1||||||||||||Lin Tower|||1|||||
+AN|2348830|||WPTD547||1|1||T||9.6|Andrew Corporation|PAR6-59A||V|1.9|38.2|161.5|||||||||||JACKSON BUTTE|||1|||||
+AN|2348830|||WPTD547||1|2||R||18.3|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||Angels Camp|||1|||||
+AN|2418218|||WPVB245||1|1||T||91.0|Radio Frequency Systems|PD1110-1||V|360.0|11.1|360.0|||||||||||Humboldt, IA|||1|||||
+AN|2418218|||WPVB245||2|1||R||6.1|Decibel Products|DB499-K|||20.0|10.0||||||||||||Humboldt, IA|||1|||||
+AN|2418218|||WPVB245||3|1||T||6.1|Decibel Products|DB499-K||V|20.0|10.0|999.0|||||||||||Humboldt, IA|||2|||||
+AN|2418218|||WPVB245||4|1||R||91.0|Radio Frequency Systems|PD1110-1|||360.0|11.1||||||||||||Humboldt, IA|||2|||||
+AN|2581249|||WPZK797||1|2||R||9.1|GABRIEL ELECTRONICS|UCC4-107 RF|||1.8|40.4||||||||||||GIBSON|||1|||||
+AN|2581249|||WPZK797||1|1||T||18.9|GABRIEL ELECTRONICS|UCC4-107 RF|.8|H|1.8|40.4|319.5|||||||||||FT WINGATE|||1|||||
+AN|965457|||KTF31||5|1||T||9.1|GABRIEL ELECTRONICS|UCC4-107 RF|-.9|H|1.8|40.4|139.4|||||||||||GIBSON|||5|||||
+AN|965457|||KTF31||1|5||R||18.9|GABRIEL ELECTRONICS|UCC4-107 RF|||1.8|40.4||||||||||||FT WINGATE|||5|||||
+AN|961648|||KLV24||4|1||T||12.5|Commscope|UGX10R-107D|-.3|H|.6|49.0|81.6|||||||||||CARSON|||4|||||
+AN|961648|||KLV24||3|2||R||15.9|Commscope|UHX6-107H RF|||1.1|44.0||||||||||||TAOS|||4|||||
+AN|2624207|||WQAG803||1|2||R||18.3|GABRIEL ELECTRONICS|UCC4-107 RF|||1.8|40.4||||||||||||AMERICAN TOWER|||1|||||
+AN|2624207|||WQAG803||1|1||T||25.9|GABRIEL ELECTRONIC|UCC4-107 RF||H|1.8|40.4|209.8|||||||||||Questa|||1|||||
+AN|2626748|||WQAI452||1|1||T||18.3|GABRIEL ELECTRONIC|UCC4-107 RF||H|1.8|40.4|29.8|||||||||||American Tower|||1|||||
+AN|2626748|||WQAI452||2|1||T||13.7|Commscope|UHX10-107E RF|-.3|V|.7|48.0|216.9|||||||||||American Tower|||2|||||
+AN|2626748|||WQAI452||1|2||R||25.9|GABRIEL ELECTRONIC|UCC4-107 RF|||1.8|40.4||||||||||||QUESTA|||1|||||
+AN|2626748|||WQAI452||1|3||R||15.2|Commscope|UHX12-107C RF|||.5|49.8||||||||||||Carson|||2|||||
+AN|965457|||KTF31||6|1||T||15.2|GABRIEL ELECTRONIC|UCC4-107 RF||V|1.8|40.4|212.3|||||||||||GIBSON|||6|||||
+AN|965457|||KTF31||3|3||R||11.4|GABRIEL ELECTRONIC|UCC4-107 RF|||1.8|40.4||||||||||||GALLUP|||6|||||
+AN|965460|||KTF34||2|1||T||11.4|GABRIEL ELECTRONIC|UCC4-107 RF|2.3|H|1.8|40.4|32.3|||||||||||GALLUP|||2|||||
+AN|965460|||KTF34||2|2||R||15.2|Gabriel Electronics|UCC4-107 R|||1.8|40.4||||||||||||GIBSON|||2|||||
+AN|1013643|||WNEP885||6|1||T||7.0|ANDREW CORPORATION|PAR6-59A|.0|H|1.9|38.2|18.7|||||||||||SIGNAL PEAK|||6|||||
+AN|1013643|||WNEP885||2|5||R||9.1|ANDREW CORPORATION|PAR6-59A|||1.9|38.2|||18.9|35.4|2.7|||||||LOMA RIDGE|||6|||||
+AN|2831696|||WQFJ998||1|1||T||27.7|Mark|P-9A72G|.0|V|12.5|22.1|18.2|||||||||||WHHL Studio|||1|||||
+AN|2831696|||WQFJ998||1|2||R||95.1|Mark|P-9A72G|||12.5|22.1||||||||||||WHHL Site|||1|||||
+AN|2865275|||WQGC482||1|2||R||14.6|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||West Hills|||1|||||
+AN|2865275|||WQGC482||1|1||T||36.6|Andrew Corporation|PAR6-59A|-2.9|V|1.9|38.2|258.6|||||||||||BATTLE MTN|||1|||||
+AN|2865275|||WQGC482||2|1||T||36.6|Andrew Corporation|PARX6-59|.7|H|1.9|37.9|356.2|||||||||||BATTLE MTN|||2|||||
+AN|2865275|||WQGC482||1|3||R||45.7|Andrew Corporation|HPX6-59F|||1.8|38.8||||||||||||MT COOLIDGE|||2|||||
+AN|2865276|||WQGC483||1|1||T||36.6|Andrew Corporation|PAR8-59A|.4|V|1.5|40.8|197.4||24.4|38.2|1.9|||||||VETERANS PK|||1|||||
+AN|2865276|||WQGC483||2|1||T||24.3|Andrew Corporation|PAR6-59A|1.6|V|1.9|38.2|269.1|||||||||||VETERANS PK|||2|||||
+AN|2865276|||WQGC483||1|2||R||36.6|Andrew Corporation|PAR8-59A|||1.5|40.8|||24.4|38.2|1.9|||||||BEAR MTN|||1|||||
+AN|2865276|||WQGC483||1|3||R||18.3|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||Terry Peak|||2|||||
+AN|2865277|||WQGC484||1|1||T||18.3|Andrew Corporation|PAR6-59A|-1.3|V|1.9|38.2|88.9|||||||||||Terry Peak|||1|||||
+AN|2865277|||WQGC484||1|2||R||24.4|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||VETERANS PK|||1|||||
+AN|2865278|||WQGC485||1|1||T||36.6|Andrew Corporation|PAR8-59A|-.7|V|1.5|40.8|17.3||24.4|38.2|1.9|||||||BEAR MTN|||1|||||
+AN|2865278|||WQGC485||2|1||T||54.9|Andrew Corporation|PAR6-59A|-.9|V|1.9|38.2|124.3|||||||||||BEAR MTN|||2|||||
+AN|2865278|||WQGC485||1|2||R||36.6|Andrew Corporation|PAR8-59A|||1.5|40.8|||24.4|38.2|1.9|||||||VETERANS PK|||1|||||
+AN|2865278|||WQGC485||1|3||R||30.5|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||MT COOLIDGE|||2|||||
+AN|2865279|||WQGC486||1|1||T||14.6|Andrew Corporation|PAR6-59A|2.9|V|1.9|38.2|78.6|||||||||||West Hills Sub|||1|||||
+AN|2865279|||WQGC486||1|2||R||36.6|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||Battle Mountain|||1|||||
+AN|2865281|||WQGC488||1|1||T||30.5|Andrew Corporation|PAR6-59A|.8|V|1.9|38.2|304.4|||||||||||MT COOLIDGE|||1|||||
+AN|2865281|||WQGC488||2|1||T||45.7|Andrew Corporation|HPX6-59F|-.9|V|1.8|38.8|176.1|||||||||||MT COOLIDGE|||2|||||
+AN|2865281|||WQGC488||1|2||R||54.9|Andrew Corporation|PAR6-59A|||1.9|38.2||||||||||||BEAR MTN|||1|||||
+AN|2865281|||WQGC488||1|3||R||36.6|Andrew Corporation|PARX6-59|||1.9|37.9||||||||||||BATTLE MTN|||2|||||
+AN|2879520|||WQGJ810||1|1||T||39.6|ANDREW|VHLP2-23|.4|V|1.6|40.4|163.9|||||||||||POLICE TOWER|||1|||||
+AN|2879520|||WQGJ810||1|2||R||44.2|ANDREW|VHLP2-23|||1.6|40.4||||||||||||SPEEDWAY WT|||1|||||
+AN|2882950|||WQGK942||1|1||T||44.2|ANDREW|VHLP2-23|-.4|V|1.6|40.4|343.9|||||||||||SPEEDWAY WT|||1|||||
+AN|2882950|||WQGK942||2|1||T||44.2|RADIO WAVES, INC|HP3-23|-.1|V|1.2|43.7|281.4|||||||||||SPEEDWAY WT|||2|||||
+AN|2882950|||WQGK942||1|2||R||39.6|ANDREW|VHLP2-23|||1.6|40.4||||||||||||POLICE TOWER|||1|||||
+AN|2882950|||WQGK942||1|3||R||47.2|RADIO WAVES, INC|HP3-23|||1.2|43.7||||||||||||OLYMPIC WT|||2|||||
+AN|2882960|||WQGK951||1|1||T||24.4|ANDREW|VHLP2-23|.6|V|1.6|40.4|74.5|||||||||||CITY HALL|||1|||||
+AN|2882960|||WQGK951||2|1||T||30.5|ANDREW|VHLP1-23|1.4|V|3.0|35.3|320.2|||||||||||CITY HALL|||2|||||
+AN|2882960|||WQGK951||1|2||R||24.4|ANDREW|VHLP2-23|||1.6|40.4||||||||||||ELGIN WATER TOWER|||1|||||
+AN|2882960|||WQGK951||1|3||R||36.6|ANDREW|VHLP1-23|||3.0|35.3||||||||||||FIRE STATION|||2|||||
+AN|2882983|||WQGK965||1|1||T||36.6|ANDREW|VHLP1-23|-1.4|V|3.0|35.3|140.2|||||||||||FIRE STATION 5|||1|||||
+AN|2882983|||WQGK965||1|2||R||30.5|ANDREW|VHLP1-23|||3.0|35.3||||||||||||CITY HALL|||1|||||
+AN|2882995|||WQGK976||1|1||T||47.2|RADIO WAVES, INC|HP3-23|.0|V|1.2|43.7|101.3|||||||||||OLYMPIC WT|||1|||||
+AN|2882995|||WQGK976||1|2||R||44.2|RADIO WAVES, INC|HP3-23|||1.2|43.7||||||||||||SPEEDWAY WT|||1|||||
+AN|1028741|||WNTT495||9|1||T||15.8|ANDREW CORPORATION|UHX6-59K RF|1.0|V|1.8|38.8|122.3|||||||||||OLINDA|||9|||||
+AN|1028741|||WNTT495||2|2||R||15.2|ANDREW CORPORATION|UHX6-59K RF|.0||1.8|38.8|.0|||||||||||SIERRA PK|||9|||||
+AN|1013643|||WNEP885||7|1||T||20.4|ANDREW CORPORATION|PAR6-65A RF|-2.0|V|1.8|38.8|283.9|||||||||||SIGNAL PEAK|||7|||||
+AN|1013643|||WNEP885||8|1||T||7.0|ANDREW CORPORATION|PAR6-59A|1.0|V|1.9|38.2|51.6|||||||||||SIGNAL PEAK|||8|||||
+AN|1013643|||WNEP885||2|6||R||8.8|ANDREW CORPORATION|PAR6-59A|||1.9|38.2|||18.0|35.4|2.7|||||||BOLERO PEAK|||8|||||
+AN|1013643|||WNEP885||1|7||R||12.2|ANDREW CORPORATION|PAR6-65A RF|||1.8|38.8||||||||||||NEWPORT CTY|||7|||||
+AN|2884303|||WQGL604||1|1||T||22.6|RADIO FREQUENCY SYSTEMS|SB2-105A|.0|V|3.1|34.6|186.1|||||||||||MUNICIPAL BL|||1|||||
+AN|2884303|||WQGL604||1|2||R||15.2|RADIO FREQUENCY SYSTEMS|SB2-105A|.0||3.1|34.6|.0|||||||||||433 ALLISON|||1|||||
+AN|2929734|||WQHF572||1|1||T||24.3|ANDREW CORP|KP8F-17|.3|V|4.8|31.1|103.3|||||||||||CHURCH|||1|||||
+AN|2929734|||WQHF572||1|2||R||24.3|ANDREW CORP|KP8F-17|||4.8|31.1||||||||||||FACTOR|||1|||||
+AN|2941431|||WQHL457||1|1||T||8.5|SCALA|PR-950|.7|V|12.0|18.2|175.3|||||||||||MAIN STUDIO|||1|||||
+AN|2941431|||WQHL457||1|2||R||23.0|MARK|P-9A96GN|||9.1|24.6||||||||||||KVVS TRANSMITTER|||1|||||
+AN|965457|||KTF31||7|1||T||24.4|Commscope|UHX8-59J RF|.2|V|1.4|41.3|110.9|||||||||||GIBSON|||7|||||
+AN|965457|||KTF31||8|1||T||24.4|Commscope|UHX8-59J RF|.2|H|1.4|41.3|110.9|||||||||||GIBSON|||8|||||
+AN|965457|||KTF31||9|1||T||15.2|Gabriel Electronics|UCC4-107 RF|-2.4|V|1.8|40.4|212.3|||||||||||GIBSON|||9|||||
+AN|965457|||KTF31||4|3||R||18.3|Gabriel Electronics|UCC4-107 RF|||1.8|40.4||||||||||||GALLUP|||9|||||
+AN|965457|||KTF31||2|4||R||29.0|Commscope|UHX8-59J RF|||1.4|41.3|||18.3|38.8|1.8|||||||MT POWELL|||7|||||
+AN|965457|||KTF31||3|4||R||29.0|Commscope|UHX8-59J RF|||1.4|41.3|||18.3|38.8|1.8|||||||MT POWELL|||8|||||
+AN|965460|||KTF34||3|1||T||11.4|Gabriel Electronics|UCC4-107 RF|2.3|H|1.8|40.4|32.3|||||||||||GALLUP|||3|||||
+AN|965460|||KTF34||3|2||R||15.2|Gabriel Electronics|UCC4-107 RF|||1.8|40.4||||||||||||GIBSON|||3|||||
+AN|2626748|||WQAI452||3|1||T||13.7|Commscope|UHX10-107E RF|-.3|V|.7|48.0|216.9|||||||||||American Tower|||3|||||
+AN|2626748|||WQAI452||4|1||T||18.3|Gabriel Electronics|UCC4-107 RF|-.6|H|1.8|40.4|29.8|||||||||||American Tower|||4|||||
+AN|2626748|||WQAI452||2|2||R||25.9|Gabriel Electronics|UCC4-107 RF|||1.8|40.4||||||||||||QUESTA|||4|||||
+AN|2626748|||WQAI452||2|3||R||21.3|Commscope|UHX12-107C RF|||.5|49.8||||||||||||Carson|||3|||||
+AN|2624207|||WQAG803||2|2||R||18.3|Gabriel Electronics|UCC4-107 RF|||1.8|40.4||||||||||||AMERICAN TOWER|||2|||||
+AN|2624207|||WQAG803||2|1||T||25.9|Gabriel Electronics|UCC4-107 RF|.6|H|1.8|40.4|209.8|||||||||||Questa|||2|||||
+AN|1013643|||WNEP885||9|1||T||13.1|ANDREW CORPORATION|VHLP800-11|-.4|V|2.2|37.4|141.4|||||||||||SIGNAL PEAK|||9|||||
+AN|1013643|||WNEP885||1|8||R||8.5|ANDREW CORPORATION|VHLP800-11|||2.2|37.4||||||||||||LAGUNA FS 3|||9|||||
+AN|3124713|||WQKQ455||1|1||T||7.3|ANDREW CORPORATION|HP4-107A|-2.0|H|1.6|40.4|10.3|||||||||||JOJ-DEM|||1|||||
+AN|3124713|||WQKQ455||1|2||R||21.3|ANDREW CORPORATION|HP6-107G|.0||1.0|44.0|.0|||||||||||FCCH|||1|||||
+AN|3124714|||WQKQ456||1|1||T||21.3|ANDREW CORPORATION|HP6-107G|2.0|H|1.0|44.0|189.7|||||||||||FCCH|||1|||||
+AN|3124714|||WQKQ456|||4||R||7.3|ANDREW CORPORATION|HP4-107A|||1.6|40.4||||||||||||FC-JOJ|||1|||||
+AN|965457|||KTF31||10|1||T||24.4|Commscope|UHX8-59J RF|.2|H|1.4|41.3|110.9|||||||||||GIBSON|||10|||||
+AN|965457|||KTF31||11|1||T||15.2|Gabriel Electronics|UCC4-107 RF|-2.4|H|1.8|40.4|212.3|||||||||||GIBSON|||11|||||
+AN|965457|||KTF31||5|3||R||11.4|Gabriel Electronics|UCC4-107 RF|||1.8|40.4||||||||||||GALLUP|||11|||||
+AN|965457|||KTF31||4|4||R||29.0|Commscope|UHX12-59W RF|||1.0|44.8|||18.3|41.3|1.4|||||||MT POWELL|||10|||||
+AN|965460|||KTF34||4|1||T||11.4|Gabriel Electronics|UCC4-107 RF|2.3|V|1.8|40.4|32.3|||||||||||GALLUP|||4|||||
+AN|965460|||KTF34||4|2||R||15.2|Gabriel Electronics|UCC4-107 RF|||1.8|40.4||||||||||||GIBSON|||4|||||
+AN|1028741|||WNTT495||10|1||T||15.2|Andrew Corporation|HP6-59K|-.2|V|1.8|38.9|4.2|||||||||||OLINDA|||10|||||
+AN|1028741|||WNTT495||1|10||R||4.0|Andrew Corporation|HP6-59K|||184.2|38.9||||||||||||San Dimas|||10|||||
+AN|998775|||WLU316||5|1||T||48.8|ANDREW CORPORATION|UHX6-59K LF|-1.0|H|1.8|38.8|143.9|||||||||||TAFT|||5|||||
+AN|998775|||WLU316||1|5||R||42.7|ANDREW CORPORATION|UHX6-59K LF|.0||1.8|38.8|.0||30.5|38.8|1.8|||||||MARICOPA|||5|||||
+AN|3074865|||WQJX202||4|1||T||29.0|RFS|PADX6-W59A|.0|H|1.7|38.9|149.0|||||||||||GOSFORD|||4|||||
+AN|3074865|||WQJX202||1|5||R||37.0|RFS|PADX6-W59A|||1.7|38.9||||||||||||HWY99 UNION AVENUE|||4|||||
+AN|3230897|||WQMN218||2|1||T||32.0|Andrew|HP4-107|-.2|V|1.6|40.3|198.5|||||||||||ASU WEST|||2|||||
+AN|3230897|||WQMN218||1|3||R||26.8|Andrew|HP6-107|||1.1|44.0||||||||||||Glendale PD|||2|||||
+AN|3245039|||WQMY781||1|1||T||32.0|Andrew Corporation|UHX6-65F RF|-.4|H|1.7|39.5|36.1|||||||||||FC-JOJ|||1|||||
+AN|3245039|||WQMY781||1|2||R||91.4|Andrew Corporation|UHX6-65F RF|||1.7|39.5||||||||||||Kahlotus Tower|||1|||||
+AN|3245040|||WQMY782||1|1||T||90.2|Andrew Corporation|UHX6-65F RF|.0|H|1.7|39.5|216.5|||||||||||KAHLOTUS|||1|||||
+AN|3245040|||WQMY782||1|1||T||64.0|Commscope|HP6-65K|-.3|V|1.7|39.8|266.7|||||||||||KAHLOTUS|||2|||||
+AN|3245040|||WQMY782|||4||R||32.0|Andrew Corporation|UHX6-65F RF|||1.7|39.5||||||||||||FC JOJ|||1|||||
+AN|3245040|||WQMY782||1|3||R||9.2|Commscope|HP6-65K|||1.7|39.8||||||||||||Connell Tower|||2|||||
+AN|3245042|||WQMY784||1|4||R||7.6|Andrew Corporation|HP6-59K|||1.8|38.9||||||||||||RSM CCCF|||3|||||
+AN|3245042|||WQMY784||1|1||T||9.2|Commscope|HP6-65K|.2|V|1.7|39.8|86.5|||||||||||Connell Tower|||1|||||
+AN|3245042|||WQMY784||3|1||T||7.6|Andrew Corporation|HP6-59K|.4|V|1.8|38.9|247.4|||||||||||Connell Tower|||3|||||
+AN|3245042|||WQMY784||1|2||R||64.0|Commscope|HP6-65K|||1.7|39.8||||||||||||Kahlotus Tower|||1|||||
+AN|3245044|||WQMY786||1|1||T||7.6|Andrew Corporation|HP6-59K|-.8|V|1.8|38.9|66.9|||||||||||RSM CCCF|||1|||||
+AN|3245044|||WQMY786||2|1||T||19.8|Andrew Corporation|PAR6-59B|-1.4|V|1.9|38.2|114.5|||||||||||RSM CCCF|||2|||||
+AN|3245044|||WQMY786||1|2||R||7.6|Andrew Corporation|HP6-59K|||1.8|38.9||||||||||||Connell Tower|||1|||||
+AN|3245044|||WQMY786||1|3||R||21.3|Andrew Corporation|PAR6-59B|||1.9|38.2||||||||||||FCCH|||2|||||
+AN|3124714|||WQKQ456||2|1||T||21.3|Andrew Corporation|PAR6-59B|1.1|V|1.9|38.2|294.9|||||||||||FCCH|||2|||||
+AN|3124714|||WQKQ456||1|3||R||19.8|Andrew Corporation|PAR6-59B|||1.9|38.2||||||||||||RSM CCCF|||2|||||
+AN|1028741|||WNTT495||11|1||T||15.9|ANDREW CORPORATION|HP6-107H|-1.3|V|1.0|44.0|215.3|||||||||||OLINDA|||11|||||
+AN|1028741|||WNTT495||12|1||T||13.7|ANDREW CORPORATION|PAR6-59B|-1.0|V|1.9|38.2|253.3|||||||||||OLINDA|||12|||||
+AN|1028741|||WNTT495||2|8||R||56.4|ANDREW CORPORATION|PAR6-107A|||1.1|43.6||||||||||||ANAHEIM CH W|||11|||||
+AN|1028741|||WNTT495||2|7||R||14.9|ANDREW CORPORATION|PAR6-59B|||1.9|38.2||||||||||||COYOTE HILLS|||12|||||
+AN|3267276|||WQNJ504||1|3||R||68.6|ANDREW CORPORATION|VHLP2-11A|||3.3|34.4||||||||||||AUGGA0061|||2|||||
+AN|3267276|||WQNJ504||1|2||R||54.9|ANDREW CORPORATION|VHLP2-11A|||3.3|34.4||||||||||||AUGGA0013|||1|||||
+AN|3267276|||WQNJ504||1|1||T||42.4|ANDREW CORPORATION|VHLP2-11A|.2|V|3.3|34.4|264.2|||||||||||AUGGA0010|||1|||||
+AN|3267276|||WQNJ504||2|1||T||42.4|ANDREW CORPORATION|VHLP2-11A|.7|V|3.3|34.4|280.9|||||||||||AUGGA0010|||2|||||
+AN|3267283|||WQNJ511||1|1||T||68.6|ANDREW CORPORATION|VHLP2-11A|-.7|V|3.3|34.4|100.9|||||||||||AUGGA0061|||1|||||
+AN|3267283|||WQNJ511||1|2||R||42.4|ANDREW CORPORATION|VHLP2-11A|||3.3|34.4||||||||||||AUGGA0010|||1|||||
+AN|2348830|||WPTD547||2|1||T||9.6|ANDREW CORPORATION|PAR6-59A|.0|V|1.9|38.2|161.5|||||||||||JACKSON BUTTE|||2|||||
+AN|2348830|||WPTD547||2|2||R||18.3|ANDREW CORPORATION|PAR6-59A|||1.9|38.2||||||||||||Angels Camp|||2|||||
+AN|1053456|||WLU328||3|1||T||31.7|ANDREW CORPORATION|VHLPX4-11B|.0|V|1.5|40.4|284.9|||||||||||GUIJARREL HILLS|||3|||||
+AN|1053456|||WLU328||1|4||R||10.7|ANDREW CORPORATION|VHLPX3-11W|||1.8|38.5||||||||||||HARRIS RANCH|||3|||||
+AN|2626748|||WQAI452||5|1||T||18.3|GABRIEL ELECTRONICS|UCC4-107 RF|-.6|H|1.8|40.4|29.8|||||||||||American Tower|||5|||||
+AN|2626748|||WQAI452||3|2||R||25.9|GABRIEL ELECTRONICS|UCC4-107 RF|||1.8|40.4||||||||||||QUESTA|||5|||||
+AN|961648|||KLV24||9|1||T||12.5|Commscope|UGX10R-107D|-.3|V|.6|49.0|81.6|||||||||||CARSON|||9|||||
+AN|961648|||KLV24||5|2||R||15.9|Commscope|UHX6-107H RF|||1.1|44.0||||||||||||TAOS|||9|||||
+AN|2626748|||WQAI452||6|1||T||21.3|Commscope|UHX10-107E RF|-.3|V|.7|48.0|216.9|||||||||||American Tower|||6|||||
+AN|2626748|||WQAI452||3|3||R||21.3|Commscope|UHX12-107C RF|||.5|49.8||||||||||||Carson|||6|||||
+AN|1053360|||WLC621||7|1||T||73.2|Commscope|UHX10-59H RF|.0|H|1.1|43.2|28.4|||||||||||KAMM|||7|||||
+AN|1053360|||WLC621||9|1||T||73.2|Commscope|UHX10-59K RF|.0|V|1.1|43.2|28.4|||||||||||KAMM|||9|||||
+AN|1053360|||WLC621||1|5||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||7|||||
+AN|1053360|||WLC621||2|5||R||73.2|Commscope|UHX8-59J RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||9|||||
+AN|3401236|||WQPT571||1|1||T||22.9|Andrew|70709A|2.1|V|2.1|37.4|222.1|||||||||||UWMC|||1|||||
+AN|3401236|||WQPT571||1|2||R||30.2|Andrew|70709A|||2.1|37.4||||||||||||WHRM|||1|||||
+AN|1053456|||WLU328||4|1||T||48.8|Commscope|HPX8-59E|.0|V|1.4|41.3|149.5|||||||||||GUIJARREL HILLS|||4|||||
+AN|1053456|||WLU328||6|1||T||48.8|Commscope|HPX8-59E|.0|H|1.4|41.3|149.5|||||||||||GUIJARREL HILLS|||6|||||
+AN|1053456|||WLU328||2|2||R||18.3|Commscope|HPX8-59E|.0||1.4|41.3|.0||9.1|41.3|1.4|||||||KETTLEMAN CITY|||4|||||
+AN|1053456|||WLU328||3|2||R||18.3|Commscope|HPX8-59E|.0||1.4|41.3|.0||9.1|41.3|1.4|||||||KETTLEMAN CITY|||6|||||
+AN|1053457|||WLU329||5|1||T||21.3|Commscope|UHX8-59H RF|.0|V|1.4|41.3|30.3|||||||||||KETTLEMAN CITY|||5|||||
+AN|1053457|||WLU329||6|1||T||18.3|Commscope|HPX8-59E|.0|V|1.4|41.3|329.6|||||||||||KETTLEMAN CITY|||6|||||
+AN|1053457|||WLU329||7|1||T||21.3|Commscope|UHX8-59J RF|.0|H|1.4|41.3|30.3|||||||||||KETTLEMAN CITY|||7|||||
+AN|1053457|||WLU329||8|1||T||18.3|Commscope|HPX8-59E|.0|H|1.4|41.3|329.6|||||||||||KETTLEMAN CITY|||8|||||
+AN|1053457|||WLU329||2|2||R||36.6|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||29.0|41.3|1.4|||||||LEMOORE|||5|||||
+AN|1053457|||WLU329||3|2||R||36.6|Commscope|UHX8-59J RF|.0||1.4|41.3|.0||29.0|41.3|1.4|||||||LEMOORE|||7|||||
+AN|1053457|||WLU329||2|4||R||48.8|Commscope|HPX8-59E|.0||1.4|41.3|.0||39.6|41.3|1.4|||||||GUIJARRAL|||6|||||
+AN|1053457|||WLU329||3|4||R||48.8|Commscope|HPX8-59E|.0||1.4|41.3|.0||39.6|41.3|1.4|||||||GUIJARRAL|||8|||||
+AN|3281773|||WQNQ350||7|1||T||23.0|RFS|UXA6-59B LF|1.0|H|1.9|38.7|241.6|||||||||||RYEPATCH|||7|||||
+AN|3281773|||WQNQ350||8|1||T||23.0|RFS|UXA6-59B LF|1.0|V|1.9|38.7|241.6|||||||||||RYEPATCH|||8|||||
+AN|3281773|||WQNQ350||2|3||R||18.3|RFS|UXA6-59B LF|||1.9|38.7|||10.0|38.7|1.9|||||||TOULON PEAK|||7|||||
+AN|3281773|||WQNQ350||3|3||R||18.3|RFS|UXA6-59B LF|||1.9|38.7|||10.0|38.7|1.9|||||||TOULON PEAK|||8|||||
+AN|3410483|||WQPY620||1|1||T||71.6|Commscope|PARX6-59A|.0|H|2.0|37.9|115.5|||||||||||LAKE COMO|||1|||||
+AN|3410483|||WQPY620||2|1||T||71.6|Commscope|PARX6-59A|.0|V|2.0|37.9|115.5|||||||||||LAKE COMO|||2|||||
+AN|3410483|||WQPY620||3|1||T||39.6|Commscope|VHLP800-11C|.0|H|2.1|37.4|276.6|||||||||||LAKE COMO|||3|||||
+AN|3410483|||WQPY620||4|1||T||39.6|Commscope|VHLP800-11C|.0|V|2.1|37.4|276.6|||||||||||LAKE COMO|||4|||||
+AN|3410483|||WQPY620||1|2||R||83.8|Commscope|PARX6-59A|.0||2.0|37.9|.0|||||||||||HEIDELBURG|||1|||||
+AN|3410483|||WQPY620||2|2||R||83.8|Commscope|PARX6-59A|.0||2.0|37.9|.0|||||||||||HEIDELBURG|||2|||||
+AN|3410483|||WQPY620||1|3||R||32.0|Commscope|VHLP3-11W|.0||1.8|38.5|.0|||||||||||BAY SPRINGS|||3|||||
+AN|3410483|||WQPY620||2|3||R||32.0|Commscope|VHLP3-11W|.0||1.8|38.5|.0|||||||||||BAY SPRINGS|||4|||||
+AN|3074865|||WQJX202||6|1||T||28.6|RFS|UXA6-W57A RF|.0|H|2.0|38.9|149.0|||||||||||GOSFORD|||6|||||
+AN|3074865|||WQJX202||2|5||R||36.6|RFS|PADX6-W59B|.0||1.7|38.9|.0|||||||||||HWY99 UNION AVENUE|||6|||||
+AN|3416634|||WQQB654||1|1||T||38.1|ANDREW CORPORATION|HP6-59F|.1|H|1.8|38.9|186.8|||||||||||ASHLAND WT|||1|||||
+AN|3416634|||WQQB654||1|2||R||117.7|ANDREW CORPORATION|HP6-59F|||1.8|38.9||||||||||||Crown Castle|||1|||||
+AN|3416635|||WQQB655||1|1||T||117.7|ANDREW CORPORATION|HP6-59F|-.1|H|1.8|38.9|6.8|||||||||||Crown Castle|||1|||||
+AN|3416635|||WQQB655||2|1||T||61.0|RADIO WAVES, INC|HP2-18|-1.4|V|2.0|38.6|117.4|||||||||||Crown Castle|||2|||||
+AN|3416635|||WQQB655||1|2||R||38.1|ANDREW CORPORATION|HP6-59F|||1.8|38.9||||||||||||ASHLAND WT|||1|||||
+AN|3416635|||WQQB655||1|3||R||21.3|RADIO WAVES, INC|HP2-18|||2.0|38.6||||||||||||HICKORY FLAT|||2|||||
+AN|3416637|||WQQB657||1|1||T||21.3|RADIO WAVES, INC|HP2-18|1.4|V|2.0|38.6|297.4|||||||||||HICKORY FLAT|||1|||||
+AN|3416637|||WQQB657||1|2||R||61.0|RADIO WAVES, INC|HP2-18|||2.0|38.6||||||||||||Crown Castle|||1|||||
+AN|998775|||WLU316||7|1||T||38.1|Commscope|PARX8-59W|-1.0|H|1.6|40.7|73.6|||||||||||TAFT|||7|||||
+AN|998775|||WLU316||8|1||T||38.1|Commscope|PARX8-59W|-1.0|V|1.6|40.7|73.6|||||||||||TAFT|||8|||||
+AN|998775|||WLU316||2|6||R||48.8|Commscope|PARX8-59W|.0||1.6|40.7|.0||32.0|38.8|1.8|||||||WOODMERE|||7|||||
+AN|998775|||WLU316||3|6||R||48.8|Commscope|PARX8-59W|.0||1.6|40.7|.0||32.0|38.8|1.8|||||||WOODMERE|||8|||||
+AN|3421709|||WQQD677||1|1||T||39.6|Commscope|UHX4-107B RF|.0|V|1.6|40.4|335.9|||||||||||FRANKL CV261|||1|||||
+AN|3421709|||WQQD677||1|2||R||38.1|Commscope|UHX4-107B RF|.0||1.6|40.4|.0|||||||||||FRANKL CV266|||1|||||
+AN|3424184|||WQQE780||1|1||T||30.5|ANDREW CORPORATION|PAR6-59WA RF|.1|V|1.8|38.7|64.1|||||||||||Wilsons Corner|||1|||||
+AN|3424184|||WQQE780||2|1||T||48.8|ANDREW CORPORATION|PAR6-59WA RF|.0|V|1.8|38.7|335.9|||||||||||Wilsons Corner|||2|||||
+AN|3424184|||WQQE780||1|2||R||30.5|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Linden American Towe|||1|||||
+AN|3424184|||WQQE780||1|3||R||45.4|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Bushnell Water Tower|||2|||||
+AN|3424186|||WQQE782||1|1||T||43.9|ANDREW CORPORATION|PAR8-59W RF|.0|V|1.4|41.0|170.8|||||||||||Rutland|||1|||||
+AN|3424186|||WQQE782||1|2||R||45.4|ANDREW CORPORATION|PAR8-59W RF|||1.4|41.0||||||||||||Bushnell Water Tower|||1|||||
+AN|3435816|||WQQJ787||1|1||T||41.2|RADIO WAVES, INC|HPD4-11|.0|H|1.7|40.8|34.8|||||||||||FLORENCE HOU|||1|||||
+AN|3435816|||WQQJ787||2|1||T||41.2|RADIO WAVES, INC|HPD4-11|.0|V|1.7|40.8|34.8|||||||||||FLORENCE HOU|||2|||||
+AN|3435816|||WQQJ787||3|1||T||32.0|RADIO WAVES, INC.|HPD2-11|.0|H|3.4|34.3|161.3|||||||||||FLORENCE HOU|||3|||||
+AN|3435816|||WQQJ787||4|1||T||32.0|RADIO WAVES, INC.|HPD2-11|.0|V|3.4|34.3|161.3|||||||||||FLORENCE HOU|||4|||||
+AN|3435816|||WQQJ787||1|2||R||41.2|RADIO WAVES, INC|HPD4-11|.0||1.7|40.8|.0|||||||||||I-20|||1|||||
+AN|3435816|||WQQJ787||2|2||R||41.2|RADIO WAVES, INC|HPD4-11|.0||1.7|40.8|.0|||||||||||I-20|||2|||||
+AN|3435816|||WQQJ787||1|3||R||39.6|RADIO WAVES, INC.|HPD2-11|||3.4|39.6||||||||||||FM173 BAUGHM|||3|||||
+AN|3435816|||WQQJ787||2|3||R||39.6|RADIO WAVES, INC.|HPD2-11|||3.4|34.3||||||||||||FM173 BAUGHM|||4|||||
+AN|3245039|||WQMY781||2|1||T||7.3|COMSCOPE|HP4-107A|-2.1|H|1.6|40.4|9.6|||||||||||FC-JOJ|||2|||||
+AN|3245039|||WQMY781||1|3||R||21.3|COMSCOPE|HP6-107G|||1.0|44.0||||||||||||FCCH|||2|||||
+AN|3437649|||WQQK911||1|1||T||33.5|Commscope|UHX4-107B RF|.0|V|1.6|40.4|168.3|||||||||||HWY 68 & 190|||1|||||
+AN|3437649|||WQQK911||1|2||R||33.5|Commscope|UHX4-107B RF|.0||1.6|40.4|.0|||||||||||JOE GAYLE|||1|||||
+AN|3437651|||WQQK913||1|1||T||33.5|Commscope|UHX4-107B RF|.0|V|1.6|40.4|348.3|||||||||||JOE GAYLE|||1|||||
+AN|3437651|||WQQK913||1|2||R||33.5|Commscope|UHX4-107B RF|.0||1.6|40.4|.0|||||||||||HWY 68 & 190|||1|||||
+AN|3440081|||WQQM381||1|1||T||45.7|Commscope|UHX6-59WB RF|.0|V|1.8|38.8|324.4|||||||||||HUXFORD|||1|||||
+AN|3440081|||WQQM381||1|2||R||47.2|Commscope|UHX6-59WB RF|.0||1.8|38.8|.0|||||||||||URIAH|||1|||||
+AN|3440082|||WQQM382||1|1||T||47.2|Commscope|UHX6-59WB RF|.0|V|1.8|38.8|144.4|||||||||||URIAH|||1|||||
+AN|3440082|||WQQM382||1|2||R||45.7|Commscope|UHX6-59WB RF|.0||1.8|38.8|.0|||||||||||HUXFORD|||1|||||
+AN|2971950|||WQIB704||3|1||T||8.0|RFS|UXA6-59A RF|.0|V|1.9|38.7|337.8|||||||||||MCKITTRICK|||3|||||
+AN|2971950|||WQIB704||1|3||R||11.0|RFS|UXA6-59A RF|||1.9|38.7||||||||||||MISSOURI TRIANGLE|||3|||||
+AN|3446486|||WQQR201||2|1||T||39.6|RADIO WAVES, INC|HPD2-11|.0|V|3.4|34.3|341.3|||||||||||FM173 BAUGHM|||2|||||
+AN|3446486|||WQQR201||1|1||T||39.6|RADIO WAVES, INC|HPD2-11|.0|H|3.4|34.3|341.3|||||||||||FM173 BAUGHM|||1|||||
+AN|3446486|||WQQR201||1|2||R||32.0|RADIO WAVES, INC|HPD2-11|.0||3.4|34.3|.0|||||||||||FLORENCE HOU|||1|||||
+AN|3446486|||WQQR201||2|2||R||32.0|RADIO WAVES, INC|HPD2-11|.0||3.4|34.3|.0|||||||||||FLORENCE HOU|||2|||||
+AN|3453037|||WQQU712||1|1||T||30.5|ANDREW CORPORATION|PAR6-59WA RF|-.1|V|1.8|38.7|244.1|||||||||||Linden American Towe|||1|||||
+AN|3453037|||WQQU712||2|1||T||71.6|ANDREW CORPORATION|PAR6-59WA RF|-.2|V|1.8|38.7|323.4|||||||||||Linden American Towe|||2|||||
+AN|3453037|||WQQU712||1|2||R||30.5|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Wilsons Corner|||1|||||
+AN|3453037|||WQQU712||1|3||R||30.5|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||New Sumter Sheriffs|||2|||||
+AN|3453039|||WQQU714||1|1||T||45.4|ANDREW CORPORATION|PAR6-59WA RF|.0|V|1.8|38.7|155.9|||||||||||Bushnell Water Tower|||1|||||
+AN|3453039|||WQQU714||2|1||T||45.4|ANDREW CORPORATION|PAR8-59W RF|.0|V|1.4|41.0|350.8|||||||||||Bushnell Water Tower|||2|||||
+AN|3453039|||WQQU714||1|2||R||48.8|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Wilsons Corner|||1|||||
+AN|3453039|||WQQU714||1|3||R||43.9|ANDREW CORPORATION|PAR8-59W RF|||1.4|41.0||||||||||||Rutland|||2|||||
+AN|3456958|||WQQW552||1|1||T||6.1|MARK|P-9A48GN-U|.1|V|17.5|19.2|300.1|||||||||||WQKR STUDIO|||1|||||
+AN|3456958|||WQQW552||1|2||R||41.0|MARK|P-9A48GN-U|||17.5|19.2||||||||||||WQKR XMTR SITE|||1|||||
+AN|3459294|||WQQX861||1|1||T||68.6|RFS|SB2-107C|.0|V|3.0|35.1|329.6|||||||||||ALBGA0125 (MwRptr 2)|||1|||||
+AN|3459294|||WQQX861||1|2||R||53.3|RFS|SB2-107C|||3.0|35.1||||||||||||ALBGA0058 (End Site)|||1|||||
+AN|3459295|||WQQX862||1|2||R||68.6|RFS|SB2-107C|||3.0|35.1||||||||||||ALBGA0125 (MwRptr 2)|||1|||||
+AN|3459295|||WQQX862||1|1||T||53.3|RFS|SB2-107C|.0|V|3.0|35.1|149.5|||||||||||ALBGA0058 (End Site)|||1|||||
+AN|3459529|||WQQX959||1|1||T||63.1|RFS|SBX3-W100A|.0|V|2.0|38.0|73.0|||||||||||VALGA0050|||1|||||
+AN|3459529|||WQQX959||1|2||R||53.3|RFS|SBX3-W100A|||2.0|38.0||||||||||||VALGA0042|||1|||||
+AN|2879520|||WQGJ810||2|1||T||39.6|DRAGONWAVE|A-ANT-23G-24|.4|V|1.7|40.2|163.9|||||||||||POLICE TOWER|||2|||||
+AN|2879520|||WQGJ810||2|2||R||44.2|DRAGONWAVE|A-ANT-23G-24|||1.7|40.2||||||||||||SPEEDWAY WT|||2|||||
+AN|2882950|||WQGK942||5|1||T||44.2|DRAGONWAVE|A-ANT-23G-24|-.4|V|1.7|40.2|343.9|||||||||||SPEEDWAY WT|||5|||||
+AN|2882950|||WQGK942||2|2||R||39.6|DRAGONWAVE|A-ANT-23G-24|||1.7|40.2||||||||||||POLICE TOWER|||5|||||
+AN|2882996|||WQGK977||3|1||T||42.7|DRAGONWAVE|A-ANT-23G-24|-2.4|V|1.7|40.2|74.4|||||||||||RIDGE ROAD WT|||3|||||
+AN|2882996|||WQGK977||1|3||R||6.7|DRAGONWAVE|A-ANT-23G-24|||1.7|40.2||||||||||||JOLIET POLICE SUB|||3|||||
+AN|1053457|||WLU329||11|1||T||21.3|Commscope|UHX8-59J RF|.0|H|1.4|41.3|30.3|||||||||||KETTLEMAN CITY|||11|||||
+AN|1053457|||WLU329||12|1||T||21.3|Commscope|UHX8-59J RF|.0|V|1.4|41.3|30.3|||||||||||KETTLEMAN CITY|||12|||||
+AN|1053457|||WLU329||4|2||R||36.6|Commscope|UHX8-59J RF|.0||1.4|41.3|.0||29.0|41.3|1.4|||||||LEMOORE|||11|||||
+AN|1053457|||WLU329||5|2||R||36.6|Commscope|UHX8-59J RF|.0||1.4|41.3|.0||29.0|41.3|1.4|||||||LEMOORE|||12|||||
+AN|3475651|||WQRG726||1|1||T||53.6|ANDREW CORPORATION|PAR6-59WA RF|-.1|V|1.8|38.7|209.1|||||||||||Villages Water Tank|||1|||||
+AN|3475651|||WQRG726||1|2||R||38.1|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Sumterville|||1|||||
+AN|3475656|||WQRG731||1|1||T||38.1|ANDREW CORPORATION|PAR6-59WA RF|.1|V|1.8|38.7|29.1|||||||||||Sumterville|||1|||||
+AN|3475656|||WQRG731||2|1||T||56.4|ANDREW CORPORATION|PAR6-59WA RF|-.1|V|1.8|38.7|201.1|||||||||||Sumterville|||2|||||
+AN|3475656|||WQRG731||1|2||R||53.6|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Villages Water Tank|||1|||||
+AN|3475656|||WQRG731||1|3||R||33.5|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||New Sumter Sheriffs|||2|||||
+AN|3475715|||WQRG744||1|1||T||33.5|ANDREW CORPORATION|PAR6-59WA RF|.1|V|1.8|38.7|21.1|||||||||||Sumter Core|||1|||||
+AN|3475715|||WQRG744||2|1||T||30.5|ANDREW CORPORATION|PAR6-59WA RF|.2|V|1.8|38.7|143.3|||||||||||Sumter Core|||2|||||
+AN|3475715|||WQRG744||3|1||T||35.1|COMMSCOPE|VHLP6-11A|-.4|V|1.1|43.8|338.0|||||||||||Sumter Core|||3|||||
+AN|3475715|||WQRG744||1|2||R||56.4|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Sumterville|||1|||||
+AN|3475715|||WQRG744||1|3||R||71.6|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Linden American Towe|||2|||||
+AN|3475715|||WQRG744||1|4||R||24.4|COMMSCOPE|VHLP800-11C|||2.2|37.4||||||||||||Sumter Sheriffs Offi|||3|||||
+AN|1053360|||WLC621||10|1||T||73.2|Commscope|UHX10-59H RF|.0|H|1.1|43.2|28.4|||||||||||KAMM|||10|||||
+AN|1053360|||WLC621||11|1||T||73.2|Commscope|UHX10-59H RF|.0|V|1.1|43.2|28.4|||||||||||KAMM|||11|||||
+AN|1053360|||WLC621||1|6||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||10|||||
+AN|1053360|||WLC621||2|6||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||11|||||
+AN|3281773|||WQNQ350||9|1||T||22.9|RFS|UXA6-59B LF|1.0|H|1.9|38.7|241.7|||||||||||RYEPATCH|||9|||||
+AN|3281773|||WQNQ350||11|1||T||22.9|RFS|UXA8-W59A RF|.0|V|1.4|41.6|12.0|||||||||||RYEPATCH|||11|||||
+AN|3281773|||WQNQ350||12|1||T||22.9|RFS|UXA8-W59A RF|.0|V|1.4|41.6|12.0|||||||||||RYEPATCH|||12|||||
+AN|3281773|||WQNQ350||5|4||R||22.9|RFS|UXA8-W59A RF|.0||1.4|41.6|.0||7.6|39.1|1.9|||||||IMLAY|||11|||||
+AN|3281773|||WQNQ350||6|4||R||22.9|RFS|UXA8-W59A RF|.0||1.4|41.6|.0||7.6|39.1|1.9|||||||IMLAY|||12|||||
+AN|3281773|||WQNQ350||1|5||R||18.3|RFS|UXA6-59B LF|.0||1.9|38.7|.0||9.8|38.7|1.9|||||||TOULON PEAK|||9|||||
+AN|3488892|||WQRN301||1|1||T||64.0|RFS|SBX2-107A|.0|V|3.0|35.1|9.8|||||||||||VALGA0058 (End Site)|||1|||||
+AN|3488892|||WQRN301||1|2||R||68.6|RFS|SBX2-107A|||3.0|35.1||||||||||||VALGA0053 (FMH)|||1|||||
+AN|3488894|||WQRN303||1|1||T||68.6|RFS|SBX2-107A|.0|V|3.0|35.1|189.9|||||||||||VALGA0053 (FMH)|||1|||||
+AN|3488894|||WQRN303||1|2||R||64.0|RFS|SBX2-107A|||3.0|35.1||||||||||||VALGA0058 (End Site)|||1|||||
+AN|3488940|||WQRN307||1|1||T||67.1|RFS|SBX2-107A|.0|V|3.0|35.1|298.1|||||||||||VALGA0031|||1|||||
+AN|3488940|||WQRN307||1|2||R||53.3|RFS|SBX2-107A|||3.0|35.1||||||||||||VALGA0042|||1|||||
+AN|3488941|||WQRN308||1|1||T||53.3|RFS|SBX3-W100A|.0|V|2.0|38.0|253.0|||||||||||VALGA0042|||1|||||
+AN|3488941|||WQRN308||2|1||T||53.3|RFS|SBX2-107A|.0|V|3.0|35.1|118.1|||||||||||VALGA0042|||2|||||
+AN|3488941|||WQRN308||1|2||R||63.1|RFS|SBX3-W100A|||2.0|38.0||||||||||||VALGA0050|||1|||||
+AN|3488941|||WQRN308||1|3||R||67.1|RFS|SBX2-107A|||3.0|35.1||||||||||||VALGA0031|||2|||||
+AN|1053456|||WLU328||9|1||T||26.2|Commscope|VHLPX4-11W|-.1|V|1.5|40.8|284.9|||||||||||GUIJARREL HILLS|||9|||||
+AN|1053456|||WLU328||2|4||R||9.1|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||HARRIS RANCH|||9|||||
+AN|3535515|||WQSU473||1|1||T||6.1|RFS|UXA8-W57A RF|.0|V|1.5|41.4|25.4|||||||||||AZ1 DOLAN SPRING|||1|||||
+AN|3535515|||WQSU473||2|1||T||30.5|RFS|UXA8-W57A RF|-1.0|V|1.5|41.4|300.2|||||||||||AZ1 DOLAN SPRING|||2|||||
+AN|3535515|||WQSU473||1|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 PATTERSON SLOPE|||1|||||
+AN|3535515|||WQSU473||1|3||R||5.5|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 WILLOW BEACH|||2|||||
+AN|3536347|||WQSU844||1|1||T||24.4|RFS|SBX4-W100AMPT|.1|V|1.5|40.1|85.5|||||||||||SOUTH LAKE ROAD|||1|||||
+AN|3536347|||WQSU844||1|2||R||36.3|RFS|SBX6-W100A|.0||1.0|43.5|.0||24.4|43.5|1.0|||||||WASCO|||1|||||
+AN|3475651|||WQRG726||2|1||T||29.0|ANDREW CORPORATION|PAR6-59WA RF|.0|V|1.8|38.7|253.1|||||||||||Villages Water Tank|||2|||||
+AN|3475651|||WQRG726||1|3||R||38.1|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Wildwood PD|||2|||||
+AN|3541543|||WQSX663||1|1||T||42.7|Commscope|UHX6-59WB RF|.0|V|1.8|38.8|7.7|||||||||||REINNINGER|||1|||||
+AN|3541543|||WQSX663||1|2||R||42.7|Commscope|UHX6-59WB RF|.0||1.8|38.8|.0|||||||||||BLUFF CREEK|||1|||||
+AN|3424186|||WQQE782||2|1||T||41.1|ANDREW CORPORATION|PAR6-59WA RF|.0|V|1.8|38.7|89.2|||||||||||Rutland|||2|||||
+AN|3424186|||WQQE782||1|3||R||48.8|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Wildwood PD|||2|||||
+AN|3554732|||WQTF438||1|1||T||42.7|Commscope|VHLPX4-6W|.0|V|2.9|35.0|80.5|||||||||||KROTZ SPRING|||1|||||
+AN|3554732|||WQTF438||1|2||R||39.6|Commscope|VHLPX4-6W|.0||2.9|35.0|.0|||||||||||LOTTIE|||1|||||
+AN|3554733|||WQTF439||1|1||T||39.6|Commscope|VHLPX4-6W|.0|V|2.9|35.0|260.5|||||||||||LOTTIE|||1|||||
+AN|3554733|||WQTF439||1|2||R||42.7|Commscope|VHLPX4-6W|.0||2.9|35.0|.0|||||||||||KROTZ SPRING|||1|||||
+AN|3555678|||WQTF916||1|1||T||51.5|Commscope|VHLP6-6WA (CAT A)|.0|H|1.8|39.3|25.6|||||||||||UNY0006|||1|||||
+AN|3555678|||WQTF916||1|2||R||67.1|Commscope|VHLP6-6WA (CAT A)|.0||1.8|39.3|.0|||||||||||UNY0123|||1|||||
+AN|3555687|||WQTF925||1|1||T||67.1|Commscope|VHLP6-6WA (CAT A)|.0|H|1.8|39.3|205.7|||||||||||UNY0123|||1|||||
+AN|3555687|||WQTF925||1|2||R||51.5|Commscope|VHLP6-6WA (CAT A)|.0||1.8|39.3|.0|||||||||||UNY0006|||1|||||
+AN|3556210|||WQTG307||1|1||T||6.1|RFS|UXA8-W57A RF|.0|V|1.5|41.4|205.4|||||||||||AZ1 PATTERSON SLOPE|||1|||||
+AN|3556210|||WQTG307||1|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 DOLAN SPRING|||1|||||
+AN|3565755|||WQTK838||1|1||T||41.2|Commscope|VHLP4-11W|.0|H|1.5|40.8|320.7|||||||||||UNY0024|||1|||||
+AN|3565755|||WQTK838||2|1||T||41.2|Commscope|VHLP4-11W|.0|V|1.5|40.8|320.7|||||||||||UNY0024|||2|||||
+AN|3565755|||WQTK838||1|2||R||33.5|Commscope|VHLP4-11W|.0||1.5|40.8|.0|||||||||||UNY0155|||1|||||
+AN|3565755|||WQTK838||2|2||R||33.5|Commscope|VHLP4-11W|.0||1.5|40.8|.0|||||||||||UNY0155|||2|||||
+AN|3565758|||WQTK840||1|1||T||48.8|Commscope|VHLP6-11A|.0|H|1.1|43.8|275.2|||||||||||UNY0054|||1|||||
+AN|3565758|||WQTK840||2|1||T||48.8|Commscope|VHLP6-11A|.0|V|1.1|43.8|275.2|||||||||||UNY0054|||2|||||
+AN|3565758|||WQTK840||1|2||R||32.0|Commscope|VHLP6-11A|.0||1.1|43.8|.0|||||||||||UNY0052|||1|||||
+AN|3565758|||WQTK840||2|2||R||32.0|Commscope|VHLP6-11A|.0||1.1|43.8|.0|||||||||||UNY0052|||2|||||
+AN|3565761|||WQTK843||1|1||T||33.5|Commscope|VHLP4-11W|.0|H|1.5|40.8|140.6|||||||||||UNY0155|||1|||||
+AN|3565761|||WQTK843||2|1||T||33.5|Commscope|VHLP4-11W|.0|V|1.5|40.8|140.6|||||||||||UNY0155|||2|||||
+AN|3565761|||WQTK843||1|2||R||41.2|Commscope|VHLP4-11W|.0||1.5|40.8|.0|||||||||||UNY0024|||1|||||
+AN|3565761|||WQTK843||2|2||R||41.2|Commscope|VHLP4-11W|.0||1.5|40.8|.0|||||||||||UNY0024|||2|||||
+AN|3574980|||WQTQ215||1|1||T||48.8|Commscope|VHLP3-11W|-1.0|H|1.8|38.5|215.5|||||||||||UNY0015|||1|||||
+AN|3574980|||WQTQ215||2|1||T||48.8|Commscope|VHLP3-11W|-1.0|V|1.8|38.5|215.5|||||||||||UNY0015|||2|||||
+AN|3574980|||WQTQ215||1|2||R||59.4|Commscope|VHLP3-11W|.0||1.8|38.5|.0|||||||||||UNY0823|||1|||||
+AN|3574980|||WQTQ215||2|2||R||59.4|Commscope|VHLP3-11W|.0||1.8|38.5|.0|||||||||||UNY0823|||2|||||
+AN|998775|||WLU316||10|1||T||38.1|COMMSCOPE|PARX8-59W|-.5|H|1.6|40.7|73.6||9.1|38.8|1.8|||||||TAFT|||10|||||
+AN|998775|||WLU316||4|6||R||48.8|COMMSCOPE|PARX8-59W|||1.6|40.7||||||||||||WOODMERE|||10|||||
+AN|1053457|||WLU329||15|1||T||21.3|COMMSCOPE|UHX8-59J RF|-.2|H|1.4|41.3|30.3|||||||||||KETTLEMAN CITY|||15|||||
+AN|1053457|||WLU329||16|1||T||21.3|COMMSCOPE|UHX8-59J RF|-.2|V|1.4|41.3|30.3|||||||||||KETTLEMAN CITY|||16|||||
+AN|1053457|||WLU329||6|2||R||36.6|COMMSCOPE|UHX8-59J RF|||1.4|41.3|||29.0|41.3|1.4|||||||LEMOORE|||15|||||
+AN|1053457|||WLU329||7|2||R||36.6|COMMSCOPE|UHX8-56J RF|||1.4|41.3|||29.0|41.3|1.4|||||||LEMOORE|||16|||||
+AN|3045904|||WQJJ248||3|1||T||36.9|COMMSCOPE|VHLPX800-11B|-.8|V|2.2|37.4|189.4|||||||||||FAMOSO|||3|||||
+AN|3045904|||WQJJ248||4|1||T||36.9|COMMSCOPE|VHLPX6-6WA|-.7|H|1.8|39.3|314.9|||||||||||FAMOSO|||4|||||
+AN|3045904|||WQJJ248||5|1||T||36.9|COMMSCOPE|VHLPX6-6WA|-.7|V|1.8|39.3|314.9|||||||||||FAMOSO|||5|||||
+AN|3045904|||WQJJ248||1|3||R||19.8|COMMSCOPE|VHLPX800-11B|||2.2|37.4||||||||||||POSO CREEK|||3|||||
+AN|3045904|||WQJJ248||1|4||R||22.9|COMMSCOPE|VHLPX6-6WA|||1.8|39.3||||||||||||ELMO|||4|||||
+AN|3045904|||WQJJ248||2|4||R||22.9|COMMSCOPE|VHLPX6-6WA|||1.8|39.3||||||||||||ELMO|||5|||||
+AN|1053360|||WLC621||14|1||T||73.2|Commscope|UHX10-59H RF|.0|H|1.1|43.2|28.4|||||||||||KAMM|||14|||||
+AN|1053360|||WLC621||15|1||T||73.2|Commscope|UHX10-59H RF|.0|V|1.1|43.2|28.4|||||||||||KAMM|||15|||||
+AN|1053360|||WLC621||3|5||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||14|||||
+AN|1053360|||WLC621||4|5||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||15|||||
+AN|2971950|||WQIB704||4|1||T||7.6|RFS|UXA6-59A RF|-1.0|V|1.9|38.7|337.9|||||||||||MCKITTRICK|||4|||||
+AN|2971950|||WQIB704||2|3||R||10.7|RFS|UXA6-59A RF|.0||1.9|38.7|.0|||||||||||MISSOURI TRIANGLE|||4|||||
+AN|998775|||WLU316||12|1||T||48.8|Commscope|UHX6-59K LF|-1.0|H|1.8|38.8|143.9|||||||||||TAFT|||12|||||
+AN|998775|||WLU316||2|5||R||42.7|Commscope|UHX6-59K LF|.0||1.8|38.8|.0||30.5|38.8|1.8|||||||MARICOPA|||12|||||
+AN|3074865|||WQJX202||10|1||T||22.6|Commscope|UHX6-59L RF|.0|H|1.8|38.8|149.0|||||||||||GOSFORD|||10|||||
+AN|3074865|||WQJX202||11|1||T||16.5|Commscope|UHX6-59WB RF|.0|H|1.8|38.8|192.4|||||||||||GOSFORD|||11|||||
+AN|3074865|||WQJX202||4|5||R||22.0|RFS|PADX6-W59B|.0||1.7|38.9|.0||28.0|33.0|3.3|||||||HWY99 UNION AVENUE|||10|||||
+AN|3074865|||WQJX202||1|8||R||24.4|Commscope|PARX6-59WB|||1.8|38.3|||12.2|38.3|1.8|||||||OLD RIVER ROAD|||11|||||
+AN|1053399|||WLL863||8|1||T||14.3|Commscope|VHLPX3-11W|-3.0|V|1.8|38.5|44.7|||||||||||PASO ROBLES|||8|||||
+AN|1053399|||WLL863||2|7||R||6.1|Commscope|VHLPX2-11W|.0||3.2|34.8|.0|||||||||||WELLSONA|||8|||||
+AN|994209|||WLL862||12|1||T||17.4|Commscope|UHX8-59H LF|-.3|H|1.4|41.3|331.3|||||||||||SAN ARDO|||12|||||
+AN|994209|||WLL862||13|1||T||17.4|Commscope|UHX8-59H LF|-.3|V|1.4|41.3|331.3|||||||||||SAN ARDO|||13|||||
+AN|994209|||WLL862||4|2||R||15.2|Commscope|UHX8-59H LF|||1.4|41.3|||15.2|41.3|1.4|||||||KING CITY|||12|||||
+AN|994209|||WLL862||5|2||R||15.2|Commscope|UHX8-59H LF|||1.4|41.3|||15.2|41.3|1.4|||||||KING CITY|||13|||||
+AN|3643437|||WQUW451||1|1||T||61.0|Andrew|VHLPX3-6W|-.1|V|3.3|33.3|295.8|||||||||||Lowell|||2|||||
+AN|3643437|||WQUW451||1|2||R||91.4|Andrew|VHLPX3-6W|||3.3|33.3||||||||||||Plainfield|||2|||||
+AN|2879520|||WQGJ810||3|1||T||41.1|RADIO WAVES, INC|HP2-18|-.4|H|2.0|38.6|87.4|||||||||||POLICE TOWER|||3|||||
+AN|2879520|||WQGJ810||1|3||R||18.9|RADIO WAVES, INC|HP2-18|||2.0|38.6||||||||||||PUBLIC WORKS|||3|||||
+AN|3536347|||WQSU844||2|1||T||24.4|RFS|SBX4-W100AMPT|.0|V|1.5|40.1|85.5|||||||||||SOUTH LAKE ROAD|||2|||||
+AN|3536347|||WQSU844||2|2||R||36.3|RFS|SBX6-W100A|.0||1.0|43.5|.0||24.4|43.5|1.0|||||||WASCO|||2|||||
+AN|3735136|||WQWJ801||1|1||T||51.8|Commscope|WPAR6-59B|.0|V|1.9|38.2|195.3|||||||||||ANIMAL SHELT|||1|||||
+AN|3735136|||WQWJ801||2|1||T||65.5|Commscope|WPAR6-59B|.0|V|1.9|38.2|272.5|||||||||||ANIMAL SHELT|||2|||||
+AN|3735136|||WQWJ801||1|2||R||48.8|Commscope|WPAR6-59B|.0||1.9|38.2|.0|||||||||||LACOMBE|||1|||||
+AN|3735136|||WQWJ801||1|3||R||48.8|Commscope|WPAR6-59B|.0||1.9|38.2|.0|||||||||||NEW ABIT SPG|||2|||||
+AN|3735752|||WQWK252||2|1||T||54.9|Commscope|WPAR8-59A|.0|V|1.4|40.8|302.8|||||||||||SLIDELL|||2|||||
+AN|3735752|||WQWK252||1|1||T||57.9|Commscope|WHP6-59WC|.0|V|1.8|39.4|359.2|||||||||||SLIDELL|||1|||||
+AN|3735752|||WQWK252||1|2||R||56.4|Commscope|WHP6-59WC|.0||1.8|39.4|.0|||||||||||PEARL RIVER|||1|||||
+AN|3735752|||WQWK252||1|3||R||61.0|Commscope|WPAR8-59A|.0||1.4|40.8|.0|||||||||||LACOMBE|||2|||||
+AN|994209|||WLL862||14|1||T||9.1|COMMSCOPE|VHLPX6-11A|1.5|H|1.1|43.8|295.4|||||||||||SAN ARDO|||14|||||
+AN|994209|||WLL862||15|1||T||9.1|COMMSCOPE|VHLPX6-11A|1.5|V|1.1|43.8|295.4|||||||||||SAN ARDO|||15|||||
+AN|994209|||WLL862||3|6||R||19.8|COMMSCOPE|VHLPX6-11A|||1.1|43.8||||||||||||WILLIAMS HILL|||14|||||
+AN|994209|||WLL862||4|6||R||19.8|COMMSCOPE|VHLPX6-11A|||1.1|43.8||||||||||||WILLIAMS HILL|||15|||||
+AN|3230897|||WQMN218||3|1||T||29.0|RADIO WAVES INC|HP2-18|-.9|V|2.0|38.6|129.2|||||||||||ASU WEST|||3|||||
+AN|3230897|||WQMN218||1|4||R||5.5|RADIO WAVES INC|HP2-18|||2.0|38.6||||||||||||CACTUS PARK PD|||3|||||
+AN|2879520|||WQGJ810||4|1||T||36.6|DRAGONWAVE|A-ANT-18G-24-C-A|-2.8|V|2.1|38.9|68.4|||||||||||POLICE TOWER|||4|||||
+AN|2879520|||WQGJ810||1|4||R||9.1|DRAGONWAVE|A-ANT-18G-24-C-A|||2.1|38.9||||||||||||Joliet Union Station|||4|||||
+AN|3811572|||WQXQ926||1|1||T||77.7|RFS|PAD6-65B|-.1|V|1.6|39.6|88.6|||||||||||MILES CITY|||1|||||
+AN|3811572|||WQXQ926||2|1||T||56.4|RFS|PAD6-65B|.0|V|1.6|39.6|346.2|||||||||||MILES CITY|||2|||||
+AN|3811572|||WQXQ926||3|1||T||56.4|RFS|PAD6-65B|.0|V|1.6|39.6|183.0|||||||||||MILES CITY|||3|||||
+AN|3811572|||WQXQ926||4|1||T||47.2|RFS|PAD6-59B|.1|V|1.8|38.7|276.0|||||||||||MILES CITY|||4|||||
+AN|3811572|||WQXQ926||1|2||R||50.3|RFS|PAD6-65B|||1.6|39.6|||41.1|39.6|1.6|||||||DOT I75 EAST|||1|||||
+AN|3811572|||WQXQ926||1|3||R||56.4|RFS|PAD6-65B|||1.6|39.6|||47.2|39.6|1.6|||||||IMMOKALEE|||2|||||
+AN|3811572|||WQXQ926||1|4||R||77.7|RFS|PAD6-65B|||1.6|39.6|||65.5|39.6|1.6|||||||CARNESTOWN|||3|||||
+AN|3811572|||WQXQ926||1|5||R||70.1|RFS|PAD6-59B|||1.8|38.7|||57.9|38.7|1.8|||||||WAVV|||4|||||
+AN|1034923|||WPJB725||3|1||T||56.4|RFS|PAD6-65B|.0|V|1.6|39.6|166.2|||||||||||IMMOKALEE|||3|||||
+AN|1034923|||WPJB725||1|4||R||56.4|RFS|PAD6-65B|||1.6|39.6|||47.2|39.6|1.6|||||||MILES CITY|||3|||||
+AN|1034920|||WPJB722||4|1||T||47.2|RFS|PAD6-65B|.0|V|1.6|39.6|155.0|||||||||||N Naples|||4|||||
+AN|1034920|||WPJB722||2|2||R||47.2|RFS|PAD6-65B|||1.6|39.6||||||||||||COUNTY BARN|||4|||||
+AN|3219653|||WQMG969||3|1||T||28.0|ANDREW CORPORATION|VHLP3-11W|.5|V|1.8|38.5|343.0|||||||||||ARCADIA E YD|||3|||||
+AN|3219653|||WQMG969||1|4||R||5.2|ANDREW CORPORATION|VHLP3-11W|||1.8|38.5||||||||||||PARADISE VALLEY COMM|||3|||||
+AN|3849799|||WQYG628||1|1||T||12.2|TRANGO SYSTEMS|AD11G-2-T2|1.7|H|3.3|34.5|152.8|||||||||||SM|||1|||||
+AN|3849799|||WQYG628||1|2||R||9.1|TRANGO SYSTEMS|AD11G-2-T2|||3.3|34.5||||||||||||TGR-RDM/CTX|||1|||||
+AN|3851776|||WQYH437||1|1||T||30.5|CommScope|VHLP3-11W|.1|H|1.8|38.5|71.5|||||||||||MANNFORD51|||1|||||
+AN|3851776|||WQYH437||1|2||R||64.0|CommScope|VHLP3-11W|||1.8|38.5||||||||||||SAND SPRINGS|||1|||||
+AN|3300556|||WQNX732||6|1||T||18.9|RFS|UXA8-W59A RF|-.4|H|1.4|41.6|231.1|||||||||||NEW PASS PEAK|||6|||||
+AN|3300556|||WQNX732||7|1||T||18.9|RFS|UXA8-W59A RF|-.4|V|1.4|41.6|231.1|||||||||||NEW PASS PEAK|||7|||||
+AN|3300556|||WQNX732||4|2||R||18.3|RFS|UXA8-W59A RF|||1.4|41.6|||9.1|41.4|1.3|||||||FAIRVIEW NEW|||6|||||
+AN|3300556|||WQNX732||5|2||R||18.3|RFS|UXA8-W59A RF|||1.4|41.6|||9.1|41.4|1.3|||||||FAIRVIEW NEW|||7|||||
+AN|3435816|||WQQJ787||5|1||T||41.2|RADIO WAVES, INC|HPD4-11|.0|V|1.7|40.8|34.8|||||||||||FLORENCE HOU|||5|||||
+AN|3435816|||WQQJ787||3|2||R||41.2|RADIO WAVES, INC|HPD4-11|.0||1.7|40.8|.0|||||||||||I-20|||5|||||
+AN|3874412|||WQYQ667||1|1||T||7.0|Ericsson|UKY 220 44/DC15 R3X|2.4|V|2.1|38.9|103.6|||||||||||Hopi Jr Sr H|||1|||||
+AN|3874412|||WQYQ667||1|2||R||10.7|Ericsson|UKY 220 44/DC15 R3X|||2.1|38.9||||||||||||Hopi|||1|||||
+AN|3874981|||WQYQ884||1|1||T||3.0|ANDREW CORPORATION|VHLP1-18D|.4|V|3.3|34.2|279.5|||||||||||Duncan Fiber POP|||1|||||
+AN|3874981|||WQYQ884||1|2||R||45.7|ANDREW CORPORATION|VHLP1-18D|||3.3|34.2||||||||||||Duncan Tower|||1|||||
+AN|3874982|||WQYQ885||1|1||T||45.7|ANDREW CORPORATION|VHLP1-18D|-.4|V|3.3|34.2|99.4|||||||||||Duncan Tower|||1|||||
+AN|3874982|||WQYQ885||1|2||R||3.0|ANDREW CORPORATION|VHLP1-18D|||3.3|34.2||||||||||||Duncan Fiber POP|||1|||||
+AN|3875377|||WQYR213||1|1||T||49.7|RFS|SC2-W100BMPT|.0|V|3.0|34.8|351.4|||||||||||CPC|||1|||||
+AN|3875377|||WQYR213||1|2||R||20.4|RFS|SC2-W100BMPT|.0||3.0|34.8|.0||17.4|34.8|3.0|||||||NEWCASTLE|||1|||||
+AN|3875379|||WQYR214||1|1||T||20.4|RFS|SC2-W100BMPT|.0|V|3.0|34.8|171.4|||||||||||NEWCASTLE|||1|||||
+AN|3875379|||WQYR214||1|2||R||49.7|RFS|SC2-W100BMPT|.0||3.0|34.8|.0||46.6|34.8|3.0|||||||CPC|||1|||||
+AN|3879763|||WQYS706||1|1||T||9.1|Cambium Networks, LTD|N110082D098A|6.0|V|2.1|38.5|112.2|||||||||||HOGAN ROOF|||1|||||
+AN|3879763|||WQYS706||1|2||R||106.7|Cambium Networks, LTD|N110082D098A|.0||2.1|38.5|.0|||||||||||1ST COAST TW|||1|||||
+AN|3881160|||WQYT502||1|1||T||35.1|ANDREW CORPORATION|PAR6-59WA RF|2.8|H|1.8|38.7|238.1|||||||||||Squaw Gap Substation|||1|||||
+AN|3881160|||WQYT502||1|2||R||67.1|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Squaw Gap Repeater|||1|||||
+AN|3230897|||WQMN218||5|1||T||27.4|COMMSCOPE|HP6-107G|.0|V|1.1|44.0|310.3|||||||||||ASU WEST|||5|||||
+AN|3230897|||WQMN218||1|2||R||22.9|COMMSCOPE|HP8-107G|||.8|46.4||||||||||||FS 195|||5|||||
+AN|3661857|||WQVD787||1|1||T||54.8|RFS|PAD6-65B|-.1|V|1.6|39.6|175.5|||||||||||Old 41|||2|||||
+AN|3661857|||WQVD787||1|2||R||45.3|RFS|PAD6-65B|||1.6|39.6||||||||||||N Naples|||2|||||
+AN|1034920|||WPJB722||5|1||T||45.3|RFS|PAD6-65B|.1|V|1.6|39.6|355.5|||||||||||N Naples|||5|||||
+AN|1034920|||WPJB722||1|5||R||54.8|RFS|PAD6-65B|||1.6|39.6||||||||||||Old 41|||5|||||
+AN|3219653|||WQMG969||4|1||T||27.4|RADIO WAVES, INC|HP6-65|1.2|V|1.9|39.3|207.8|||||||||||ARCADIA E YD|||4|||||
+AN|3219653|||WQMG969||5|1||T||30.5|COMMSCOPE|HP4-107|.0|V|1.6|40.4|314.5|||||||||||ARCADIA E YD|||5|||||
+AN|3219653|||WQMG969||2|3||R||17.1|COMMSCOPE|HP4-107|||1.6|40.4||||||||||||SQPW|||5|||||
+AN|3219653|||WQMG969||1|5||R||24.4|RADIO WAVES, INC|HP6-65|||1.9|39.3||||||||||||SOUTH MTN|||4|||||
+AN|3884735|||WQYU765||1|1||T||47.2|RFS|PAD6-W57B|.0|V|1.9|38.9|33.0|||||||||||Blackman|||1|||||
+AN|3884735|||WQYU765||2|1||T||42.7|RFS|PAD6-W57B|.0|V|1.9|38.9|84.9|||||||||||Blackman|||2|||||
+AN|3884735|||WQYU765||1|2||R||51.8|RFS|PAD6-W57B|||1.9|38.9||||||||||||Coleman|||1|||||
+AN|3884735|||WQYU765||1|3||R||35.1|RFS|PAD6-W57B|||1.9|38.9||||||||||||Fire Station 4|||2|||||
+AN|3467362|||WQRC584||3|1||T||48.8|Commscope|PARX6-59A|-.2|V|1.9|37.9|147.5|||||||||||HWY 123 SEGUIN|||3|||||
+AN|3467362|||WQRC584||4|1||T||48.8|Commscope|PARX6-59A|-.2|H|1.9|37.9|147.5|||||||||||HWY 123 SEGUIN|||4|||||
+AN|3467362|||WQRC584||2|3||R||64.0|Commscope|PARX6-59A|||1.9|37.9|||53.0|37.9|1.9|||||||STOCKDALE TX|||3|||||
+AN|3467362|||WQRC584||3|3||R||64.0|Commscope|PARX6-59A|||1.9|37.9|||53.0|37.9|1.9|||||||STOCKDALE TX|||4|||||
+AN|3884918|||WQYU803||1|1||T||51.8|RFS|PAD6-W57B|.0|V|1.9|38.9|213.0|||||||||||Coleman|||1|||||
+AN|3884918|||WQYU803||2|1||T||53.3|RFS|PAD6-W57B|.2|V|1.9|38.9|182.6|||||||||||Coleman|||2|||||
+AN|3884918|||WQYU803||1|2||R||47.2|RFS|PAD6-W57B|||1.9|38.9||||||||||||Blackman|||1|||||
+AN|3884918|||WQYU803||1|3||R||51.8|RFS|PAD6-W57B|||1.9|38.9||||||||||||Marshall Knob|||2|||||
+AN|3884919|||WQYU804||1|1||T||35.1|RFS|PAD6-W57B|.0|V|1.9|38.9|264.9|||||||||||Fire Station 4|||1|||||
+AN|3884919|||WQYU804||2|1||T||29.0|RFS|PAD6-W57B|.3|H|1.9|38.9|182.1|||||||||||Fire Station 4|||2|||||
+AN|3884919|||WQYU804||1|2||R||42.7|RFS|PAD6-W57B|||1.9|38.9||||||||||||Blackman|||1|||||
+AN|3884919|||WQYU804||1|3||R||24.4|RFS|PAD6-W57B|||1.9|38.9||||||||||||Marshall Knob|||2|||||
+AN|3884925|||WQYU806||1|1||T||51.8|RFS|PAD6-W57B|-.2|V|1.9|38.9|2.6|||||||||||Marshall Knob|||1|||||
+AN|3884925|||WQYU806||2|1||T||24.4|RFS|PAD6-W57B|-.3|H|1.9|38.9|2.1|||||||||||Marshall Knob|||2|||||
+AN|3884925|||WQYU806||3|1||T||84.4|RFS|PAD6-W57B|-.8|H|1.9|38.9|7.3|||||||||||Marshall Knob|||3|||||
+AN|3884925|||WQYU806||1|2||R||53.3|RFS|PAD6-W57B|||1.9|38.9||||||||||||Coleman|||1|||||
+AN|3884925|||WQYU806||1|3||R||29.0|RFS|PAD6-W57B|||1.9|38.9||||||||||||Fire Station 4|||2|||||
+AN|3884925|||WQYU806||1|4||R||16.8|RFS|PAD6-W57B|||1.9|38.9||||||||||||Old MPD HQ|||3|||||
+AN|3885443|||WQYU988||1|1||T||30.5|SAF Tehnika|Integra 1|.0|V|3.3|34.2|181.3|||||||||||MT. PARK TOWER|||1|||||
+AN|3885443|||WQYU988||1|2||R||45.7|SAF Tehnika|Integra 1|||3.3|34.2||||||||||||SNYDER TOWER|||1|||||
+AN|3886766|||WQYV515||1|1||T||38.1|CommScope|VHLP2-11W|.0|V|3.2|34.8|192.3|||||||||||MANITOU|||1|||||
+AN|3886766|||WQYV515||1|2||R||53.3|CommScope|VHLP2-11W|||3.2|34.8||||||||||||FREDERICK|||1|||||
+AN|3886767|||WQYV516||1|1||T||30.5|CommScope|VHLP2-11W|.1|V|3.2|34.8|19.9|||||||||||DAVIDSON|||1|||||
+AN|3886767|||WQYV516||1|2||R||53.3|CommScope|VHLP2-11W|||3.2|34.8||||||||||||FREDERICK|||1|||||
+AN|3893187|||WQYX623||1|1||T||33.5|Commscope|PAR6-59WA  (V)RF|.0|V|1.8|38.7|257.7|||||||||||EAST MTN|||1|||||
+AN|3893187|||WQYX623||1|2||R||12.5|Commscope|PAR6-59WA  (V)RF|.0||1.8|38.7|.0|||||||||||CLOVE MTN N|||1|||||
+AN|3893188|||WQYX624||1|2||R||31.1|ANDREW|VHLP4-11WA|.0||1.6|40.7|.0|||||||||||DEPOT HILL|||1|||||
+AN|3893188|||WQYX624||1|1||T||25.0|ANDREW|VHLP4-11WA|.0|V|1.6|40.7|55.8|||||||||||HOSNER|||1|||||
+AN|3893240|||WQYX635||1|1||T||26.8|ANDREW|PAR6-59WA (V) RF|.0|V|1.8|38.7|201.4|||||||||||SILVER MTN|||1|||||
+AN|3893240|||WQYX635||1|2||R||15.8|ANDREW|PAR6-59WA (V) RF|.0||1.8|38.7|.0|||||||||||CLOVE MTN N|||1|||||
+AN|3893270|||WQYX637||1|1||T||54.2|Commscope|PAR6-59WA (H)|.0|H|1.8|38.7|168.7|||||||||||WOODY ROW|||1|||||
+AN|3893270|||WQYX637||1|2||R||12.8|Commscope|PAR6-59WA (H)|.0||1.8|38.7|.0|||||||||||CLOVE MTN N|||1|||||
+AN|3893947|||WQYX787||1|1||T||12.8|Commscope|PAR6-59WA (H)|.0|H|1.8|38.7|348.8|||||||||||CLOVE MTN N|||1|||||
+AN|3893947|||WQYX787||2|1||T||15.8|ANDREW|PAR6-59WA (V) RF|.0|V|1.8|38.7|21.4|||||||||||CLOVE MTN N|||2|||||
+AN|3893947|||WQYX787||3|1||T||12.5|Commscope|PAR6-59WA  (V)RF|.0|V|1.8|38.7|77.6|||||||||||CLOVE MTN N|||3|||||
+AN|3893947|||WQYX787||1|2||R||54.2|Commscope|PAR6-59WA (H)|.0||1.8|38.7|.0|||||||||||WOODY ROW|||1|||||
+AN|3893947|||WQYX787||1|3||R||26.8|ANDREW|PAR6-59WA (V) RF|.0||1.8|38.7|.0|||||||||||SILVER MTN|||2|||||
+AN|3893947|||WQYX787||1|4||R||33.5|Commscope|PAR6-59WA  (V)RF|.0||1.8|38.7|.0|||||||||||EAST MTN|||3|||||
+AN|3893949|||WQYX789||1|1||T||29.0|ANDREW|PAR6-59WA (V) RF|.0|V|1.8|38.7|92.1|||||||||||CRONOMER HIL|||1|||||
+AN|3893949|||WQYX789||1|2||R||25.0|ANDREW|PAR6-59WA (V) RF|.0||1.8|38.7|.0|||||||||||HOSNER MTN|||1|||||
+AN|3893952|||WQYX792||1|1||T||31.1|ANDREW|VHLP4-11WA|.0|V|1.6|40.7|235.9|||||||||||DEPOT HILL|||1|||||
+AN|3893952|||WQYX792||1|2||R||25.0|ANDREW|VHLP4-11WA|.0||1.6|40.7|.0|||||||||||HOSNER|||1|||||
+AN|3894706|||WQYX979||1|1||T||3.0|Commscope|HP6-57W|-1.0|V|2.0|38.5|187.6|||||||||||BALDMOUNTAIN|||1|||||
+AN|3894706|||WQYX979||1|2||R||38.1|Commscope|HP6-57W|.0||2.0|38.5|.0||29.0|38.5|2.0|||||||PT MAC|||1|||||
+AN|1046511|||WPNN365||3|1||T||39.6|COMSCOPE|UHX6-59WB RF|-.1|V|1.8|38.8|318.4|||||||||||GARDEN GROVE|||3|||||
+AN|1046511|||WPNN365||4|1||T||39.6|COMSCOPE|UHX6-59WB RF|-.1|H|1.8|38.8|318.3|||||||||||GARDEN GROVE|||4|||||
+AN|1046511|||WPNN365||5|1||T||18.9|COMSCOPE|UHX6-59L RF|1.2|H|1.8|38.8|88.8|||||||||||GARDEN GROVE|||5|||||
+AN|1046511|||WPNN365||2|2||R||19.8|COMSCOPE|UHX6-59L RF|||1.8|38.8||||||||||||LOMA RIDGE|||5|||||
+AN|1046511|||WPNN365||2|3||R||45.7|COMSCOPE|UHX6-59WB RF|||1.8|38.8||||||||||||LA PALMA|||3|||||
+AN|1046511|||WPNN365||3|3||R||45.7|COMSCOPE|UHX6-59WB RF|||1.8|38.8||||||||||||LA PALMA|||4|||||
+AN|2882950|||WQGK942||6|1||T||44.2|COMMSCOPE|VHLP2-11WA|-.6|H|3.3|34.7|343.9|||||||||||SPEEDWAY WT|||6|||||
+AN|2882950|||WQGK942||7|1||T||44.2|COMMSCOPE|VHLP2-11WA|.0|V|3.3|34.7|26.3|||||||||||SPEEDWAY WT|||7|||||
+AN|2882950|||WQGK942||8|1||T||44.2|COMMSCOPE|VHLP2-11WA|-.1|V|3.3|34.7|281.4|||||||||||SPEEDWAY WT|||8|||||
+AN|2882950|||WQGK942||3|2||R||26.8|COMMSCOPE|VHLP2-11WA|||3.3|34.7||||||||||||POLICE TOWER|||6|||||
+AN|2882950|||WQGK942||2|3||R||47.2|COMMSCOPE|VHLP2-11WA|||3.3|34.7||||||||||||OLYMPIC WT|||8|||||
+AN|2882950|||WQGK942||1|5||R||39.6|COMMSCOPE|VHLP2-11WA|||3.3|34.7||||||||||||Parkwood WT|||7|||||
+AN|2882996|||WQGK977||4|1||T||44.2|COMMSCOPE|VHLP3-11WA|-.1|V|2.0|38.5|83.2|||||||||||RIDGE ROAD WT|||4|||||
+AN|2882996|||WQGK977||5|1||T||44.2|COMMSCOPE|VHLP3-11WA|-.1|H|2.0|38.5|131.8|||||||||||RIDGE ROAD WT|||5|||||
+AN|2882996|||WQGK977||1|4||R||45.7|COMMSCOPE|VHLP2-11WA|||3.3|34.7||||||||||||Louis Joliet Mall WT|||4|||||
+AN|2882996|||WQGK977||1|5||R||47.2|COMMSCOPE|VHLP3-11WA|||2.0|38.5||||||||||||OLYMPIC WT|||5|||||
+AN|2882995|||WQGK976||2|1||T||47.2|COMMSCOPE|VHLP3-11WA|.1|H|2.0|38.5|311.9|||||||||||OLYMPIC WT|||2|||||
+AN|2882995|||WQGK976||3|1||T||47.2|COMMSCOPE|VHLP2-11WA|.0|V|3.3|34.7|101.3|||||||||||OLYMPIC WT|||3|||||
+AN|2882995|||WQGK976||2|2||R||44.2|COMMSCOPE|VHLP2-11WA|||3.3|34.7||||||||||||SPEEDWAY WT|||3|||||
+AN|2882995|||WQGK976||1|3||R||44.2|COMMSCOPE|VHLP3-11WA|||2.0|38.5||||||||||||RIDGE ROAD WT|||2|||||
+AN|2879520|||WQGJ810||5|1||T||39.6|COMMSCOPE|VHLP1-23C|-3.2|V|3.0|35.3|1.6|||||||||||POLICE TOWER|||5|||||
+AN|2879520|||WQGJ810||6|1||T||39.6|COMMSCOPE|VHLP1-23C|1.0|H|3.0|35.3|325.8|||||||||||POLICE TOWER|||6|||||
+AN|2879520|||WQGJ810||7|1||T||39.6|COMMSCOPE|VHLP1-23C|-2.9|V|3.0|35.3|194.8|||||||||||POLICE TOWER|||7|||||
+AN|2879520|||WQGJ810||8|1||T||19.8|COMMSCOPE|VHLP1-23C|-.3|V|3.0|35.3|200.7|||||||||||POLICE TOWER|||8|||||
+AN|2879520|||WQGJ810||9|1||T||41.1|COMMSCOPE|VHLP1-23C|-1.7|V|3.0|35.3|20.8|||||||||||POLICE TOWER|||9|||||
+AN|2879520|||WQGJ810||10|1||T||37.8|COMMSCOPE|VHLP1-23C|-1.2|V|3.0|35.3|4.2|||||||||||POLICE TOWER|||10|||||
+AN|2879520|||WQGJ810||11|1||T||26.8|COMMSCOPE|VHLP2-11WA|.5|H|3.3|34.7|163.9|||||||||||POLICE TOWER|||11|||||
+AN|2879520|||WQGJ810||3|2||R||44.2|COMMSCOPE|VHLP2-11WA|||3.3|34.7||||||||||||SPEEDWAY WT|||11|||||
+AN|2879520|||WQGJ810||1|5||R||7.6|COMMSCOPE|VHLP1-23C|||3.0|35.3||||||||||||Cass Bridge-East|||5|||||
+AN|2879520|||WQGJ810||1|6||R||33.5|COMMSCOPE|VHLP1-23C|||3.0|35.3||||||||||||FIRE STATION 5|||6|||||
+AN|2879520|||WQGJ810||1|7||R||7.6|COMMSCOPE|VHLP1-23C|||3.0|35.3||||||||||||McD St Bridge - E|||7|||||
+AN|2879520|||WQGJ810||1|8||R||19.8|COMMSCOPE|VHLP1-23C|||3.0|35.3||||||||||||McD St Bridge - W|||8|||||
+AN|2879520|||WQGJ810||1|9||R||7.6|COMMSCOPE|VHLP1-23C|||3.0|35.3||||||||||||Fleet Services-Main|||9|||||
+AN|2879520|||WQGJ810||1|10||R||19.8|COMMSCOPE|VHLP1-23C|||3.0|35.3||||||||||||Jackson St Bridge W|||10|||||
+AN|3230897|||WQMN218||6|1||T||24.4|RADIO WAVES, INC|HP4-18|1.9|V|1.0|44.5|105.8|||||||||||ASU WEST|||6|||||
+AN|3230897|||WQMN218||2|5||R||16.8|COMMSCOPE|VHLP6-18|||.7|47.8||||||||||||NORTH MOUNTAIN|||6|||||
+AN|3536347|||WQSU844||5|1||T||24.4|RFS|SBX4-W100AMPT|-.1|V|1.5|40.1|85.5|||||||||||SOUTH LAKE ROAD|||5|||||
+AN|3536347|||WQSU844||3|2||R||36.3|RFS|SBX6-W100A|||1.0|43.5|||24.4|43.5|1.0|||||||WASCO|||5|||||
+AN|3879763|||WQYS706||2|1||T||9.1|Cambium Networks, LTD|N110082D098A|6.0|H|2.1|38.5|112.2|||||||||||HOGAN ROOF|||2|||||
+AN|3879763|||WQYS706||2|2||R||106.7|Cambium Networks, LTD|N110082D098A|.0||2.1|38.5|.0|||||||||||1ST COAST TW|||2|||||
+AN|2507236|||WPXK797||2|1||T||41.7|RFS|PAD6-W59B|.0|V|1.7|39.1|266.2|||||||||||CORKSCREW|||2|||||
+AN|2507236|||WPXK797||1|3||R||38.1|RFS|PAD6-W59B|||1.7|39.1||||||||||||GCHS|||2|||||
+AN|998775|||WLU316||14|1||T||48.8|COMMSCOPE|UHX6-59K LF|-.6|H|1.8|38.8|143.9|||||||||||TAFT|||14|||||
+AN|998775|||WLU316||16|1||T||38.1|COMMSCOPE|PARX8-59W|-.5|H|1.6|40.7|73.6|||||||||||TAFT|||16|||||
+AN|998775|||WLU316||17|1||T||38.1|COMMSCOPE|PARX8-59W|-.5|V|1.6|40.7|73.6|||||||||||TAFT|||17|||||
+AN|998775|||WLU316||18|1||T||38.1|COMMSCOPE|PARX8-59W|-.5|H|1.6|40.7|73.6|||||||||||TAFT|||18|||||
+AN|998775|||WLU316||3|5||R||42.7|COMMSCOPE|UHX6-59K LF|||1.8|38.8|||30.5|38.8|1.8|||||||MARICOPA|||14|||||
+AN|998775|||WLU316||5|6||R||48.8|COMMSCOPE|PARX8-59W|||1.6|40.7|||32.0|38.8|1.8|||||||WOODMERE|||16|||||
+AN|998775|||WLU316||6|6||R||48.8|COMMSCOPE|PARX8-59W|||1.6|40.7|||32.0|38.8|1.8|||||||WOODMERE|||17|||||
+AN|998775|||WLU316||7|6||R||48.8|COMMSCOPE|PARX8-59W|||1.6|40.7|||32.0|38.8|1.8|||||||WOODMERE|||18|||||
+AN|3956306|||WQZZ493||1|1||T||39.6|ANDREW CORPORATION|PAR6-59WA RF|.5|H|1.8|38.7|255.1|||||||||||PSC (Public Safety C|||1|||||
+AN|3956306|||WQZZ493||2|1||T||27.4|ANDREW CORPORATION|PAR6-59WA RF|.0|V|1.8|38.7|71.0|||||||||||PSC (Public Safety C|||2|||||
+AN|3956306|||WQZZ493||1|2||R||67.1|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Wildwood PD|||1|||||
+AN|3956306|||WQZZ493||1|3||R||29.0|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||Villages Sumter Coun|||2|||||
+AN|3475651|||WQRG726||3|1||T||29.0|ANDREW CORPORATION|PAR6-59WA RF|.0|V|1.8|38.7|251.0|||||||||||Villages Water Tank|||3|||||
+AN|3475651|||WQRG726||1|4||R||27.4|ANDREW CORPORATION|PAR6-59WA RF|||1.8|38.7||||||||||||PSC (Public Safety C|||3|||||
+AN|3965667|||WRAD664||1|1||T||85.3|Commscope|PAR6-59B|.0|V|1.9|38.2|33.6|||||||||||SANDYVILLE|||1|||||
+AN|3965667|||WRAD664||1|2||R||86.9|Commscope|PAR6-59B|.0||1.9|38.2|.0|||||||||||LIMESTONE|||1|||||
+AN|3965669|||WRAD666||1|1||T||86.9|Commscope|PAR6-59B|.0|V|1.9|38.2|213.7|||||||||||LIMESTONE|||1|||||
+AN|3965669|||WRAD666||1|2||R||85.3|Commscope|PAR6-59B|.0||1.9|38.2|.0|||||||||||SANDYVILLE|||1|||||
+AN|2882960|||WQGK951||7|1||T||36.6|COMMSCOPE|VHLP1-23C|-3.5|H|3.0|35.6|34.6|||||||||||CITY HALL|||7|||||
+AN|2882960|||WQGK951||1|7||R||12.5|COMMSCOPE|VHLP1-23C|||3.0|35.6||||||||||||Ottawa St Library|||7|||||
+AN|3990853|||WRAN310||1|1||T||91.4|Commscope|HPX6-130A|-1.4|H|.9|45.1|91.2|||||||||||KXAN Tower|||1|||||
+AN|3990853|||WRAN310||1|2||R||16.8|Commscope|P6-122F|||.9|45.1||||||||||||Univision Studios|||1|||||
+AN|3328177|||WQOK748||6|1||T||39.6|Commscope|VHLPX3-18|-.8|V|1.1|43.5|172.5|||||||||||Malvern|||6|||||
+AN|3328177|||WQOK748||7|1||T||39.6|Commscope|VHLPX3-18|-.8|H|1.1|43.5|172.5|||||||||||Malvern|||7|||||
+AN|3328177|||WQOK748||2|3||R||30.5|Commscope|VHLPX3-18|||1.1|43.5||||||||||||Malvern East|||6|||||
+AN|3328177|||WQOK748||3|3||R||30.5|Commscope|VHLPX3-18|||1.1|43.5||||||||||||Malvern East|||7|||||
+AN|2879520|||WQGJ810||12|1||T||15.2|COMMSCOPE|VHLP1-23C|6.3|V|3.0|35.6|24.3|||||||||||POLICE TOWER|||12|||||
+AN|2879520|||WQGJ810||1|11||R||36.6|COMMSCOPE|VHLP1-23C|||3.0|35.6||||||||||||CITY HALL|||12|||||
+AN|2882960|||WQGK951||8|1||T||36.6|COMMSCOPE|VHLP1-23C|-6.3|V|3.0|35.6|204.3|||||||||||CITY HALL|||8|||||
+AN|2882960|||WQGK951||1|8||R||15.2|COMMSCOPE|VHLP1-23C|||3.0|35.6||||||||||||POLICE TOWER|||8|||||
+AN|3074865|||WQJX202||14|1||T||16.5|Commscope|UHX659WB|.1|H|1.8|38.8|192.4||28.6|38.3|1.8|||||||GOSFORD|||14|||||
+AN|3074865|||WQJX202||2|8||R||24.4|Commscope|PARX659WB|||1.8|38.3|||12.2|38.3|1.8|||||||OLD RIVER ROAD|||14|||||
+AN|2971950|||WQIB704||7|1||T||4.6|RFS|UXA659A RF|-1.0|V|1.9|38.7|337.9|||||||||||MCKITTRICK|||7|||||
+AN|2971950|||WQIB704||3|3||R||10.7|RFS|UXA659A RF|||1.9|38.7||||||||||||MISSOURI TRIANGLE|||7|||||
+AN|3074865|||WQJX202||15|1||T||22.6|Commscope|UHX659L||H|1.8|38.8|149.0||28.6|38.9|2.0|||||||GOSFORD|||15|||||
+AN|3074865|||WQJX202||5|5||R||22.0|RFS|PADX6W59B|||1.7|38.9|||28.0|38.9|3.3|||||||HWY99 UNION AVENUE|||15|||||
+AN|1053456|||WLU328||12|1||T||48.8|Commscope|HPX859E|-.1|H|1.4|41.3|149.5||39.6|41.3|1.4|||||||GUIJARREL HILLS|||12|||||
+AN|1053456|||WLU328||13|1||T||48.8|Commscope|HPX859E|-.1|V|1.4|41.3|149.5||39.6|41.3|1.4|||||||GUIJARREL HILLS|||13|||||
+AN|1053456|||WLU328||17|1||T||26.2|Commscope|VHLPX411W|-.1|V|1.5|40.8|284.9|||||||||||GUIJARREL HILLS|||17|||||
+AN|1053456|||WLU328||4|2||R||18.3|Commscope|HPX859E|||1.4|41.3|||9.1|41.3|1.4|||||||KETTLEMAN CITY|||12|||||
+AN|1053456|||WLU328||5|2||R||18.3|Commscope|HPX859E|||1.4|41.3|||9.1|41.3|1.4|||||||KETTLEMAN CITY|||13|||||
+AN|1053456|||WLU328||3|4||R||9.1|Commscope|VHLPX311W|||1.8|38.5||||||||||||HARRIS RANCH|||17|||||
+AN|3045904|||WQJJ248||6|1||T||36.9|Commscope|VHLPX66WA|-.6|V|1.8|39.3|314.9|||||||||||FAMOSO|||6|||||
+AN|3045904|||WQJJ248||7|1||T||36.9|Commscope|VHLPX66WA|-.6|H|1.8|39.3|314.9|||||||||||FAMOSO|||7|||||
+AN|3045904|||WQJJ248||8|1||T||36.9|Commscope|VHLPX80011B|-.8|V|2.2|37.4|189.4|||||||||||FAMOSO|||8|||||
+AN|3045904|||WQJJ248||2|3||R||19.8|Commscope|VHLPX80011B|||2.2|37.4||||||||||||POSO CREEK|||8|||||
+AN|3045904|||WQJJ248||3|4||R||22.9|Commscope|VHLPX66WA|||1.8|39.8||||||||||||ELMO|||6|||||
+AN|3045904|||WQJJ248||4|4||R||22.9|Commscope|VHLPX66WA|||1.8|39.3||||||||||||ELMO|||7|||||
+AN|1053457|||WLU329||21|1||T||18.3|Commscope|HPX8-59E|-.1|H|1.4|41.3|329.6|||||||||||KETTLEMAN CITY|||21|||||
+AN|1053457|||WLU329||22|1||T||18.3|Commscope|HPX8-59E|-.1|V|1.4|41.3|329.6|||||||||||KETTLEMAN CITY|||22|||||
+AN|1053457|||WLU329||4|4||R||48.8|Commscope|HPX8-59E|||1.4|41.3|||39.6|41.3|1.4|||||||GUIJARRAL|||21|||||
+AN|1053457|||WLU329||5|4||R||48.8|Commscope|HPX8-59E|||1.4|41.3|||39.6|41.3|1.4|||||||GUIJARRAL|||22|||||
+AN|2879520|||WQGJ810||13|1||T||41.1|DRAGONWAVE|A-ANT-23G-24-C-A|-.4|H|1.7|40.5|21.0|||||||||||POLICE TOWER|||13|||||
+AN|2879520|||WQGJ810||1|12||R||21.3|DRAGONWAVE|A-ANT-23G-24-C-A|||1.7|40.5||||||||||||JOLIET PRISON|||13|||||
+AN|4114339|||WRCT676||1|1||T||64.0|RFS|SC2-190A|.1|V|1.8|39.0|233.6|||||||||||Harvard Building|||1|||||
+AN|4114339|||WRCT676||2|1||T||64.0|RFS|SC2-190A|.7|H|1.8|39.0|148.5|||||||||||Harvard Building|||2|||||
+AN|4114339|||WRCT676||1|2||R||26.2|RFS|SC2-190A|||1.8|39.0||||||||||||St Elizabeth's Hosp|||1|||||
+AN|4114339|||WRCT676||1|3||R||81.7|RFS|SC2-190A|||1.8|39.0||||||||||||BU Law|||2|||||
+AN|1053360|||WLC621||18|1||T||73.2|Commscope|UHX10-59H RF|.0|H|1.1|43.2|28.4|||||||||||KAMM|||18|||||
+AN|1053360|||WLC621||19|1||T||73.2|Commscope|UHX10-59H RF|.0|V|1.1|43.2|28.4|||||||||||KAMM|||19|||||
+AN|1053360|||WLC621||5|5||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||18|||||
+AN|1053360|||WLC621||6|5||R||73.2|Commscope|UHX8-59H RF|.0||1.4|41.3|.0||57.9|41.3|1.4|||||||WEBER|||19|||||
+AN|988553|||WLC622||10|1||T||64.0|Commscope|UHX10-59J LF|-.2|V|1.1|43.2|151.4|||||||||||KINGSBURG|||10|||||
+AN|988553|||WLC622||2|4||R||44.2|Commscope|UHX10-59J LF|.0||1.1|43.2|.0||35.0|43.2|1.1|||||||VISALIA|||10|||||
+AN|3848943|||WQYG315||2|1||T||30.5|CommScope|VHLP3-11W|-.5|V|1.8|38.5|11.6|||||||||||OLIVE TOWER|||2|||||
+AN|3848943|||WQYG315||1|3||R||30.5|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Mannford 51|||2|||||
+AN|4145029|||WRDD447||1|1||T||15.2|RFS|SC2-W100B|.0|V|3.2|34.8|173.5|||||||||||CRY6401A|||1|||||
+AN|4145029|||WRDD447||1|2||R||68.9|RFS|SC2-W100B|.0||3.2|34.8|.0|||||||||||5RA0106A|||1|||||
+AN|4145031|||WRDD449||1|1||T||68.9|RFS|SC2-W100B|-1.0|V|3.2|34.8|353.5|||||||||||5RA0106A|||1|||||
+AN|4145031|||WRDD449||1|2||R||15.2|RFS|SC2-W100B|.0||3.2|34.8|.0|||||||||||CRY6401A|||1|||||
+AN|1039349|||WPNB809||7|1||T||28.4|Commscope|HPX4-107B|.0|H|1.6|40.3|26.2|||||||||||SOUTH OAKDALE|||7|||||
+AN|1039349|||WPNB809||4|2||R||12.2|Commscope|HPX6-107F|||1.0|44.0||||||||||||OAKDALE|||7|||||
+AN|3851776|||WQYH437||2|1||T||30.5|CommScope|VHLP3-11W|.4|V|1.8|38.5|191.6|||||||||||MANNFORD51|||2|||||
+AN|3851776|||WQYH437||1|3||R||30.5|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Olive|||2|||||
+AN|3412923|||WQPZ847||4|1||T||10.1|Commscope|VHLPX3-11W|.1|V|1.8|38.5|164.3|||||||||||OAK FLAT|||4|||||
+AN|3412923|||WQPZ847||3|2||R||4.6|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||NEWMAN|||4|||||
+AN|4178638|||WRDS725||1|1||T||15.0|RFS|SU4-107D|5.0|V|1.5|40.5|5.1|||||||||||BROOKINGS PD|||1|||||
+AN|4178638|||WRDS725||1|2||R||18.0|RFS|SU4-107D|.0||1.5|40.5|.0|||||||||||BLACK MOUND|||1|||||
+AN|4178646|||WRDS731||1|1||T||10.0|RFS|SU4-107D|8.0|V|1.5|40.5|117.1|||||||||||COURTHOUSE|||1|||||
+AN|4178646|||WRDS731||1|2||R||37.0|RFS|SU4-107D|.0||1.5|40.5|.0|||||||||||GRIZZLY MTN|||1|||||
+AN|3555678|||WQTF916||4|1||T||51.5|Commscope|VHLP6-6WA (CAT A)|.0|V|1.8|39.3|25.6|||||||||||UNY0006|||4|||||
+AN|3555678|||WQTF916||2|2||R||67.1|Commscope|VHLP6-6WA (CAT A)|.0||1.8|39.3|.0|||||||||||UNY0123|||4|||||
+AN|3555687|||WQTF925||2|1||T||67.1|Commscope|VHLP6-6WA (CAT A)|.0|V|1.8|39.3|205.7|||||||||||UNY0123|||2|||||
+AN|3555687|||WQTF925||2|2||R||51.5|Commscope|VHLP6-6WA (CAT A)|.0||1.8|39.3|.0|||||||||||UNY0006|||2|||||
+AN|3456271|||WQQW279||4|1||T||27.4|ANDREW CORPORATION|PARX6-59A|.2|H|1.9|37.9|66.6|||||||||||SABINAL II|||4|||||
+AN|3456271|||WQQW279||5|1||T||27.4|ANDREW CORPORATION|PARX6-59A|.2|V|1.9|37.9|66.6|||||||||||SABINAL II|||5|||||
+AN|3456271|||WQQW279||4|2||R||33.2|ANDREW CORPORATION|PARX6-59A|||1.9|37.9|||.0|.0|.0|||||||SABINAL|||4|||||
+AN|3456271|||WQQW279||5|2||R||33.2|ANDREW CORPORATION|PARX6-59A|||1.9|37.9|||.0|.0|.0|||||||SABINAL|||5|||||
+AN|1053360|||WLC621||20|1||T||47.2|Commscope|UHX10-59J LF|.0|V|1.1|43.2|261.8||29.9|43.2|1.1|||||||KAMM|||20|||||
+AN|1053360|||WLC621||6|2||R||41.1|Commscope|UHX10-59J LF|||1.1|43.2|||19.8|43.2|1.1|||||||THREE ROCKS|||20|||||
+AN|3328177|||WQOK748||8|1||T||27.4|ANDREW CORPORATION|VHLPX800-11B|.3|V|2.2|37.4|308.7|||||||||||Malvern|||8|||||
+AN|3328177|||WQOK748||2|2||R||30.5|ANDREW CORPORATION|VHLPX800-11B|||2.2|37.4|||.0|.0|.0|||||||Heritage|||8|||||
+AN|4138620|||WRDC587||3|1||T||27.4|RFS|SC3-W60A|.0|V|3.0|33.2|73.2|||||||||||CHESTNUTKNOB|||3|||||
+AN|4138620|||WRDC587||1|3||R||61.0|RFS|SC3-W60A|.0||3.0|33.2|.0|||||||||||WHITE OAK|||3|||||
+AN|4247669|||WRFD441||1|1||T||15.2|Ubiquiti Networks, Inc.|AF-11G35|.0|V|2.5|35.0|239.3|||||||||||Water Hill|||1|||||
+AN|4247669|||WRFD441||2|1||T||15.2|Ubiquiti Networks, Inc.|AF-11G35|.0|H|2.5|35.0|239.3|||||||||||Water Hill|||2|||||
+AN|4247669|||WRFD441||1|2||R||38.1|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Lipscomb|||1|||||
+AN|4247669|||WRFD441||2|2||R||38.1|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Lipscomb|||2|||||
+AN|3416635|||WQQB655||3|1||T||117.6|Commscope|HP6-59K|.0|S|1.8|38.9|6.8|||||||||||Crown Castle|||3|||||
+AN|3416635|||WQQB655||4|1||T||61.0|Commscope|VHLP2-11WA|-1.0|V|3.3|34.7|117.4|||||||||||Crown Castle|||4|||||
+AN|3416635|||WQQB655||2|2||R||38.1|Commscope|HP6-59K|.0||1.8|38.9|.0|||||||||||ASHLAND WT|||3|||||
+AN|3416635|||WQQB655||2|3||R||21.3|Commscope|VHLP2-11WA|.0||3.3|34.7|.0|||||||||||HICKORY FLAT|||4|||||
+AN|3416637|||WQQB657||3|1||T||21.3|Commscope|VHLP2-11WA|1.0|V|3.3|34.7|297.4|||||||||||HICKORY FLAT|||3|||||
+AN|3416637|||WQQB657||2|2||R||61.0|Commscope|VHLP2-11WA|.0||3.3|34.7|.0|||||||||||Crown Castle|||3|||||
+AN|3416634|||WQQB654||3|1||T||38.1|Commscope|HP6-59K|.0|S|1.8|38.9|186.8|||||||||||ASHLAND WT|||3|||||
+AN|3416634|||WQQB654||2|2||R||117.6|Commscope|HP6-59K|.0||1.8|38.9|.0|||||||||||Crown Castle|||3|||||
+AN|2882950|||WQGK942||9|1||T||44.2|RADIO WAVES, INC|HPD4-11|.0|H|1.7|41.0|298.4|||||||||||SPEEDWAY WT|||9|||||
+AN|2882950|||WQGK942||10|1||T||44.2|RADIO WAVES, INC|HPD4-11|.0|V|1.7|41.0|298.4|||||||||||SPEEDWAY WT|||10|||||
+AN|2882950|||WQGK942||1|4||R||44.2|RADIO WAVES, INC|HPD4-11|||1.7|41.0||||||||||||RIDGE ROAD WT|||9|||||
+AN|2882950|||WQGK942||2|4||R||44.2|RADIO WAVES, INC|HPD4-11|||1.7|41.0||||||||||||RIDGE ROAD WT|||10|||||
+AN|2882996|||WQGK977||1|2||R||44.2|RADIO WAVES, INC|HPD4-11|||1.7|41.0||||||||||||SPEEDWAY WT|||7|||||
+AN|2882996|||WQGK977||2|2||R||44.2|RADIO WAVES, INC|HPD4-11|||1.7|41.0||||||||||||SPEEDWAY WT|||8|||||
+AN|2882996|||WQGK977||7|1||T||44.2|RADIO WAVES, INC|HPD4-11|-.1|H|1.7|41.0|118.2|||||||||||RIDGE ROAD WT|||7|||||
+AN|2882996|||WQGK977||8|1||T||44.2|RADIO WAVES, INC|HPD4-11|-.1|V|1.7|41.0|118.2|||||||||||RIDGE ROAD WT|||8|||||
+AN|3328432|||WQOK843||4|1||T||56.4|ANDREW CORPORATION|UHX8-59J RF|.3|V|1.4|41.3|302.2|||||||||||Poyen|||4|||||
+AN|3328432|||WQOK843||5|1||T||56.4|ANDREW CORPORATION|UHX8-59J RF|.3|H|1.4|41.3|302.2|||||||||||Poyen|||5|||||
+AN|3328432|||WQOK843||4|2||R||58.5|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3|||.0|.0|.0|||||||Malvern|||4|||||
+AN|3328432|||WQOK843||5|2||R||58.5|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3|||.0|.0|.0|||||||Malvern|||5|||||
+AN|4283377|||WRFY545||1|1||T||53.3|RFS|SB6-W60C|.0|H|1.7|39.4|289.6|||||||||||BUCKEYE-BPDD|||1|||||
+AN|4283377|||WRFY545||1|2||R||41.1|RFS|SB6-W60C|||1.7|39.4|||29.0|39.4|1.7|||||||BURNT MOUNTAIN|||1|||||
+AN|4283377|||WRFY545||2|1||T||42.7|RFS|SB6-W60C|.0|H|1.7|39.4|65.8|||||||||||BUCKEYE-BPDD|||2|||||
+AN|4283377|||WRFY545||1|3||R||32.0|RFS|SB6-W60C|.0||1.7|39.4|.0|||||||||||GYPDDSP-GCOM|||2|||||
+AN|4311777|||WRHY444||1|1||T||57.9|ANDREW CORPORATION|VHLPX6-6WB|.1|H|1.8|39.3|87.7|||||||||||FWLL POLK 58|||1|||||
+AN|4311777|||WRHY444||2|1||T||57.9|ANDREW CORPORATION|VHLPX6-6WB|.1|V|1.8|39.3|87.7|||||||||||FWLL POLK 58|||2|||||
+AN|4311777|||WRHY444||1|2||R||67.1|ANDREW CORPORATION|VHLPX6-6WB|||1.8|39.3|||.0|.0|.0|||||||CHESTER|||1|||||
+AN|4311777|||WRHY444||2|2||R||67.1|ANDREW CORPORATION|VHLPX6-6WB|||1.8|39.3|||.0|.0|.0|||||||CHESTER|||2|||||
+AN|4311778|||WRHY445||1|1||T||67.1|ANDREW CORPORATION|VHLPX6-6WB|-.1|H|1.8|39.3|267.8|||||||||||CHESTER|||1|||||
+AN|4311778|||WRHY445||2|1||T||67.1|ANDREW CORPORATION|VHLPX6-6WB|-.1|V|1.8|39.3|267.8|||||||||||CHESTER|||2|||||
+AN|4311778|||WRHY445||1|2||R||57.9|ANDREW CORPORATION|VHLPX6-6WB|||1.8|39.3|||.0|.0|.0|||||||FWLL POLK 58|||1|||||
+AN|4311778|||WRHY445||2|2||R||57.9|ANDREW CORPORATION|VHLPX6-6WB|||1.8|39.3|||.0|.0|.0|||||||FWLL POLK 58|||2|||||
+AN|4376465|||WRKL540||1|1||T||30.5|Cambium Networks, LTD|N110082D073A|.0|H|2.0|38.5|288.8|||||||||||STARBUCK|||1|||||
+AN|4376465|||WRKL540||2|1||T||30.5|Cambium Networks, LTD|N110082D073A|.0|V|2.0|38.5|288.8|||||||||||STARBUCK|||2|||||
+AN|4376465|||WRKL540||1|2||R||91.0|Cambium Networks, LTD|N110082D072A|.0||3.3|34.7|.0|||||||||||KAHLOTUS|||1|||||
+AN|4376465|||WRKL540||2|2||R||91.0|Cambium Networks, LTD|N110082D072A|.0||3.3|34.7|.0|||||||||||KAHLOTUS|||2|||||
+AN|3245040|||WQMY782||2|1||T||91.0|Cambium Networks, LTD|N110082D072A|.0|H|3.3|34.7|108.5|||||||||||KAHLOTUS|||3|||||
+AN|3245040|||WQMY782||3|1||T||91.0|Cambium Networks, LTD|N110082D072A|.0|V|3.3|34.7|108.5|||||||||||KAHLOTUS|||4|||||
+AN|3245040|||WQMY782||1|5||R||30.5|Cambium Networks, LTD|N110082D073A|.0||2.0|38.5|.0|||||||||||STARBUCK|||3|||||
+AN|3245040|||WQMY782||2|5||R||30.5|Cambium Networks, LTD|N110082D073A|.0||2.0|38.5|.0|||||||||||STARBUCK|||4|||||
+AN|3848943|||WQYG315||3|1||T||30.5|CommScope|VHLP3-11W|-.2|H|1.8|38.5|284.8|||||||||||OLIVE TOWER|||3|||||
+AN|3848943|||WQYG315||1|4||R||24.4|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Oilton Tank|||3|||||
+AN|3848943|||WQYG315||4|1||T||30.5|CommScope|VHLP3-11W|-.1|H|1.8|38.5|187.7|||||||||||OLIVE TOWER|||4|||||
+AN|3848943|||WQYG315||1|5||R||30.5|CommScope|VHLP2-11W|||3.2|34.8||||||||||||Buie Tower|||4|||||
+AN|3045904|||WQJJ248||11|1||T||37.2|RFS|SCX2-W100B|-1.0|V|3.0|34.8|263.9|||||||||||FAMOSO|||11|||||
+AN|3045904|||WQJJ248||1|6||R||15.2|RFS|SCX2-W100B|||3.0|34.8||||||||||||FAMOSO AIR FIELD|||11|||||
+AN|3643437|||WQUW451||3|1||T||60.9|Andrew|VHLPX3-6W||V|3.3|33.3|295.8|||||||||||Lowell|||4|||||
+AN|3643437|||WQUW451||4|1||T||60.9|Andrew|VHLPX3-6W||H|3.3|33.3|295.8|||||||||||Lowell|||5|||||
+AN|3643437|||WQUW451||2|2||R||91.4|Andrew|VHLPX3-6W|||3.3|33.3||||||||||||Plainfield|||4|||||
+AN|3643437|||WQUW451||3|2||R||91.4|Andrew|VHLPX3-6W|||3.3|33.3||||||||||||Plainfield|||5|||||
+AN|3874412|||WQYQ667||2|1||T||7.0|ERICSSON|BFZ 622 32/2D07H|2.4|V|1.7|40.7|103.6|||||||||||Hopi Jr Sr H|||2|||||
+AN|3874412|||WQYQ667||3|1||T||7.0|ERICSSON|BFZ 622 32/2D07H|2.4|H|1.7|40.7|103.6|||||||||||Hopi Jr Sr H|||3|||||
+AN|3874412|||WQYQ667||2|2||R||11.6|ERICSSON|BFZ 622 32/2D07H|||1.7|40.7||||||||||||Hopi|||2|||||
+AN|3874412|||WQYQ667||3|2||R||11.6|ERICSSON|BFZ 622 32/2D07H|||1.7|40.7||||||||||||Hopi|||3|||||
+AN|3267944|||WQNJ724||2|1||T||24.4|RADIO WAVES|HP3-11|-.3|V|2.1|38.5|134.4|||||||||||ATWR|||3|||||
+AN|3267944|||WQNJ724||1|3||R||45.7|RADIO WAVES|HP3-11|||2.1|38.5||||||||||||BUCKEYE-BPDD|||3|||||
+AN|4247669|||WRFD441||3|1||T||19.8|Ubiquiti Networks, Inc.|AF-11G35|-.1|V|2.5|35.0|354.5|||||||||||Water Hill|||3|||||
+AN|4247669|||WRFD441||4|1||T||19.8|Ubiquiti Networks, Inc.|AF-11G35|-.1|H|2.5|35.0|354.5|||||||||||Water Hill|||4|||||
+AN|4247669|||WRFD441||1|3||R||30.5|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Bronaugh|||3|||||
+AN|4247669|||WRFD441||2|3||R||30.5|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Bronaugh|||4|||||
+AN|3467362|||WQRC584||7|1||T||51.8|ANDREW CORPORATION|UHX8-59J RF|-.2|V|1.4|41.3|179.3|||||||||||HWY 123 SEGUIN|||7|||||
+AN|3467362|||WQRC584||8|1||T||51.8|ANDREW CORPORATION|UHX8-59J RF|-.2|H|1.4|41.3|179.3|||||||||||HWY 123 SEGUIN|||8|||||
+AN|3467362|||WQRC584||4|2||R||51.8|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3|||.0|.0|.0|||||||STOCKDALE|||7|||||
+AN|3467362|||WQRC584||5|2||R||51.8|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3|||.0|.0|.0|||||||STOCKDALE|||8|||||
+AN|3467878|||WQRC802||4|1||T||51.8|ANDREW CORPORATION|UHX8-59J RF|.2|H|1.4|41.3|359.3|||||||||||STOCKDALE|||4|||||
+AN|3467878|||WQRC802||5|1||T||51.8|ANDREW CORPORATION|UHX8-59J RF|.2|V|1.4|41.3|359.3|||||||||||STOCKDALE|||5|||||
+AN|3467878|||WQRC802||4|2||R||51.8|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3|||.0|.0|.0|||||||HWY 123 SEGUIN|||4|||||
+AN|3467878|||WQRC802||5|2||R||51.8|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3|||.0|.0|.0|||||||HWY 123 SEGUIN|||5|||||
+AN|2348830|||WPTD547||5|1||T||11.6|RFS|SCX2-190C|-1.4|V|1.8|39.2|3.8|||||||||||JACKSON BUTTE|||5|||||
+AN|2348830|||WPTD547||6|1||T||11.6|RFS|SCX2-190C|-1.4|H|1.8|39.2|3.8|||||||||||JACKSON BUTTE|||6|||||
+AN|2348830|||WPTD547||1|4||R||14.0|RFS|SCX2-190C|||1.8|39.2||||||||||||JACKSON RANCHERIA|||5|||||
+AN|2348830|||WPTD547||2|4||R||14.0|RFS|SCX2-190C|||1.8|39.2||||||||||||JACKSON RANCHERIA|||6|||||
+AN|3650906|||WQUZ389||2|1||T||9.1|Commscope|VHLP2-18B|-1.0|H|2.1|38.9|62.5|||||||||||IE04249A|||2|||||
+AN|3650906|||WQUZ389||3|1||T||9.1|Commscope|VHLP2-18B|-1.0|V|2.1|38.9|62.5|||||||||||IE04249A|||3|||||
+AN|3650906|||WQUZ389||2|2||R||16.2|Commscope|VHLP2-18B|.0||2.1|38.9|.0|||||||||||IE24118A|||2|||||
+AN|3650906|||WQUZ389||3|2||R||16.2|Commscope|VHLP2-18B|.0||2.1|38.9|.0|||||||||||IE24118A|||3|||||
+AN|3650919|||WQUZ402||2|1||T||16.2|Commscope|VHLP2-18B|1.0|H|2.1|38.9|242.6|||||||||||IE24118A|||2|||||
+AN|3650919|||WQUZ402||3|1||T||16.2|Commscope|VHLP2-18B|1.0|V|2.1|38.9|242.6|||||||||||IE24118A|||3|||||
+AN|3650919|||WQUZ402||2|2||R||9.1|Commscope|VHLP2-18B|.0||2.1|38.9|.0|||||||||||IE04249A|||2|||||
+AN|3650919|||WQUZ402||3|2||R||9.1|Commscope|VHLP2-18B|.0||2.1|38.9|.0|||||||||||IE04249A|||3|||||
+AN|3267283|||WQNJ511||4|1||T||68.6|Commscope|VHLPX2-18B|-1.0|V|2.1|38.9|100.9|||||||||||AUGGA0061|||4|||||
+AN|3267283|||WQNJ511||4|2||R||42.7|Commscope|VHLPX2-18B|.0||2.1|38.9|.0|||||||||||AUGGA0010|||4|||||
+AN|3267276|||WQNJ504||5|1||T||42.7|Commscope|VHLPX2-18B|1.0|V|2.1|38.9|280.9|||||||||||AUGGA0010|||5|||||
+AN|3267276|||WQNJ504||4|3||R||68.6|Commscope|VHLPX2-18B|.0||2.1|38.9|.0|||||||||||AUGGA0061|||5|||||
+AN|4614463|||WRTB443||1|3||R||39.6|Jirous|JRMB-900-10/11|||2.3|37.5||||||||||||Yates Center WT|||3|||||
+AN|4614463|||WRTB443||2|3||R||39.6|Jirous|JRMB-900-10/11|||2.3|37.5||||||||||||Yates Center WT|||4|||||
+AN|4614463|||WRTB443||3|1||T||42.7|Jirous|JRMC-680-10/11||H|3.0|36.0|178.9|||||||||||Holloway|||3|||||
+AN|4614463|||WRTB443||4|1||T||42.7|Jirous|JRMC-680-10/11||V|3.0|36.0|178.9|||||||||||Holloway|||4|||||
+AN|4618276|||WRTE361||1|1||T||121.9|ERICSSON|BFZ 622 33/3D03H|.0|H|2.0|38.4|90.3|||||||||||NO00208A|||1|||||
+AN|4618276|||WRTE361||2|1||T||121.9|ERICSSON|BFZ 622 33/3D03H|.0|V|2.0|38.4|90.3|||||||||||NO00208A|||2|||||
+AN|4618276|||WRTE361||1|2||R||106.7|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||NO02894S|||1|||||
+AN|4618276|||WRTE361||2|2||R||106.7|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||NO02894S|||2|||||
+AN|4618277|||WRTE362||1|1||T||106.7|ERICSSON|BFZ 622 33/3D03H|.0|H|2.0|38.4|270.4|||||||||||NO02894S|||1|||||
+AN|4618277|||WRTE362||2|1||T||106.7|ERICSSON|BFZ 622 33/3D03H|.0|V|2.0|38.4|270.4|||||||||||NO02894S|||2|||||
+AN|4618277|||WRTE362||1|2||R||121.9|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||NO00208A|||1|||||
+AN|4618277|||WRTE362||2|2||R||121.9|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||NO00208A|||2|||||
+AN|4627045|||WRTJ967||2|1||T||39.6|RFS|SB4-W100C||V|1.5|40.1|204.7|||||||||||GULFTIE SUB|||2|||||
+AN|4627045|||WRTJ967||1|1||T||53.3|RFS|UL6-W60A||V|1.7|39.2|289.4|||||||||||GULFTIE SUB|||1|||||
+AN|4627045|||WRTJ967||1|2||R||59.4|RFS|UL6-W60A|||1.7|39.2||||||||||||WHARTON S/C|||1|||||
+AN|4627045|||WRTJ967||1|3||R||32.0|RFS|SB4-W100C|||1.5|40.1||||||||||||NEW GULF SUB|||2|||||
+AN|4654956|||WRUG706||1|1||T||12.2|Commscope|VHLP1-23C|.0|H|3.0|35.6|180.3|||||||||||LA33342A|||1|||||
+AN|4654956|||WRUG706||2|1||T||12.2|Commscope|VHLP1-23C|.0|V|3.0|35.6|180.3|||||||||||LA33342A|||2|||||
+AN|4654956|||WRUG706||1|2||R||13.7|Commscope|VHLP1-23C|.0||3.0|35.6|.0|||||||||||IE82293A|||1|||||
+AN|4654956|||WRUG706||2|2||R||13.7|Commscope|VHLP1-23C|.0||3.0|35.6|.0|||||||||||IE82293A|||2|||||
+AN|4654957|||WRUG707||1|2||R||12.2|Commscope|VHLP1-23C|.0||3.0|35.6|.0|||||||||||LA33342A|||1|||||
+AN|4654957|||WRUG707||2|2||R||12.2|Commscope|VHLP1-23C|.0||3.0|35.6|.0|||||||||||LA33342A|||2|||||
+AN|4654957|||WRUG707||1|1||T||13.7|Commscope|VHLP1-23C|.0|H|3.0|35.6|.3|||||||||||IE82293A|||1|||||
+AN|4654957|||WRUG707||2|1||T||13.7|Commscope|VHLP1-23C|.0|V|3.0|35.6|.3|||||||||||IE82293A|||2|||||
+AN|4656384|||WRUH781||3|1||T||61.0|CommScope|VHLP3-11W||H|1.8|38.5|84.3|||||||||||Burlington SE Tower|||3|||||
+AN|4656384|||WRUH781||4|1||T||61.0|CommScope|VHLP3-11W||V|1.8|38.5|84.3|||||||||||Burlington SE Tower|||4|||||
+AN|4656384|||WRUH781||1|3||R||39.6|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Val Westphalia Silo|||3|||||
+AN|4656384|||WRUH781||2|3||R||39.6|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Val Westphalia Silo|||4|||||
+AN|2348830|||WPTD547||7|1||T||22.9|Commscope|UHX6-59WB RF|1.6|V|1.8|38.8|74.2|||||||||||JACKSON BUTTE|||7|||||
+AN|2348830|||WPTD547||8|1||T||22.9|Commscope|UHX6-59WB RF|1.6|H|1.8|38.8|74.2|||||||||||JACKSON BUTTE|||8|||||
+AN|2348830|||WPTD547||3|3||R||27.4|Commscope|USX6-6W|||1.8|38.8|||27.4|38.8|1.8|||||||MOUNT REBA|||7|||||
+AN|2348830|||WPTD547||4|3||R||27.4|Commscope|USX6-6W|||1.8|38.8|||27.4|38.8|1.8|||||||MOUNT REBA|||8|||||
+AN|3850904|||WQYG948||3|1||T||27.4|Commscope|USX6-6W|-2.0|V|1.8|38.8|254.6|||||||||||MOUNT REBA|||3|||||
+AN|3850904|||WQYG948||4|1||T||27.4|Commscope|USX6-6W|-2.0|H|1.8|38.8|254.6|||||||||||MOUNT REBA|||4|||||
+AN|3850904|||WQYG948||5|1||T||27.4|Commscope|VHLPX3-11WA|-.9|V|2.0|38.5|139.2|||||||||||MOUNT REBA|||5|||||
+AN|3850904|||WQYG948||3|2||R||22.9|Commscope|UHX6-59WB RF|||1.8|38.8|||15.2|38.3|1.8|||||||JACKSON BUTTE|||3|||||
+AN|3850904|||WQYG948||4|2||R||22.9|Commscope|UHX6-59WB RF|||1.8|38.8|||15.2|38.3|1.8|||||||JACKSON BUTTE|||4|||||
+AN|3850904|||WQYG948||1|3||R||6.1|Commscope|VHLPX3-11WA|||2.0|38.5||||||||||||DOUBLE DOME|||5|||||
+AN|4717682|||WRWA757||1|1||T||89.9|ERICSSON|BFZ 622 33/3D03H|.0|H|2.0|38.4|68.6|||||||||||9BH8064A|||1|||||
+AN|4717682|||WRWA757||2|1||T||89.9|ERICSSON|BFZ 622 33/3D03H|.0|V|2.0|38.4|68.6|||||||||||9BH8064A|||2|||||
+AN|4717682|||WRWA757||1|2||R||76.2|ERICSSON|BFZ 622 33/3D03H|||2.0|38.4||||||||||||9BH2560A|||1|||||
+AN|4717682|||WRWA757||2|2||R||76.2|ERICSSON|BFZ 622 33/3D03H|||2.0|38.4||||||||||||9BH2560A|||2|||||
+AN|4717687|||WRWA762||1|1||T||76.2|ERICSSON|BFZ 622 33/3D03H|.0|H|2.0|38.4|248.6|||||||||||9BH2560A|||1|||||
+AN|4717687|||WRWA762||2|1||T||76.2|ERICSSON|BFZ 622 33/3D03H|.0|V|2.0|38.4|248.6|||||||||||9BH2560A|||2|||||
+AN|4717687|||WRWA762||1|2||R||89.9|ERICSSON|BFZ 622 33/3D03H|||2.0|38.4||||||||||||9BH8064A|||1|||||
+AN|4717687|||WRWA762||2|2||R||89.9|ERICSSON|BFZ 622 33/3D03H|||2.0|38.4||||||||||||9BH8064A|||2|||||
+AN|4145031|||WRDD449||2|1||T||68.9|Commscope|VHLP1-18F|-2.0|H|3.2|34.6|292.4|||||||||||5RA0106A|||2|||||
+AN|4145031|||WRDD449||3|1||T||68.9|Commscope|VHLP1-18F|-2.0|V|3.2|34.6|292.4|||||||||||5RA0106A|||3|||||
+AN|4145031|||WRDD449||1|3||R||37.8|Commscope|VHLP1-18F|.0||3.2|34.6|.0|||||||||||5RA0877A|||2|||||
+AN|4145031|||WRDD449||2|3||R||37.8|Commscope|VHLP1-18F|.0||3.2|34.6|.0|||||||||||5RA0877A|||3|||||
+AN|3875746|||WQYR326||3|1||T||24.4|Commscope|VHLPX800-11B|-.1|S|2.2|37.4|240.3|||||||||||OLIVEHURST|||3|||||
+AN|3875746|||WQYR326||3|2||R||24.4|Commscope|VHLPX800-11B|||2.2|37.4||||||||||||PLUMAS LAKE|||3|||||
+AN|3875747|||WQYR327||3|1||T||24.4|Commscope|VHLPX800-11B|.0|S|2.2|37.4|60.2|||||||||||PLUMAS LAKE|||3|||||
+AN|3875747|||WQYR327||3|2||R||24.4|Commscope|VHLPX800-11B|||2.2|37.4||||||||||||OLIVEHURST|||3|||||
+AN|3662909|||WQVE387||4|1||T||24.4|CommScope|VHLP3-11W||V|1.8|38.5|185.1|||||||||||Blue Bell Tank|||4|||||
+AN|3662909|||WQVE387||5|1||T||24.3|Andrew|VHLP3-11W||H|1.8|38.5|82.1|||||||||||Blue Bell Tank|||5|||||
+AN|3662909|||WQVE387||1|2||R||36.5|Andrew|VHLP3-11W|||1.8|38.5||||||||||||Sapulpa Tank|||5|||||
+AN|3662909|||WQVE387||2|4||R||24.4|CommScope|VHLP3-11W|||1.8|38.5||||||||||||HADDOCK TANK|||4|||||
+AN|3399767|||WQPS766||3|1||T||8.2|RFS|UXA6-59A RF|.7|H|1.9|38.7|301.0|||||||||||WICHITA|||3|||||
+AN|3399767|||WQPS766||4|1||T||8.2|RFS|UXA6-59A RF|.7|S|1.9|38.7|301.0|||||||||||WICHITA|||4|||||
+AN|3399767|||WQPS766||3|2||R||8.2|RFS|UXA6-59A RF|||1.9|38.7||||||||||||KETTLEMAN RIDGE|||3|||||
+AN|3399767|||WQPS766||4|2||R||8.2|RFS|UXA6-59A RF|||1.9|38.7||||||||||||KETTLEMAN RIDGE|||4|||||
+AN|1053457|||WLU329||23|1||T||53.3|RFS|SUX3-107B FC|.9|V|2.0|37.4|211.5|||||||||||KETTLEMAN CITY|||23|||||
+AN|1053457|||WLU329||24|1||T||53.3|RFS|SUX3-107B FC|.9|H|2.0|37.4|211.5|||||||||||KETTLEMAN CITY|||24|||||
+AN|1053457|||WLU329||8|5||R||5.2|RFS|SUX3-107B FC|||2.0|37.4||||||||||||KETTLEMAN RIDGE|||23|||||
+AN|1053457|||WLU329||9|5||R||5.2|RFS|SUX3-107B FC|||2.0|37.4||||||||||||KETTLEMAN RIDGE|||24|||||
+AN|2974533|||WQID205||13|1||T||5.2|RFS|SUX3-107B FC|-.9|V|2.0|37.4|31.5|||||||||||KETTLEMAN RIDGE|||13|||||
+AN|2974533|||WQID205||14|1||T||5.2|RFS|SUX3-107B FC|-.9|H|2.0|37.4|31.5|||||||||||KETTLEMAN RIDGE|||14|||||
+AN|2974533|||WQID205||15|1||T||8.2|RFS|UXA6-59A RF|-.8|H|1.9|38.7|120.9|||||||||||KETTLEMAN RIDGE|||15|||||
+AN|2974533|||WQID205||16|1||T||8.2|RFS|UXA6-59A RF|-.8|S|1.9|38.7|120.9|||||||||||KETTLEMAN RIDGE|||16|||||
+AN|2974533|||WQID205||17|1||T||9.1|Commscope|VHLPX4-11B|.1|V|1.5|40.4|208.7|||||||||||KETTLEMAN RIDGE|||17|||||
+AN|2974533|||WQID205||18|1||T||9.1|Commscope|VHLPX4-11B|.1|H|1.5|40.4|208.7|||||||||||KETTLEMAN RIDGE|||18|||||
+AN|2974533|||WQID205||8|2||R||53.3|RFS|SUX3-107B FC|||2.0|37.4||||||||||||KETTLEMAN CITY|||13|||||
+AN|2974533|||WQID205||9|2||R||53.3|RFS|SUX3-107B FC|||2.0|37.4||||||||||||KETTLEMAN CITY|||14|||||
+AN|2974533|||WQID205||3|4||R||6.1|Commscope|VHLPX4-11B|||1.5|40.4||||||||||||YORK 41|||17|||||
+AN|2974533|||WQID205||4|4||R||6.1|Commscope|VHLPX4-11B|||1.5|40.4||||||||||||YORK 41|||18|||||
+AN|2974533|||WQID205||3|5||R||8.2|RFS|UXA6-59A RF|||1.9|38.7||||||||||||WICHITA|||15|||||
+AN|2974533|||WQID205||4|5||R||8.2|RFS|UXA6-59A RF|||1.9|38.7||||||||||||WICHITA|||16|||||
+AN|2865277|||WQGC484||2|1||T||18.3|Commscope|VHLP6-11WA|-1.0|V|1.0|44.0|88.9|||||||||||Terry Peak|||2|||||
+AN|2865277|||WQGC484||2|2||R||24.4|Commscope|VHLP6-11WA|.0||1.0|44.0|.0|||||||||||VETERANS PK|||2|||||
+AN|2865278|||WQGC485||3|1||T||54.9|Commscope|VHLP6-11WA|-1.0|V|1.0|44.0|124.2|||||||||||BEAR MTN|||3|||||
+AN|2865278|||WQGC485||4|1||T||36.6|Commscope|VHLP6-11WA|-1.0|V|1.0|44.0|17.3|||||||||||BEAR MTN|||4|||||
+AN|2865278|||WQGC485||2|2||R||36.6|Commscope|VHLP6-11WA|.0||1.0|44.0|.0||24.4|44.0|1.0|||||||VETERANS PK|||4|||||
+AN|2865278|||WQGC485||2|3||R||30.5|Commscope|VHLP6-11WA|.0||1.0|44.0|.0|||||||||||MT COOLIDGE|||3|||||
+AN|2865275|||WQGC482||3|1||T||36.6|Commscope|VHLP6-6WB|1.0|V|1.8|39.3|356.2|||||||||||BATTLE MTN|||3|||||
+AN|2865275|||WQGC482||2|3||R||45.7|Commscope|VHLP6-6WB|.0||1.8|39.3|.0|||||||||||MT COOLIDGE|||3|||||
+AN|2865276|||WQGC483||3|1||T||24.4|Commscope|VHLP6-11WA|1.0|V|1.0|44.0|269.1|||||||||||VETERANS PK|||3|||||
+AN|2865276|||WQGC483||4|1||T||36.6|Commscope|VHLP6-11WA|.0|V|1.0|44.0|197.4|||||||||||VETERANS PK|||4|||||
+AN|2865276|||WQGC483||2|2||R||36.6|Commscope|VHLP6-11WA|.0||1.0|44.0|.0||24.4|44.0|1.0|||||||BEAR MTN|||4|||||
+AN|2865276|||WQGC483||2|3||R||18.3|Commscope|VHLP6-11WA|.0||1.0|44.0|.0|||||||||||Terry Peak|||3|||||
+AN|3399766|||WQPS765||3|1||T||6.1|Commscope|VHLPX4-11B|-.2|V|1.5|40.4|28.7|||||||||||YORK 41|||3|||||
+AN|3399766|||WQPS765||4|1||T||6.1|Commscope|VHLPX4-11B|-.2|H|1.5|40.4|28.7|||||||||||YORK 41|||4|||||
+AN|3399766|||WQPS765||3|2||R||9.1|Commscope|VHLPX4-11B|||1.5|40.4||||||||||||KETTLEMAN RIDGE|||3|||||
+AN|3399766|||WQPS765||4|2||R||9.1|Commscope|VHLPX4-11B|||1.5|40.4||||||||||||KETTLEMAN RIDGE|||4|||||
+AN|4779425|||WRXR735||1|1||T||76.2|Commscope|VHLP3-11WA|.0|S|2.0|38.5|269.9|||||||||||9AT0778A|||1|||||
+AN|4779425|||WRXR735||1|2||R||91.4|Commscope|VHLP3-11WA|.0||2.0|38.5|.0|||||||||||9AT5645A|||1|||||
+AN|3535515|||WQSU473||3|1||T||30.5|Commscope|USX8-6W|-.5|S|1.3|41.6|300.2|||||||||||AZ1 DOLAN SPRING|||3|||||
+AN|3535515|||WQSU473||2|3||R||5.5|Commscope|USX8-6W|||1.3|41.6||||||||||||AZ1 WILLOW BEACH|||3|||||
+AN|4283377|||WRFY545||3|1||T||39.6|COMMSCOPE|VHLP6-6WB|.2|V|1.8|39.3|36.2|||||||||||BUCKEYE-BPDD|||3|||||
+AN|4283377|||WRFY545||1|4||R||32.0|COMMSCOPE|VHLP6-6WB|||1.8|39.3||||||||||||Jackrabbit|||3|||||
+AN|4854372|||WRZU816||1|1||T||18.9|CommScope|VHLP1-23C|.0|V|3.0|35.6|76.0|||||||||||NY AVENUE|||1|||||
+AN|4854372|||WRZU816||3|1||T||30.5|Jirous Antennas|JRMC-680-10/11|.0|S|3.0|36.0|357.5|||||||||||NY AVENUE|||3|||||
+AN|4854372|||WRZU816||1|2||R||18.3|CommScope|VHLP1-23C|.0||3.0|35.6|.0|||||||||||HOSPITAL|||1|||||
+AN|4854372|||WRZU816||1|5||R||18.3|Jirous Antennas|JRMC-680-10/11|||3.0|36.0||||||||||||MHC911|||3|||||
+AN|4854372|||WRZU816||4|1||T||30.5|RFS|SC2-W100C|.0|V|2.8|34.5|357.5|||||||||||NY AVENUE|||4|||||
+AN|4854372|||WRZU816||2|5||R||18.3|RFS|SC2-W100C|.0||2.8|34.5|.0|||||||||||MHC911|||4|||||
+AN|4854372|||WRZU816||5|1||T||27.4|CommScope|VHLP3-6WA|1.0|V|3.7|33.3|195.2|||||||||||NY AVENUE|||5|||||
+AN|4854372|||WRZU816||2|3||R||24.4|CommScope|VHLP3-6WA|||3.7|33.3||||||||||||CHESTNUTKNOB|||5|||||
+AN|4138620|||WRDC587||5|1||T||24.4|CommScope|VHLP3-6WA|-1.0|V|3.7|33.3|15.2|||||||||||CHESTNUTKNOB|||5|||||
+AN|4138620|||WRDC587||2|4||R||27.4|CommScope|VHLP3-6WA|.0||3.7|33.3|.0|||||||||||NY AVENUE|||5|||||
+AN|4247669|||WRFD441||5|1||T||18.3|Ubiquiti Networks, Inc.|AF-11G35||H|2.5|35.0|181.1|||||||||||Water Hill|||5|||||
+AN|4247669|||WRFD441||6|1||T||18.3|Ubiquiti Networks, Inc.|AF-11G35||V|2.5|35.0|181.1|||||||||||Water Hill|||6|||||
+AN|4247669|||WRFD441||1|4||R||33.5|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Overman|||5|||||
+AN|4247669|||WRFD441||2|4||R||33.5|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Overman|||6|||||
+AN|3535515|||WQSU473||4|1||T||6.1|RFS|UXA8-W57A RF|.0|V|1.5|41.4|25.4|||||||||||AZ1 DOLAN SPRING|||4|||||
+AN|3535515|||WQSU473||5|1||T||6.1|RFS|UXA8-W57A RF|.0|S|1.5|41.4|25.4|||||||||||AZ1 DOLAN SPRING|||5|||||
+AN|3535515|||WQSU473||2|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 PATTERSON SLOPE|||4|||||
+AN|3535515|||WQSU473||3|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 PATTERSON SLOPE|||5|||||
+AN|3556210|||WQTG307||4|1||T||6.1|RFS|UXA8-W57A RF|-.3|V|1.5|41.4|205.4|||||||||||AZ1 PATTERSON SLOPE|||4|||||
+AN|3556210|||WQTG307||5|1||T||6.1|RFS|UXA8-W57A RF|-.3|S|1.5|41.4|205.4|||||||||||AZ1 PATTERSON SLOPE|||5|||||
+AN|3556210|||WQTG307||2|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 DOLAN SPRING|||4|||||
+AN|3556210|||WQTG307||3|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 DOLAN SPRING|||5|||||
+AN|4920839|||WSCA399||1|1||T||44.2|RADIO WAVES INC|HP4-11||H|1.7|41.0|274.9|||||||||||PLEDGER|||1|||||
+AN|4920839|||WSCA399||1|2||R||42.7|RADIO WAVES INC|HP4-11|||1.7|41.0||||||||||||WATERHOLE SUB|||1|||||
+AN|3618812|||WQUJ842||3|1||T||28.0|Commscope|VHLPX3-11W|-.5|V|1.8|38.5|130.1|||||||||||QUAIL AVENUE|||3|||||
+AN|3618812|||WQUJ842||4|1||T||28.0|Commscope|VHLPX3-11W|-.5|S|1.8|38.5|130.1|||||||||||QUAIL AVENUE|||4|||||
+AN|3618812|||WQUJ842||3|2||R||24.4|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||KETTLEMAN CITY|||3|||||
+AN|3618812|||WQUJ842||4|2||R||24.4|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||KETTLEMAN CITY|||4|||||
+AN|1053457|||WLU329||25|1||T||24.4|Commscope|VHLPX3-11W|.4|V|1.8|38.5|310.1|||||||||||KETTLEMAN CITY|||25|||||
+AN|1053457|||WLU329||26|1||T||24.4|Commscope|VHLPX3-11W|.4|S|1.8|38.5|310.1|||||||||||KETTLEMAN CITY|||26|||||
+AN|1053457|||WLU329||3|6||R||28.0|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||QUAIL AVENUE|||25|||||
+AN|1053457|||WLU329||4|6||R||28.0|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||QUAIL AVENUE|||26|||||
+AN|4920839|||WSCA399||2|1||T||46.3|COMMSCOPE|VHLPX6-6WB||H|1.8|39.3|95.9|||||||||||PLEDGER|||2|||||
+AN|4920839|||WSCA399||1|3||R||47.6|COMMSCOPE|VHLPX6-6WB|||1.8|39.3||||||||||||SAN BERNARD SUB|||2|||||
+AN|3556210|||WQTG307||6|1||T||6.1|RFS|UXA4-107A|-1.1|V|1.5|40.4|355.8|||||||||||AZ1 PATTERSON SLOPE|||6|||||
+AN|3556210|||WQTG307||2|3||R||9.1|RFS|UXA4-107A|||1.5|40.4||||||||||||AZ1 MEADVIEW|||6|||||
+AN|3535515|||WQSU473||6|1||T||6.1|RFS|UXA8-W57A RF|.0|H|1.5|41.4|25.4|||||||||||AZ1 DOLAN SPRING|||6|||||
+AN|3535515|||WQSU473||4|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 PATTERSON SLOPE|||6|||||
+AN|3556210|||WQTG307||7|1||T||6.1|RFS|UXA8-W57A RF|-.3|H|1.5|41.4|205.4|||||||||||AZ1 PATTERSON SLOPE|||7|||||
+AN|3556210|||WQTG307||4|2||R||6.1|RFS|UXA8-W57A RF|||1.5|41.4||||||||||||AZ1 DOLAN SPRING|||7|||||
+AN|2850633|||WQFV211||4|1||T||8.5|Commscope|VHLPX3-18A|-8.6|S|1.1|43.5|82.6|||||||||||MAMMOTH SKI AREA|||4|||||
+AN|2850633|||WQFV211||4|2||R||4.6|Commscope|VHLPX3-18A|||1.1|43.5||||||||||||MAMMOTH HIGH SCHOOL|||4|||||
+AN|3981687|||WRAJ642||3|1||T||15.2|Commscope|VHLPX3-18A|.0|S|1.1|43.5|333.5|||||||||||HOUGHTON ROAD|||3|||||
+AN|3981687|||WRAJ642||3|2||R||16.5|Commscope|VHLPX3-18A|||1.1|43.5||||||||||||GOSFORD|||3|||||
+AN|3074865|||WQJX202||16|1||T||16.5|Commscope|VHLPX3-18A|-.1|S|1.1|43.5|153.5|||||||||||GOSFORD|||16|||||
+AN|3074865|||WQJX202||3|9||R||15.2|Commscope|VHLPX3-18A|||1.1|43.5||||||||||||HOUGHTON ROAD|||16|||||
+AN|1053457|||WLU329||27|1||T||24.4|MTI Wireless Edge Ltd|MT536M49VH-NK|.0|V|1.5|40.0|149.4|||||||||||KETTLEMAN CITY|||27|||||
+AN|1053457|||WLU329||28|1||T||24.4|MTI Wireless Edge Ltd|MT536M49VH-NK|.0|H|1.5|40.0|149.4|||||||||||KETTLEMAN CITY|||28|||||
+AN|1053457|||WLU329||1|7||R||66.5|MTI Wireless Edge Ltd|MT536M49VH-NK|||1.5|40.0||||||||||||25TH AVENUE|||27|||||
+AN|1053457|||WLU329||2|7||R||66.5|MTI Wireless Edge Ltd|MT536M49VH-NK|||1.5|40.0||||||||||||25TH AVENUE|||28|||||
+AN|1013643|||WNEP885||11|1||T||7.0|CommScope|USX6-11W|1.0|S|1.1|43.6|51.6|||||||||||SIGNAL PEAK|||11|||||
+AN|1013643|||WNEP885||12|1||T||16.8|CommScope|SHPX4-11W|.0|H|1.6|41.0|141.4|||||||||||SIGNAL PEAK|||12|||||
+AN|1013643|||WNEP885||13|1||T||22.9|CommScope|USX6-11W|.0|H|1.1|43.6|18.7|||||||||||SIGNAL PEAK|||13|||||
+AN|1013643|||WNEP885||14|1||T||22.9|CommScope|USX6-11W|.0|V|1.1|43.6|18.7|||||||||||SIGNAL PEAK|||14|||||
+AN|1013643|||WNEP885||15|1||T||29.0|CommScope|USX6-6W|-2.0|V|1.8|38.8|284.1|||||||||||SIGNAL PEAK|||15|||||
+AN|1013643|||WNEP885||16|1||T||21.3|CommScope|SHPX4-11W|-1.0|V|1.6|41.0|311.1|||||||||||SIGNAL PEAK|||16|||||
+AN|1013643|||WNEP885||3|5||R||21.3|CommScope|USX6-11W|.0||1.1|43.6|.0||12.2|41.0|1.6|||||||LOMA RIDGE|||13|||||
+AN|1013643|||WNEP885||4|5||R||21.3|CommScope|USX6-11W|.0||1.1|43.6|.0||12.2|41.0|1.6|||||||LOMA RIDGE|||14|||||
+AN|1013643|||WNEP885||3|6||R||10.7|CommScope|USX6-11W|.0||1.1|43.6|.0||16.8|41.0|1.6|||||||BOLERO PEAK|||11|||||
+AN|1013643|||WNEP885||2|8||R||6.4|CommScope|SHPX4-11W|.0||1.6|41.0|.0|||||||||||LAGUNA FS 3|||12|||||
+AN|1013643|||WNEP885||1|10||R||24.4|CommScope|USX6-6W|.0||1.8|38.8|.0|||||||||||NEWPORT CTY|||15|||||
+AN|1013643|||WNEP885||1|11||R||10.4|CommScope|SHPX4-11W|.0||1.6|41.0|.0|||||||||||FOUNTAIN VALLEY PD|||16|||||
+AN|1028741|||WNTT495||13|1||T||13.7|CommScope|SHPX4-11W|-1.0|H|1.6|41.0|253.2|||||||||||OLINDA|||13|||||
+AN|1028741|||WNTT495||14|1||T||13.7|CommScope|SHPX4-11W|-1.0|V|1.6|41.0|253.2|||||||||||OLINDA|||14|||||
+AN|1028741|||WNTT495||15|1||T||15.2|CommScope|SHPX4-11W|.0|V|1.6|41.0|4.2|||||||||||OLINDA|||15|||||
+AN|1028741|||WNTT495||16|1||T||15.8|CommScope|USX6-6W|1.0|S|1.8|38.8|122.3|||||||||||OLINDA|||16|||||
+AN|1028741|||WNTT495||17|1||T||15.2|CommScope|USX6-11W|-1.0|V|1.1|43.6|215.3|||||||||||OLINDA|||17|||||
+AN|1028741|||WNTT495||3|2||R||13.7|CommScope|USX6-6W|.0||1.8|38.8|.0|||||||||||SIERRA PK|||16|||||
+AN|1028741|||WNTT495||3|7||R||15.2|CommScope|SHPX4-11W|.0||1.6|41.0|.0|||||||||||COYOTE HILLS|||13|||||
+AN|1028741|||WNTT495||4|7||R||15.2|CommScope|SHPX4-11W|.0||1.6|41.0|.0|||||||||||COYOTE HILLS|||14|||||
+AN|1028741|||WNTT495||3|8||R||56.4|CommScope|SHPX4-11W|.0||1.6|41.0|.0|||||||||||ANAHEIM CH W|||17|||||
+AN|1028741|||WNTT495||2|10||R||4.6|CommScope|SHPX4-11W|.0||1.6|41.0|.0|||||||||||San Dimas|||15|||||
+AN|1046511|||WPNN365||6|1||T||39.6|CommScope|USX6-11W|.0|V|1.1|43.6|318.4|||||||||||GARDEN GROVE|||6|||||
+AN|1046511|||WPNN365||7|1||T||18.9|CommScope|USX6-11W|1.0|H|1.1|43.6|88.8|||||||||||GARDEN GROVE|||7|||||
+AN|1046511|||WPNN365||3|2||R||19.8|CommScope|USX6-11W|.0||1.1|43.6|.0|||||||||||LOMA RIDGE|||7|||||
+AN|1046511|||WPNN365||4|3||R||45.7|CommScope|USX6-11W|.0||1.1|43.6|.0|||||||||||LA PALMA|||6|||||
+AN|3855436|||WQYI737||3|1||T||15.2|Commscope|VHLPX3-11W|-.5|V|1.8|38.5|16.1|||||||||||WESTLEY REST STOP|||3|||||
+AN|3855436|||WQYI737||4|1||T||15.2|Commscope|VHLPX3-11W|-.5|H|1.8|38.5|16.1|||||||||||WESTLEY REST STOP|||4|||||
+AN|3855436|||WQYI737||3|2||R||19.8|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||Vernalis|||3|||||
+AN|3855436|||WQYI737||4|2||R||19.8|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||Vernalis|||4|||||
+AN|3268661|||WQNJ994||4|1||T||19.8|Commscope|VHLPX3-11W|.5|V|1.8|38.5|196.1|||||||||||VERNALIS|||4|||||
+AN|3268661|||WQNJ994||5|1||T||19.8|Commscope|VHLPX3-11W|.5|V|1.8|38.5|196.1|||||||||||VERNALIS|||5|||||
+AN|3268661|||WQNJ994||3|3||R||15.2|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||WESTLEY REST STOP|||4|||||
+AN|3268661|||WQNJ994||4|3||R||15.2|Commscope|VHLPX3-11W|||1.8|38.5||||||||||||WESTLEY REST STOP|||5|||||
+AN|1028741|||WNTT495||18|1||T||15.8|CommScope|USX6-6W|1.0|H|1.8|38.8|122.3|||||||||||OLINDA|||18|||||
+AN|1028741|||WNTT495||19|1||T||15.8|CommScope|USX6-6W|1.0|V|1.8|38.8|122.3|||||||||||OLINDA|||19|||||
+AN|1028741|||WNTT495||4|2||R||13.7|CommScope|USX6-6W|.0||1.8|38.8|.0|||||||||||SIERRA PK|||18|||||
+AN|1028741|||WNTT495||5|2||R||13.7|CommScope|USX6-6W|.0||1.8|38.8|.0|||||||||||SIERRA PK|||19|||||
+AN|4079936|||WRCD762||2|1||T||18.3|Commscope|VHLPX3-11WA|-1.0|V|2.0|38.5|115.3|||||||||||WEST MCKITTRICK|||2|||||
+AN|4079936|||WRCD762||3|1||T||18.3|Commscope|VHLPX3-11WA|-1.0|H|2.0|38.5|115.3|||||||||||WEST MCKITTRICK|||3|||||
+AN|4079936|||WRCD762||2|2||R||5.2|Commscope|SHPX3-11WB|||1.8|38.7||||||||||||MCKITTRICK|||2|||||
+AN|4079936|||WRCD762||3|2||R||5.2|Commscope|SHPX3-11WB|||1.8|38.7||||||||||||MCKITTRICK|||3|||||
+AN|3718545|||WQWB977||3|1||T||25.9|Commscope|PARX6-59WB|-.1|V|1.8|38.3|99.5|||||||||||DOWNTOWN LOST HILLS|||3|||||
+AN|3718545|||WQWB977||4|1||T||25.9|Commscope|PARX6-59WB|-.1|H|1.8|38.3|99.5|||||||||||DOWNTOWN LOST HILLS|||4|||||
+AN|3718545|||WQWB977||5|1||T||25.9|Commscope|PARX6-59WB|-.1|S|1.8|38.3|99.5|||||||||||DOWNTOWN LOST HILLS|||5|||||
+AN|3718545|||WQWB977||3|2||R||28.9|Commscope|USX6-6W|||1.8|38.8|||22.9|33.0|3.3|||||||SOUTH LAKE ROAD|||3|||||
+AN|3718545|||WQWB977||4|2||R||28.9|Commscope|USX6-6W|||1.8|38.8|||22.9|33.0|3.3|||||||SOUTH LAKE ROAD|||4|||||
+AN|3718545|||WQWB977||5|2||R||28.9|Commscope|USX6-6W|||1.8|38.8|||22.9|33.0|3.3|||||||SOUTH LAKE ROAD|||5|||||
+AN|3536347|||WQSU844||6|1||T||28.9|Commscope|USX6-6W|-.1|V|1.8|38.8|279.6|||||||||||SOUTH LAKE ROAD|||6|||||
+AN|3536347|||WQSU844||7|1||T||28.9|Commscope|USX6-6W|-.1|H|1.8|38.8|279.6|||||||||||SOUTH LAKE ROAD|||7|||||
+AN|3536347|||WQSU844||8|1||T||28.9|Commscope|USX6-6W|-.1|S|1.8|38.8|279.6|||||||||||SOUTH LAKE ROAD|||8|||||
+AN|3536347|||WQSU844||3|3||R||25.9|Commscope|PARX6-59WB|||1.8|38.3|||18.3|33.0|3.3|||||||DOWNTOWN LOST HILLS|||6|||||
+AN|3536347|||WQSU844||4|3||R||25.9|Commscope|PARX6-59WB|||1.8|38.3|||18.3|33.0|3.3|||||||DOWNTOWN LOST HILLS|||7|||||
+AN|3536347|||WQSU844||5|3||R||25.9|Commscope|PARX6-59WB|||1.8|38.3|||18.3|33.0|3.3|||||||DOWNTOWN LOST HILLS|||8|||||
+AN|2850632|||WQFV210||4|1||T||4.6|Commscope|VHLPX3-18A|8.5|S|1.1|43.5|262.7|||||||||||MAMMOTH HIGH SCHOOL|||4|||||
+AN|2850632|||WQFV210||4|2||R||8.5|Commscope|VHLPX3-18A|||1.1|43.5||||||||||||MAMMOTH SKI AREA|||4|||||
+AN|2971950|||WQIB704||9|1||T||5.2|Commscope|SHPX3-11WB|.9|V|1.8|38.7|295.4|||||||||||MCKITTRICK|||9|||||
+AN|2971950|||WQIB704||10|1||T||5.2|Commscope|SHPX3-11WB|.9|H|1.8|38.7|295.4|||||||||||MCKITTRICK|||10|||||
+AN|2971950|||WQIB704||2|4||R||18.3|Commscope|VHLPX3-11WA|||2.0|38.5||||||||||||WEST MCKITTRICK|||9|||||
+AN|2971950|||WQIB704||3|4||R||18.3|Commscope|VHLPX3-11WA|||2.0|38.5||||||||||||WEST MCKITTRICK|||10|||||
+AN|3542571|||WQSY441||7|1||T||16.2|Commscope|UHX10-59WA RF|-.1|V|1.2|43.2|89.9|||||||||||AUSTIN SUMMIT|||7|||||
+AN|3542571|||WQSY441||8|1||T||16.2|Commscope|UHX10-59WA RF|-.1|H|1.2|43.2|89.9|||||||||||AUSTIN SUMMIT|||8|||||
+AN|3542571|||WQSY441||9|1||T||19.8|RFS|UXA6-W57A RF|.0|V|2.0|38.9|300.2|||||||||||AUSTIN SUMMIT|||9|||||
+AN|3542571|||WQSY441||10|1||T||19.8|RFS|UXA6-W57A RF|.0|H|2.0|38.9|300.2|||||||||||AUSTIN SUMMIT|||10|||||
+AN|3542571|||WQSY441||5|2||R||14.0|Commscope|UHX10-59WA RF|||1.2|43.2||||||||||||PROSPECT PEAK|||7|||||
+AN|3542571|||WQSY441||6|2||R||14.0|Commscope|UHX10-59WA RF|||1.2|43.2||||||||||||PROSPECT PEAK|||8|||||
+AN|3542571|||WQSY441||3|3||R||19.8|RFS|UXA6-W57A RF|||2.0|38.9|||7.6|38.9|1.7|||||||NEW PASS PEAK|||9|||||
+AN|3542571|||WQSY441||4|3||R||19.8|RFS|UXA6-W57A RF|||2.0|38.9|||7.6|38.9|1.7|||||||NEW PASS PEAK|||10|||||
+AN|3300556|||WQNX732||10|1||T||19.8|RFS|UXA6-W57A RF|-.3|V|2.0|38.9|119.9|||||||||||NEW PASS PEAK|||10|||||
+AN|3300556|||WQNX732||11|1||T||19.8|RFS|UXA6-W57A RF|-.3|H|2.0|38.9|119.9|||||||||||NEW PASS PEAK|||11|||||
+AN|3300556|||WQNX732||5|3||R||19.8|RFS|UXA6-W57A RF|||2.0|38.9||||||||||||AUSTIN SUMMIT|||10|||||
+AN|3300556|||WQNX732||6|3||R||19.8|RFS|UXA6-W57A RF|||2.0|38.9||||||||||||AUSTIN SUMMIT|||11|||||
+AN|5099614|||WSHH680||1|1||T||18.3|CommScope|VHLP2-18||S|2.1|38.9|3.7|||||||||||OSN-CC-Canovanas|||1|||||
+AN|5099614|||WSHH680||3|1||T||18.3|CommScope|VHLP3-18||S|1.1|43.5|293.4|||||||||||OSN-CC-Canovanas|||3|||||
+AN|5099614|||WSHH680||1|2||R||3.0|CommScope|VHLP2-18|||2.1|38.9||||||||||||OSN-CAN-PP|||1|||||
+AN|5099614|||WSHH680||1|4||R||18.3|CommScope|VHLP3-18|||1.1|43.5||||||||||||OSN-CC-Cellestium|||3|||||
+AN|5099616|||WSHH682||1|1||T||18.3|CommScope|VHLP3-18||S|1.1|43.5|113.4|||||||||||OSN-CC-Cellestium|||1|||||
+AN|5099616|||WSHH682||2|1||T||18.3|CommScope|VHLP3-18||S|1.1|43.5|201.2|||||||||||OSN-CC-Cellestium|||2|||||
+AN|5099616|||WSHH682||1|2||R||18.3|CommScope|VHLP3-18|||1.1|43.5||||||||||||OSN-CC-Canovanas|||1|||||
+AN|5099616|||WSHH682||1|3||R||18.3|CommScope|VHLP3-18|||1.1|43.5||||||||||||OSN-StaCruz|||2|||||
+AN|998775|||WLU316||21|1||T||9.1|MTI Wireless Edge Ltd|MT518M49VH/NK|-.6|V|1.9|38.1|164.9|||||||||||TAFT|||21|||||
+AN|998775|||WLU316||22|1||T||9.1|MTI Wireless Edge Ltd|MT518M49VH/NK|-.6|H|1.9|38.1|164.9|||||||||||TAFT|||22|||||
+AN|998775|||WLU316||3|8||R||15.9|MTI Wireless Edge Ltd|MT518M49VH/NK|||1.9|38.1||||||||||||DOWNTOWN TAFT|||21|||||
+AN|998775|||WLU316||4|8||R||15.9|MTI Wireless Edge Ltd|MT518M49VH/NK|||1.9|38.1||||||||||||DOWNTOWN TAFT|||22|||||
+AN|3850090|||WQYG777||2|1||T||32.9|Commscope|VHLPX6-11A|.0|V|1.1|43.8|95.2|||||||||||SANGER|||2|||||
+AN|3850090|||WQYG777||3|1||T||32.9|Commscope|VHLPX6-11A|.0|H|1.1|43.8|95.2|||||||||||SANGER|||3|||||
+AN|3850090|||WQYG777||2|2||R||24.4|Commscope|UHX6-107K RF|||1.1|44.0||||||||||||EAST CENTRAL AVENUE|||2|||||
+AN|3850090|||WQYG777||3|2||R||24.4|Commscope|UHX6-107K RF|||1.1|44.0||||||||||||EAST CENTRAL AVENUE|||3|||||
+AN|3850091|||WQYG778||2|1||T||24.4|Commscope|UHX6-107K RF|.0|V|1.1|44.0|275.2|||||||||||EAST CENTRAL AVENUE|||2|||||
+AN|3850091|||WQYG778||3|1||T||24.4|Commscope|UHX6-107K RF|.0|H|1.1|44.0|275.2|||||||||||EAST CENTRAL AVENUE|||3|||||
+AN|3850091|||WQYG778||2|2||R||32.9|Commscope|VHLPX6-11A|||1.1|43.8||||||||||||SANGER|||2|||||
+AN|3850091|||WQYG778||3|2||R||32.9|Commscope|VHLPX6-11A|||1.1|43.8||||||||||||SANGER|||3|||||
+AN|3437283|||WQQK684||6|1||T||18.3|RFS|SUX4-107A|-.5|V|1.5|40.4|239.3|||||||||||RIO BRAVO|||6|||||
+AN|3437283|||WQQK684||7|1||T||18.3|RFS|SUX4-107A|-.5|H|1.5|40.4|239.3|||||||||||RIO BRAVO|||7|||||
+AN|3437283|||WQQK684||6|2||R||33.5|RFS|SUX3-107B FC|||2.0|37.4||||||||||||PANORAMA HUB|||6|||||
+AN|3437283|||WQQK684||7|2||R||33.5|RFS|SUX3-107B FC|||2.0|37.4||||||||||||PANORAMA HUB|||7|||||
+AN|1053412|||WLN376||15|1||T||33.5|RFS|SUX3-107B FC|.4|V|2.0|37.4|59.2|||||||||||PANORAMA|||15|||||
+AN|1053412|||WLN376||16|1||T||33.5|RFS|SUX3-107B FC|.4|H|2.0|37.4|59.2|||||||||||PANORAMA|||16|||||
+AN|1053412|||WLN376||6|8||R||18.3|RFS|SUX4-107A|||1.5|40.4||||||||||||RIO BRAVO|||15|||||
+AN|1053412|||WLN376||7|8||R||18.3|RFS|SUX4-107A|||1.5|40.4||||||||||||RIO BRAVO|||16|||||
+AN|3451367|||WQQT763||3|1||T||15.2|Commscope|VHLPX2-11A|.6|S|3.3|34.4|199.9|||||||||||DOWNTOWN PATTERSON|||3|||||
+AN|3451367|||WQQT763||3|2||R||10.1|Commscope|VHLPX4-11B|||1.5|40.4||||||||||||OAK FLAT|||3|||||
+AN|3412923|||WQPZ847||6|1||T||10.1|Commscope|VHLPX4-11B|-.7|S|1.5|40.4|19.8|||||||||||OAK FLAT|||6|||||
+AN|3412923|||WQPZ847||3|3||R||15.2|Commscope|VHLPX2-11A|||3.3|34.4||||||||||||DOWNTOWN PATTERSON|||6|||||
+AN|5117961|||WSHV339||1|1||T||57.9|CommScope|VHLP2-11WB|.0|S|3.3|34.7|298.4|||||||||||9AT3665A|||1|||||
+AN|5117961|||WSHV339||1|2||R||85.3|CommScope|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||9AT7130A|||1|||||
+AN|3877939|||WQYR975||2|1||T||22.9|Commscope|VHLPX4-11W|.0|V|1.5|40.8|121.5|||||||||||RED TOP|||2|||||
+AN|3877939|||WQYR975||3|1||T||22.9|Commscope|VHLPX4-11W|.0|H|1.5|40.8|121.5|||||||||||RED TOP|||3|||||
+AN|3877939|||WQYR975||2|2||R||24.4|Commscope|VHLPX4-11W|||1.5|40.8|||18.3|37.4|2.2|||||||DAIRYLAND|||2|||||
+AN|3877939|||WQYR975||3|2||R||24.4|Commscope|VHLPX4-11W|||1.5|40.8|||18.3|37.4|2.2|||||||DAIRYLAND|||3|||||
+AN|4184478|||WRDV586||2|1||T||35.1|Commscope|VHLP3-11WAUBTC|1.4|V|2.0|38.5|238.3|||||||||||BULLARDS BAR|||2|||||
+AN|4184478|||WRDV586||3|1||T||35.1|Commscope|VHLP3-11WAUBTC|1.4|H|2.0|38.5|238.3|||||||||||BULLARDS BAR|||3|||||
+AN|4184478|||WRDV586||2|2||R||39.6|Commscope|VHLP3-11WAUBTC|||2.0|38.5||||||||||||OREGON PEAK|||2|||||
+AN|4184478|||WRDV586||3|2||R||39.6|Commscope|VHLP3-11WAUBTC|||2.0|38.5||||||||||||OREGON PEAK|||3|||||
+AN|3502889|||WQRW999||4|1||T||39.6|Commscope|VHLP3-11WAUBTC|-1.4|V|2.0|38.5|58.3|||||||||||OREGON PEAK|||4|||||
+AN|3502889|||WQRW999||5|1||T||39.6|Commscope|VHLP3-11WAUBTC|-1.4|H|2.0|38.5|58.3|||||||||||OREGON PEAK|||5|||||
+AN|3502889|||WQRW999||2|3||R||35.1|Commscope|VHLP3-11WAUBTC|||2.0|38.5||||||||||||BULLARDS BAR|||4|||||
+AN|3502889|||WQRW999||3|3||R||35.1|Commscope|VHLP3-11WAUBTC|||2.0|38.5||||||||||||BULLARDS BAR|||5|||||
+AN|5144338|||WSIM906||1|1||T||56.4|ANDREW|HX8-6W|.0|V|1.3|41.6|123.7|||||||||||911 CENTER|||1|||||
+AN|5144338|||WSIM906||2|1||T||48.8|ANDREW|HX6-6W|.0|V|1.8|39.1|15.4|||||||||||911 CENTER|||2|||||
+AN|5144338|||WSIM906||1|2||R||54.9|ANDREW|WPAR8-59A|.0||1.4|40.8|.0|||||||||||SLIDELL|||1|||||
+AN|5144338|||WSIM906||1|3||R||51.8|ANDREW|WPAR6-59B|.0||1.9|38.2|.0|||||||||||ANIMAL SHELT|||2|||||
+AN|3735752|||WQWK252||3|1||T||54.9|ANDREW|WPAR8-59A|.0|V|1.4|40.8|303.8|||||||||||SLIDELL|||3|||||
+AN|3735752|||WQWK252||1|4||R||56.4|ANDREW|HX8-6W|.0||1.3|41.6|.0|||||||||||911 CENTER|||3|||||
+AN|3735136|||WQWJ801||3|1||T||51.8|ANDREW|WPAR6-59B|.0|V|1.9|38.2|195.4|||||||||||ANIMAL SHELT|||3|||||
+AN|3735136|||WQWJ801||1|4||R||48.8|ANDREW|HX6-6W|.0||1.8|39.1|.0|||||||||||911 CENTER|||3|||||
+AN|3535515|||WQSU473||7|1||T||21.3|Commscope|USX8-11W|.0|S|.8|46.0|25.4|||||||||||AZ1 DOLAN SPRING|||7|||||
+AN|3535515|||WQSU473||5|2||R||20.7|Commscope|USX8-11W|||.8|46.0||||||||||||AZ1 PATTERSON SLOPE|||7|||||
+AN|3556210|||WQTG307||8|1||T||20.7|Commscope|USX8-11W|-.3|S|.8|46.0|205.4|||||||||||AZ1 PATTERSON SLOPE|||8|||||
+AN|3556210|||WQTG307||5|2||R||21.3|Commscope|USX8-11W|||.8|46.0||||||||||||AZ1 DOLAN SPRING|||8|||||
+AN|5147294|||WSIQ234||1|1||T||22.1|ANDREW|VHLP1-23C|1.0|H|3.0|35.6|268.6|||||||||||SV97000T|||1|||||
+AN|5147294|||WSIQ234||2|1||T||22.1|ANDREW|VHLP1-23C|1.0|V|3.0|35.6|268.6|||||||||||SV97000T|||2|||||
+AN|5147294|||WSIQ234||1|2||R||5.2|ANDREW|VHLP2-23C|.0||1.7|40.7|.0|||||||||||SV12605A|||1|||||
+AN|5147294|||WSIQ234||2|2||R||5.2|ANDREW|VHLP2-23C|.0||1.7|40.7|.0|||||||||||SV12605A|||2|||||
+AN|5150304|||WSIR884||1|1||T||31.1|Celwave|BPR10||V|360.0|9.0|360.0|||||||||||Maple Pump|||1|||||
+AN|5150304|||WSIR884||2|1||R||6.1|Decibel|DB-499|||48.0|10.0||||||||||||Maple Pump|||1|||||
+AN|5150304|||WSIR884||3|1||T||6.1|Decibel|DB-499||V|48.0|10.0|999.0|||||||||||Maple Pump|||2|||||
+AN|5150304|||WSIR884||4|1||R||31.1|Celwave|BPR10|||360.0|9.0||||||||||||Maple Pump|||2|||||
+AN|3826704|||WQXW786||3|1||T||35.7|Commscope|PARX6-59WA|.1|S|1.8|38.3|108.6|||||||||||NEBRASKA & S PEACH|||3|||||
+AN|3826704|||WQXW786||3|2||R||54.6|Commscope|UHX6-59WB RF|||1.8|38.8|||44.5|38.8|1.8|||||||KINGSBURG|||3|||||
+AN|988553|||WLC622||12|1||T||54.6|Commscope|UHX6-59WB RF|-.1|S|1.8|38.8|288.7|||||||||||KINGSBURG|||12|||||
+AN|988553|||WLC622||3|7||R||35.7|Commscope|PARX6-59WA|||1.8|38.3|||29.6|33.0|3.3|||||||NEBRASKA & S PEACH|||12|||||
+AN|4438411|||WRMJ756||3|1||T||21.3|ANDREW CORPORATION|HX6-6W|.5|V|1.8|39.1|152.1|||||||||||ELMO HIGHWAY|||3|||||
+AN|4438411|||WRMJ756||4|1||T||21.3|ANDREW CORPORATION|HX6-6W|.5|S|1.8|39.1|152.1|||||||||||ELMO HIGHWAY|||4|||||
+AN|4438411|||WRMJ756||3|2||R||36.9|ANDREW CORPORATION|VHLPX6-6WB|||1.8|39.3||||||||||||FAMOSO|||3|||||
+AN|4438411|||WRMJ756||4|2||R||36.9|ANDREW CORPORATION|VHLPX6-6WB|||1.8|39.3||||||||||||FAMOSO|||4|||||
+AN|3045904|||WQJJ248||12|1||T||36.9|ANDREW CORPORATION|VHLPX6-6WB|-.6|V|1.8|39.3|332.2|||||||||||FAMOSO|||12|||||
+AN|3045904|||WQJJ248||13|1||T||36.9|ANDREW CORPORATION|VHLPX6-6WB|-.6|S|1.8|39.3|332.2|||||||||||FAMOSO|||13|||||
+AN|3045904|||WQJJ248||3|5||R||21.3|ANDREW CORPORATION|HX6-6W|||1.8|39.1||||||||||||ELMO HIGHWAY RELO|||12|||||
+AN|3045904|||WQJJ248||4|5||R||21.3|ANDREW CORPORATION|HX6-6W|||1.8|39.1||||||||||||ELMO HIGHWAY RELO|||13|||||
+AN|5163409|||WSJB594||1|1||T||30.5|Ubiquiti Networks, Inc.|AF-11G35||S|2.5|35.0|240.8|||||||||||Sheldon|||1|||||
+AN|5163409|||WSJB594||1|2||R||25.9|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Water Hill|||1|||||
+AN|4247669|||WRFD441||7|1||T||25.9|Ubiquiti Networks, Inc.|AF-11G35||S|2.5|35.0|60.7|||||||||||Water Hill|||7|||||
+AN|4247669|||WRFD441||1|5||R||30.5|Ubiquiti Networks, Inc.|AF-11G35|||2.5|35.0||||||||||||Sheldon|||7|||||
+AN|1013643|||WNEP885||17|1||T||29.0|ANDREW|USX6-6W|-2.0|V|1.8|38.8|284.1|||||||||||SIGNAL PEAK|||17|||||
+AN|1013643|||WNEP885||2|10||R||24.4|ANDREW|USX6-6W|.0||1.8|38.8|.0|||||||||||NEWPORT CTY|||17|||||
+AN|3954399|||WQZY436||3|1||T||12.2|Commscope|VHLPX3-11WA|.7|V|2.0|38.5|239.9|||||||||||HOG CANYON|||3|||||
+AN|3954399|||WQZY436||4|1||T||12.2|Commscope|VHLPX3-11WA|.7|H|2.0|38.5|239.9|||||||||||HOG CANYON|||4|||||
+AN|3954399|||WQZY436||3|2||R||12.5|Commscope|UHX4-107B RF|||1.6|40.4||||||||||||PASO ROBLES|||3|||||
+AN|3954399|||WQZY436||4|2||R||12.5|Commscope|UHX4-107B RF|||1.6|40.4||||||||||||PASO ROBLES|||4|||||
+AN|4145029|||WRDD447||2|1||T||15.2|ANDREW|VHLP3-11WA|.0|S|2.0|38.5|173.5|||||||||||CRY6401A|||2|||||
+AN|4145029|||WRDD447||2|2||R||68.9|ANDREW|VHLP3-11WA|.0||2.0|38.5|.0|||||||||||5RA0106A|||2|||||
+AN|4145031|||WRDD449||4|1||T||68.9|ANDREW|VHLP3-11WA|-1.0|S|2.0|38.5|353.5|||||||||||5RA0106A|||4|||||
+AN|4145031|||WRDD449||2|2||R||15.2|ANDREW|VHLP3-11WA|.0||2.0|38.5|.0|||||||||||CRY6401A|||4|||||
+AN|3662909|||WQVE387||6|1||T||24.4|CommScope|VHLP3-11W||V|1.8|38.5|289.4|||||||||||Blue Bell Tank|||6|||||
+AN|3662909|||WQVE387||2|3||R||61.0|CommScope|VHLP3-11W|||1.8|38.5||||||||||||OLIVE TOWER|||6|||||
+AN|3848943|||WQYG315||5|1||T||61.0|CommScope|VHLP3-11W||V|1.8|38.5|109.3|||||||||||OLIVE TOWER|||5|||||
+AN|3848943|||WQYG315||1|2||R||24.4|CommScope|VHLP3-11W|||1.8|38.5||||||||||||BLUE BELL TANK|||5|||||
+AN|3851776|||WQYH437||4|1||T||30.5|CommScope|VHLP3-11W||V|1.8|38.5|327.2|||||||||||MANNFORD51|||4|||||
+AN|3851776|||WQYH437||2|4||R||24.4|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Terlton North|||4|||||
+AN|4150952|||WRDF732||1|1||T||24.4|CommScope|VHLP3-11W||V|1.8|38.5|147.2|||||||||||Terlton North|||2|||||
+AN|4150952|||WRDF732||1|2||R||30.5|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Mannford 51|||2|||||
+AN|1001553|||WMI236||5|1||T||18.3|Commscope|VHLPX2-11WA|.7|H|3.3|34.7|343.7|||||||||||PLEASANTON|||5|||||
+AN|1001553|||WMI236||2|4||R||7.6|RFS|SUX4-107B RF|||1.5|40.4||||||||||||DOUGHERTY HILLS|||5|||||
+AN|3287433|||WQNS442||5|1||T||7.6|RFS|SUX4-107B RF|-.8|H|1.5|40.4|163.6|||||||||||DOUGHERTY HILLS|||5|||||
+AN|3287433|||WQNS442||2|3||R||18.3|Commscope|VHLPX2-11WA|||3.3|34.7||||||||||||PLEASANTON|||5|||||
+AN|2581249|||WPZK797||2|2||R||9.1|Gabriel Electronics|UCC4-107 RF|||1.7|40.4||||||||||||GIBSON|||2|||||
+AN|2581249|||WPZK797||2|1||T||18.9|Gabriel Electronics|UCC4-107 RF|.7|H|1.7|40.4|319.4|||||||||||FT WINGATE|||2|||||
+AN|965457|||KTF31||12|1||T||15.2|Gabriel Electronics|UCC4-107 RF|-2.4|V|1.7|40.4|212.3|||||||||||GIBSON|||12|||||
+AN|965457|||KTF31||13|1||T||15.2|Gabriel Electronics|UCC4-107 RF|-2.4|H|1.7|40.4|212.3|||||||||||GIBSON|||13|||||
+AN|965457|||KTF31||14|1||T||9.1|Gabriel Electronics|UCC4-107|-.9|H|1.7|40.4|139.4|||||||||||GIBSON|||14|||||
+AN|965457|||KTF31||6|3||R||11.4|Gabriel Electronics|UCC6-107 RF|||1.0|43.8||||||||||||GALLUP|||12|||||
+AN|965457|||KTF31||7|3||R||11.4|Gabriel Electronics|UCC6-107 RF|||1.0|43.8||||||||||||GALLUP|||13|||||
+AN|965457|||KTF31||2|5||R||18.9|Gabriel Electronics|UCC4-107 RF|||1.7|40.4||||||||||||FT WINGATE|||14|||||
+AN|3791284|||WQXI708||3|1||T||27.4|ANDREW CORPORATION|VHLPX2-18C|-.1|H|2.1|39.0|255.4|||||||||||SANTA FE AVENUE|||3|||||
+AN|3791284|||WQXI708||4|1||T||27.4|ANDREW CORPORATION|VHLPX2-18C|-.1|S|2.1|39.0|255.4|||||||||||SANTA FE AVENUE|||4|||||
+AN|3791284|||WQXI708||3|2||R||28.7|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||KEYES|||3|||||
+AN|3791284|||WQXI708||4|2||R||28.7|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||KEYES|||4|||||
+AN|1002839|||WML319||5|1||T||28.7|ANDREW CORPORATION|VHLPX2-18C|.0|H|2.1|39.0|75.4|||||||||||KEYES|||5|||||
+AN|1002839|||WML319||6|1||T||28.7|ANDREW CORPORATION|VHLPX2-18C|.0|S|2.1|39.0|75.4|||||||||||KEYES|||6|||||
+AN|1002839|||WML319||3|3||R||27.4|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||SANTA FE AVE|||5|||||
+AN|1002839|||WML319||4|3||R||27.4|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||SANTA FE AVE|||6|||||
+AN|1034923|||WPJB725||4|1||T||56.4|RFS|PAD6-65B|.0|V|1.6|39.6|166.2|||||||||||IMMOKALEE|||4|||||
+AN|1034923|||WPJB725||5|1||T||54.9|ANDREW CORPORATION|VHLP6-6WB|.0|V|1.8|39.3|235.1|||||||||||IMMOKALEE|||5|||||
+AN|1034923|||WPJB725||2|4||R||56.4|RFS|PAD6-65B|||1.6|39.6|||47.2|39.6|1.6|||||||MILES CITY|||4|||||
+AN|1034923|||WPJB725||1|5||R||51.2|ANDREW CORPORATION|VHLP6-6WB|||1.8|39.3|||42.1|33.3|3.7|||||||CORKSCREW|||5|||||
+AN|3811572|||WQXQ926||5|1||T||56.4|RFS|PAD6-65B|.0|V|1.6|39.6|346.2|||||||||||MILES CITY|||5|||||
+AN|3811572|||WQXQ926||2|3||R||56.4|RFS|PAD6-65B|||1.6|39.6|||47.2|39.6|1.6|||||||IMMOKALEE|||5|||||
+AN|3661857|||WQVD787||2|1||T||54.9|RFS|PAD6-65B|-.1|V|1.6|39.6|175.5|||||||||||Old 41|||3|||||
+AN|3661857|||WQVD787||3|1||T||53.3|ANDREW CORPORATION|VHLP6-6WB|.0|V|1.8|39.3|103.7|||||||||||Old 41|||4|||||
+AN|3661857|||WQVD787||2|2||R||45.4|RFS|PAD6-65B|||1.6|39.6||||||||||||N Naples|||3|||||
+AN|3661857|||WQVD787||1|3||R||51.8|ANDREW CORPORATION|VHLP6-6WB|||1.8|39.3||||||||||||CORKSCREW|||4|||||
+AN|1034920|||WPJB722||6|1||T||45.4|RFS|PAD6-65B|.1|V|1.6|39.6|355.5|||||||||||N Naples|||6|||||
+AN|1034920|||WPJB722||7|1||T||67.1|ANDREW CORPORATION|VHLP6-6WB|-.3|H|1.8|39.3|193.2|||||||||||N Naples|||7|||||
+AN|1034920|||WPJB722||2|5||R||54.9|RFS|PAD6-65B|||1.6|39.6||||||||||||Old 41|||6|||||
+AN|1034920|||WPJB722||1|6||R||29.3|ANDREW CORPORATION|VHLP6-6WB|||1.8|39.3||||||||||||NCH-BAKER|||7|||||
+AN|2507236|||WPXK797||3|1||T||41.8|RFS|PAD6-W59B|.0|V|1.7|39.1|266.2|||||||||||CORKSCREW|||3|||||
+AN|2507236|||WPXK797||4|1||T||51.2|ANDREW CORPORATION|VHLP6-6WB|.0|V|1.8|39.3|55.0|||||||||||CORKSCREW|||4|||||
+AN|2507236|||WPXK797||5|1||T||51.8|ANDREW CORPORATION|VHLP6-6WB|.0|V|1.8|39.3|283.8|||||||||||CORKSCREW|||5|||||
+AN|2507236|||WPXK797||2|3||R||38.1|RFS|PAD6-W59B|||1.7|39.1||||||||||||GCHS|||3|||||
+AN|2507236|||WPXK797||1|4||R||54.9|ANDREW CORPORATION|VHLP6-6WB|||1.8|39.3|||45.7|33.3|3.7|||||||IMMOKALEE|||4|||||
+AN|2507236|||WPXK797||1|5||R||53.3|ANDREW CORPORATION|VHLP6-6WB|||1.8|39.3||||||||||||OLD 41|||5|||||
+AN|965460|||KTF34||5|1||T||11.4|Gabriel Electronics|UCC6-107 RF|2.3|V|1.0|43.8|32.3|||||||||||GALLUP|||5|||||
+AN|965460|||KTF34||6|1||T||11.4|Gabriel Electronics|UCC6-107 RF|2.3|H|1.0|43.8|32.3|||||||||||GALLUP|||6|||||
+AN|965460|||KTF34||5|2||R||15.2|Gabriel Electronics|UCC4-107 RF|||1.7|40.4||||||||||||GIBSON|||5|||||
+AN|965460|||KTF34||6|2||R||15.2|Gabriel Electronics|UCC4-107 RF|||1.7|40.4||||||||||||GIBSON|||6|||||
+AN|4854372|||WRZU816||6|1||T||27.4|ANDREW|VHLP2-11WB|1.0|V|3.3|34.7|195.2|||||||||||NY AVENUE|||6|||||
+AN|4854372|||WRZU816||3|3||R||24.4|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||CHESTNUTKNOB|||6|||||
+AN|4138620|||WRDC587||6|1||T||24.4|ANDREW|VHLP2-11WB|-1.0|V|3.3|34.7|15.2|||||||||||CHESTNUTKNOB|||6|||||
+AN|4138620|||WRDC587||3|4||R||27.4|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||NY AVENUE|||6|||||
+AN|973334|||WDD615||2|1||T||59.0|SCALA|PR-900|.1|V|12.0|18.0|246.4|||||||||||Ferndale Studio|||2|||||
+AN|973334|||WDD615||2|2||R||61.8|SCALA|PR-900|||12.0|18.0||||||||||||WYCD Transmitter, MI|||2|||||
+AN|3011398|||WQIT444||1|1||T||223.0|MARK ANTENNAS|P-9A120G|-.4|V|6.6|27.0|310.8|||||||||||WBBM-AM Studio, IL|||2|||||
+AN|3011398|||WQIT444||1|2||R||71.0|MARK ANTENNAS|P-9A72G|||12.5|22.1||||||||||||WBBM AM TX|||2|||||
+AN|1013643|||WNEP885||18|1||T||29.0|ANDREW|USX6-6W|-2.0|V|1.8|38.8|284.1|||||||||||SIGNAL PEAK|||18|||||
+AN|1013643|||WNEP885||3|10||R||24.4|ANDREW|USX6-6W|.0||1.8|38.8|.0|||||||||||NEWPORT CTY|||18|||||
+AN|3556210|||WQTG307||9|1||T||10.7|RFS|UXA6-W57A RF|1.4|S|2.0|38.9|74.6|||||||||||AZ1 PATTERSON SLOPE|||9|||||
+AN|3556210|||WQTG307||2|4||R||42.7|RFS|UXA6-W57A RF|||2.0|38.9||||||||||||AZ1 SKYWALK|||9|||||
+AN|1053399|||WLL863||12|1||T||12.5|Commscope|UHX4-107B RF|-.8|V|1.6|40.4|59.9|||||||||||PASO ROBLES|||12|||||
+AN|1053399|||WLL863||13|1||T||12.5|Commscope|UHX4-107B RF|-.8|H|1.6|40.4|59.9|||||||||||PASO ROBLES|||13|||||
+AN|1053399|||WLL863||3|9||R||12.2|Commscope|VHLPX3-11WA|||2.0|38.5||||||||||||HOG CANYON|||12|||||
+AN|1053399|||WLL863||4|9||R||12.2|Commscope|VHLPX3-11WA|||2.0|38.5||||||||||||HOG CANYON|||13|||||
+AN|1053399|||WLL863||14|1||T||24.4|Commscope|UHX6-59J RF|-.4|H|1.8|38.8|343.8|||||||||||PASO ROBLES|||14|||||
+AN|1053399|||WLL863||2|8||R||17.7|Commscope|UHX6-59J RF|||1.8|38.8||||||||||||SAN ARDO|||14|||||
+AN|994209|||WLL862||16|1||T||17.7|Commscope|UHX6-59J RF|.3|H|1.8|38.8|163.8|||||||||||SAN ARDO|||16|||||
+AN|994209|||WLL862||2|5||R||24.4|Commscope|UHX6-59J RF|||1.8|38.8||||||||||||PASO ROBLES|||16|||||
+AN|3535515|||WQSU473||8|1||T||35.1|ANDREW CORPORATION|USX8-11W|-.5|H|.8|46.0|300.2|||||||||||AZ1 DOLAN SPRING|||8|||||
+AN|3535515|||WQSU473||9|1||T||35.1|ANDREW CORPORATION|USX8-11W|-.5|S|.8|46.0|300.2|||||||||||AZ1 DOLAN SPRING|||9|||||
+AN|3535515|||WQSU473||3|3||R||13.7|ANDREW CORPORATION|USX8-11W|||.8|46.0||||||||||||AZ1 WILLOW BEACH|||8|||||
+AN|3535515|||WQSU473||4|3||R||13.7|ANDREW CORPORATION|USX8-11W|||.8|46.0||||||||||||AZ1 WILLOW BEACH|||9|||||
+AN|3076911|||WQJX874||1|1||T||102.1|MARK ANTENNAS|P-9A72G|-.5|H|12.5|22.1|288.8|||||||||||WHHL-Park Pacif|||2|||||
+AN|3076911|||WQJX874||1|2||R||106.7|MARK ANTENNAS|P-9A72G|||12.5|22.1||||||||||||WHHL Site|||2|||||
+AN|2971950|||WQIB704||13|1||T||18.3|RFS|UXA6-W59B RF|-.2|V|1.9|39.1|126.5|||||||||||MCKITTRICK|||13|||||
+AN|2971950|||WQIB704||14|1||T||18.3|RFS|UXA6-W59B RF|-.2|H|1.9|39.1|126.5|||||||||||MCKITTRICK|||14|||||
+AN|2971950|||WQIB704||15|1||T||18.3|RFS|UXA6-W59B RF|-.2|S|1.9|39.1|126.5|||||||||||MCKITTRICK|||15|||||
+AN|2971950|||WQIB704||5|2||R||53.3|RFS|UXA6-W59B RF|||1.9|39.1||||||||||||TAFT|||13|||||
+AN|2971950|||WQIB704||6|2||R||53.3|RFS|UXA6-W59B RF|||1.9|39.1||||||||||||TAFT|||14|||||
+AN|2971950|||WQIB704||7|2||R||53.3|RFS|UXA6-W59B RF|||1.9|39.1||||||||||||TAFT|||15|||||
+AN|998775|||WLU316||23|1||T||53.3|RFS|UXA6-W59B RF|.1|V|1.9|39.1|306.6|||||||||||TAFT|||23|||||
+AN|998775|||WLU316||24|1||T||53.3|RFS|UXA6-W59B RF|.1|H|1.9|39.1|306.6|||||||||||TAFT|||24|||||
+AN|998775|||WLU316||25|1||T||53.3|RFS|UXA6-W59B RF|.1|S|1.9|39.1|306.6|||||||||||TAFT|||25|||||
+AN|998775|||WLU316||5|4||R||18.3|RFS|UXA6-W59B RF|||1.9|39.1||||||||||||MCKITTRICK|||23|||||
+AN|998775|||WLU316||6|4||R||18.3|RFS|UXA6-W59B RF|||1.9|39.1||||||||||||MCKITTRICK|||24|||||
+AN|998775|||WLU316||7|4||R||18.3|RFS|UXA6-W59B RF|||1.9|39.1||||||||||||MCKITTRICK|||25|||||
+AN|1039349|||WPNB809||9|1||T||28.0|ANDREW CORPORATION|VHLPX2-18C|-.1|V|2.1|39.0|160.3|||||||||||SOUTH OAKDALE|||9|||||
+AN|1039349|||WPNB809||10|1||T||28.0|ANDREW CORPORATION|VHLPX2-18C|-.1|H|2.1|39.0|160.3|||||||||||SOUTH OAKDALE|||10|||||
+AN|1039349|||WPNB809||5|3||R||25.9|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||DUSTY LANE|||9|||||
+AN|1039349|||WPNB809||6|3||R||25.9|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||DUSTY LANE|||10|||||
+AN|3282899|||WQNQ747||5|1||T||25.9|ANDREW CORPORATION|VHLPX2-18C|.1|V|2.1|39.0|340.3|||||||||||DUSTY LANE|||5|||||
+AN|3282899|||WQNQ747||6|1||T||25.9|ANDREW CORPORATION|VHLPX2-18C|.1|H|2.1|39.0|340.3|||||||||||DUSTY LANE|||6|||||
+AN|3282899|||WQNQ747||5|2||R||28.0|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||SOUTH OAKDALE|||5|||||
+AN|3282899|||WQNQ747||6|2||R||28.0|ANDREW CORPORATION|VHLPX2-18C|||2.1|39.0||||||||||||SOUTH OAKDALE|||6|||||
+AN|5233818|||WSLA453||1|1||T||18.3|ANDREW|SHP3-11WB|.0|V|1.8|38.7|147.4|||||||||||GARDEN GROVE|||1|||||
+AN|5233818|||WSLA453||1|2||R||36.6|ANDREW|SHP3-11WB|.0||1.8|38.7|.0|||||||||||GARDEN GROVE|||1|||||
+AN|5233819|||WSLA454||1|1||T||14.6|ANDREW|SHPX4-11W|2.0|V|1.6|41.0|151.0|||||||||||JOHN WAYNE AIRPORT|||1|||||
+AN|5233819|||WSLA454||1|2||R||18.3|ANDREW|SHPX4-11W|.0||1.6|41.0|.0|||||||||||SIGNAL PEAK|||1|||||
+AN|1046511|||WPNN365||8|1||T||36.6|ANDREW|SHP3-11WB|.0|V|1.8|38.7|327.4|||||||||||GARDEN GROVE|||8|||||
+AN|1046511|||WPNN365||1|4||R||18.3|ANDREW|SHP3-11WB|.0||1.8|38.7|.0|||||||||||GARDEN GROVE|||8|||||
+AN|1028741|||WNTT495||20|1||T||16.8|ANDREW|SHP3-11WB|-2.0|V|1.8|38.7|223.1|||||||||||OLINDA|||20|||||
+AN|1028741|||WNTT495||1|11||R||12.2|ANDREW|SHP3-11WB|.0||1.8|38.7|.0|||||||||||CSU FULLERTON|||20|||||
+AN|1013643|||WNEP885||19|1||T||21.3|ANDREW|SHP3-11WB|-2.0|H|1.8|38.7|351.0|||||||||||SIGNAL PEAK|||19|||||
+AN|1013643|||WNEP885||20|1||T||15.2|ANDREW|SHP3-11WB|-4.0|V|1.8|38.7|334.0|||||||||||SIGNAL PEAK|||20|||||
+AN|1013643|||WNEP885||21|1||T||18.3|ANDREW|SHPX4-11W|-2.0|V|1.6|41.0|331.0|||||||||||SIGNAL PEAK|||21|||||
+AN|1013643|||WNEP885||22|1||T||21.3|ANDREW|SHPX4-11W|-2.0|V|1.6|41.0|350.3|||||||||||SIGNAL PEAK|||22|||||
+AN|1013643|||WNEP885||1|12||R||13.1|ANDREW|SHP3-11WB|.0||1.8|38.7|.0|||||||||||IRVINE PD|||19|||||
+AN|1013643|||WNEP885||1|13||R||12.2|ANDREW|SHP3-11WB|.0||1.8|38.7|.0|||||||||||UCI PUBLIC SAFETY|||20|||||
+AN|1013643|||WNEP885||1|14||R||14.6|ANDREW|SHPX4-11W|.0||1.6|41.0|.0|||||||||||JOHN WAYNE AIRPORT|||21|||||
+AN|1013643|||WNEP885||1|15||R||10.7|ANDREW|SHPX4-11W|.0||1.6|41.0|.0|||||||||||TUSTIN ANIMAL CNTL|||22|||||
+AN|5237014|||WSLC718||1|2||R||12.2|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Marathon|||1|||||
+AN|5237014|||WSLC718||1|1||T||76.2|CommScope|VHLP3-11W||V|1.8|38.5|171.2|||||||||||VGI Garden City|||1|||||
+AN|5240530|||WSLF418||1|1||T||12.2|CommScope|VHLP3-11W||V|1.8|38.5|351.2|||||||||||Marathon|||1|||||
+AN|5240530|||WSLF418||1|2||R||76.2|CommScope|VHLP3-11W|||1.8|38.5||||||||||||VGI Garden City|||1|||||
+AN|5257439|||WSLS956||1|1||T||39.0|RADIO WAVES INC.|HP2-18|.2|V|2.0|38.6|344.9|||||||||||Beth Israel|||1|||||
+AN|5257439|||WSLS956||1|2||R||56.4|RADIO WAVES INC.|HP2-18|||2.0|38.6||||||||||||Harvard Building|||1|||||
+AN|4114339|||WRCT676||3|1||T||56.4|RADIO WAVES INC.|HP2-18|-.2|V|2.0|38.6|164.9|||||||||||Harvard Building|||3|||||
+AN|4114339|||WRCT676||1|4||R||39.0|RADIO WAVES INC.|HP2-18|||2.0|38.6||||||||||||Beth Israel|||3|||||
+AN|5261035|||WSLV417||1|1||T||18.3|ANDREW|SHPX4-11W|2.0|V|1.6|41.0|51.5|||||||||||FULLERTON CITY HALL|||1|||||
+AN|5261035|||WSLV417||1|2||R||15.2|ANDREW|SHPX4-11W|.0||1.6|41.0|.0|||||||||||OLINDA|||1|||||
+AN|1028741|||WNTT495||21|1||T||15.2|ANDREW|SHPX4-11W|-2.0|V|1.6|41.0|231.6|||||||||||OLINDA|||21|||||
+AN|1028741|||WNTT495||1|12||R||18.3|ANDREW|SHPX4-11W|.0||1.6|41.0|.0|||||||||||FULLERTON CITY HALL|||21|||||
+AN|1053360|||WLC621||22|1||T||41.2|ANDREW CORPORATION|USX8-6W|.0|V|1.3|41.6|202.7|||||||||||KAMM|||22|||||
+AN|1053360|||WLC621||23|1||T||41.2|ANDREW CORPORATION|USX8-6W|.0|H|1.3|41.6|202.7|||||||||||KAMM|||23|||||
+AN|1053360|||WLC621||24|1||T||41.2|ANDREW CORPORATION|USX8-6W|.0|S|1.3|41.6|202.7|||||||||||KAMM|||24|||||
+AN|1053360|||WLC621||6|4||R||62.2|ANDREW CORPORATION|USX8-6W|||1.3|41.6|||14.6|41.6|1.3|||||||GUIJARRAL HILLS|||22|||||
+AN|1053360|||WLC621||7|4||R||62.2|ANDREW CORPORATION|USX8-6W|||1.3|41.6|||14.6|41.6|1.3|||||||GUIJARRAL HILLS|||23|||||
+AN|1053360|||WLC621||8|4||R||62.2|ANDREW CORPORATION|USX8-6W|||1.3|41.6|||14.6|41.6|1.3|||||||GUIJARRAL HILLS|||24|||||
+AN|3992427|||WRAN910||3|1||T||15.2|ANDREW CORPORATION|VHLPX3-11WA|-.1|S|2.0|38.5|320.7|||||||||||HURON|||3|||||
+AN|3992427|||WRAN910||3|2||R||9.1|ANDREW CORPORATION|VHLPX3-11WA|||2.0|38.5||||||||||||GUIJARREL HILLS|||3|||||
+AN|3281774|||WQNQ351||3|1||T||18.3|ANDREW CORPORATION|VHLPX4-11WA|.4|V|1.6|40.8|40.7|||||||||||LOVELOCK|||3|||||
+AN|3281774|||WQNQ351||4|1||T||18.3|ANDREW CORPORATION|VHLPX4-11WA|.4|S|1.6|40.8|40.7|||||||||||LOVELOCK|||4|||||
+AN|3281774|||WQNQ351||5|1||T||18.3|ANDREW CORPORATION|VHLPX3-18A|-.1|V|1.1|43.5|217.5|||||||||||LOVELOCK|||5|||||
+AN|3281774|||WQNQ351||6|1||T||18.3|ANDREW CORPORATION|VHLPX3-18A|-.1|H|1.1|43.5|217.5|||||||||||LOVELOCK|||6|||||
+AN|3281774|||WQNQ351||3|2||R||12.2|ANDREW CORPORATION|VHLPX4-11WA|||1.6|40.8||||||||||||RYEPATCH|||3|||||
+AN|3281774|||WQNQ351||4|2||R||12.2|ANDREW CORPORATION|VHLPX4-11WA|||1.6|40.8||||||||||||RYEPATCH|||4|||||
+AN|3281774|||WQNQ351||1|3||R||18.9|ANDREW CORPORATION|VHLPX3-18A|||1.1|43.5||||||||||||DERBY FIELD|||5|||||
+AN|3281774|||WQNQ351||2|3||R||18.9|ANDREW CORPORATION|VHLPX3-18A|||1.1|43.5||||||||||||DERBY FIELD|||6|||||
+AN|3281773|||WQNQ350||13|1||T||12.2|ANDREW CORPORATION|VHLPX4-11WA|-.5|V|1.6|40.8|220.8|||||||||||RYEPATCH|||13|||||
+AN|3281773|||WQNQ350||14|1||T||12.2|ANDREW CORPORATION|VHLPX4-11WA|-.5|S|1.6|40.8|220.8|||||||||||RYEPATCH|||14|||||
+AN|3281773|||WQNQ350||15|1||T||9.8|ANDREW CORPORATION|USX6-11W|1.1|S|1.1|43.6|241.7|||||||||||RYEPATCH|||15|||||
+AN|3281773|||WQNQ350||16|1||T||22.9|RFS|UXA6-59B LF|1.0|S|1.9|38.7|241.7|||||||||||RYEPATCH|||16|||||
+AN|3281773|||WQNQ350||17|1||T||18.3|ANDREW CORPORATION|VHLPX3-11WA|.0|S|2.0|38.5|20.3|||||||||||RYEPATCH|||17|||||
+AN|3281773|||WQNQ350||3|2||R||18.3|ANDREW CORPORATION|VHLPX4-11WA|||1.6|40.8||||||||||||LOVELOCK|||13|||||
+AN|3281773|||WQNQ350||4|2||R||18.3|ANDREW CORPORATION|VHLPX4-11WA|||1.6|40.8||||||||||||LOVELOCK|||14|||||
+AN|3281773|||WQNQ350||4|3||R||9.8|ANDREW CORPORATION|USX6-11W|||1.1|43.6||||||||||||TOULON PEAK|||15|||||
+AN|3281773|||WQNQ350||5|3||R||18.3|RFS|UXA6-59B LF|||1.9|38.7||||||||||||TOULON PEAK|||16|||||
+AN|3281773|||WQNQ350||1|6||R||24.4|ANDREW CORPORATION|VHLPX3-11WA|||2.0|38.5||||||||||||NORTH RYEPATCH|||17|||||
+AN|4311778|||WRHY445||3|1||T||68.3|ANDREW CORPORATION|HX6-6W|-.1|V|1.8|39.1|267.8|||||||||||CHESTER|||3|||||
+AN|4311778|||WRHY445||4|1||T||68.3|ANDREW CORPORATION|HX6-6W|-.1|H|1.8|39.1|267.8|||||||||||CHESTER|||4|||||
+AN|4311778|||WRHY445||3|2||R||57.0|ANDREW CORPORATION|HX6-6W|||1.8|39.1||||||||||||FWLL POLK 58|||3|||||
+AN|4311778|||WRHY445||4|2||R||57.0|ANDREW CORPORATION|HX6-6W|||1.8|39.1||||||||||||FWLL POLK 58|||4|||||
+AN|4311777|||WRHY444||3|1||T||57.0|ANDREW CORPORATION|HX6-6W|.1|V|1.8|39.1|87.7|||||||||||FWLL POLK 58|||3|||||
+AN|4311777|||WRHY444||4|1||T||57.0|ANDREW CORPORATION|HX6-6W|.1|H|1.8|39.1|87.7|||||||||||FWLL POLK 58|||4|||||
+AN|4311777|||WRHY444||3|2||R||68.3|ANDREW CORPORATION|HX6-6W|||1.8|39.1||||||||||||CHESTER|||3|||||
+AN|4311777|||WRHY444||4|2||R||68.3|ANDREW CORPORATION|HX6-6W|||1.8|39.1||||||||||||CHESTER|||4|||||
+AN|3884918|||WQYU803||4|1||T||51.8|RFS|PAD6-W57B|.3|V|1.9|38.9|140.6|||||||||||Coleman|||4|||||
+AN|3884918|||WQYU803||1|5||R||26.8|ANDREW|VHLP6-6WB|||1.8|39.3||||||||||||CUD|||4|||||
+AN|3884925|||WQYU806||5|1||T||51.2|RFS|PAD6-W57B|-.1|H|1.9|38.9|34.4|||||||||||Marshall Knob|||5|||||
+AN|3884925|||WQYU806||1|6||R||29.3|ANDREW|VHLP6-6WB|||1.8|39.3||||||||||||CUD|||5|||||
+AN|3428284|||WQQG532||5|1||T||7.6|ANDREW CORPORATION|VHLPX4-11WA|-.9|H|1.6|40.7|76.3|||||||||||WEST PALMER|||5|||||
+AN|3428284|||WQQG532||6|1||T||7.6|ANDREW CORPORATION|VHLPX4-11WA|-.9|S|1.6|40.7|76.3|||||||||||WEST PALMER|||6|||||
+AN|3428284|||WQQG532||3|2||R||16.8|ANDREW CORPORATION|VHLPX6-11WA|||1.0|44.0||||||||||||GUIJARRAL HILLS|||5|||||
+AN|3428284|||WQQG532||4|2||R||16.8|ANDREW CORPORATION|VHLPX6-11WA|||1.0|44.0||||||||||||GUIJARRAL HILLS|||6|||||
+AN|3428284|||WQQG532||7|1||T||7.6|RFS|SUX4-107B RF|-.9|H|1.5|40.4|118.5|||||||||||WEST PALMER|||7|||||
+AN|3428284|||WQQG532||8|1||T||7.6|RFS|SUX4-107B RF|-.9|S|1.5|40.4|118.5|||||||||||WEST PALMER|||8|||||
+AN|3428284|||WQQG532||3|3||R||15.2|RFS|SUX6-107B RF|||1.0|43.9||||||||||||GALE AVENUE AND I-5|||7|||||
+AN|3428284|||WQQG532||4|3||R||15.2|RFS|SUX6-107B RF|||1.0|43.9||||||||||||GALE AVENUE AND I-5|||8|||||
+AN|4086552|||WRCG886||3|1||T||15.2|RFS|SUX6-107B RF|.8|H|1.0|43.9|298.6|||||||||||GALE AVE AND I5|||3|||||
+AN|4086552|||WRCG886||4|1||T||15.2|RFS|SUX6-107B RF|.8|S|1.0|43.9|298.6|||||||||||GALE AVE AND I5|||4|||||
+AN|4086552|||WRCG886||3|2||R||7.6|RFS|SUX4-107B RF|||1.5|40.4||||||||||||WEST PALMER|||3|||||
+AN|4086552|||WRCG886||4|2||R||7.6|RFS|SUX4-107B RF|||1.5|40.4||||||||||||WEST PALMER|||4|||||
+AN|3597078|||WQUA431||3|1||T||18.3|ANDREW|VHLPX3-18A||S|1.1|43.5|215.0|||||||||||MACPHERSON|||3|||||
+AN|3597078|||WQUA431||3|2||R||27.4|ANDREW|VHLPX3-18A|||1.1|43.5||||||||||||PANORAMA|||3|||||
+AN|1053412|||WLN376||17|1||T||27.4|ANDREW CORPORATION|VHLPX3-18A|1.1|S|1.1|43.5|34.9|||||||||||PANORAMA|||17|||||
+AN|1053412|||WLN376||3|9||R||18.3|ANDREW CORPORATION|VHLPX3-18A|||1.1|43.5||||||||||||MACPHERSON|||17|||||
+AN|3489524|||WQRN586||4|1||T||6.4|ANDREW CORPORATION|USX8-6W|.7|S|1.3|41.6|339.9|||||||||||CO4 GOODVIEW|||4|||||
+AN|3489524|||WQRN586||2|3||R||15.5|RFS|SUX6-59B|||1.9|38.6||||||||||||CO4 LEADVILLE|||4|||||
+AN|3489524|||WQRN586||5|1||T||5.2|RFS|SUX4-107B RF|2.1|V|1.5|40.4|313.1|||||||||||CO4 GOODVIEW|||5|||||
+AN|3489524|||WQRN586||6|1||T||5.2|RFS|SUX4-107B RF|2.1|H|1.5|40.4|313.1|||||||||||CO4 GOODVIEW|||6|||||
+AN|3489524|||WQRN586||2|4||R||8.5|RFS|SUX4-107B RF|||1.5|40.4||||||||||||CO4 BUENA VISTA|||5|||||
+AN|3489524|||WQRN586||3|4||R||8.5|RFS|SUX4-107B RF|||1.5|40.4||||||||||||CO4 BUENA VISTA|||6|||||
+AN|2693738|||WQCE458||6|1||T||8.5|RFS|SUX4-107B RF|-2.2|V|1.5|40.4|132.9|||||||||||CO4 BUENA VISTA|||6|||||
+AN|2693738|||WQCE458||7|1||T||8.5|RFS|SUX4-107B RF|-2.2|H|1.5|40.4|132.9|||||||||||CO4 BUENA VISTA|||7|||||
+AN|2693738|||WQCE458||2|3||R||5.2|RFS|SUX4-107B RF|||1.5|40.4||||||||||||CO4 GOODVIEW|||6|||||
+AN|2693738|||WQCE458||3|3||R||5.2|RFS|SUX4-107B RF|||1.5|40.4||||||||||||CO4 GOODVIEW|||7|||||
+AN|3734698|||WQWJ596||7|1||T||27.4|ANDREW CORPORATION|HX6-611B|-1.9|H|1.8|39.3|249.4|||||||||||DRUNKEN GULCH|||7|||||
+AN|3734698|||WQWJ596||8|1||T||27.4|ANDREW CORPORATION|HX6-611B|-1.9|S|1.8|39.3|249.4|||||||||||DRUNKEN GULCH|||8|||||
+AN|3734698|||WQWJ596||9|1||T||27.4|ANDREW CORPORATION|HX6-611B|-1.9|S|1.0|43.3|249.4|||||||||||DRUNKEN GULCH|||9|||||
+AN|3734698|||WQWJ596||10|1||T||12.8|ANDREW CORPORATION|UHX6-59WB RF|.5|V|1.8|38.8|58.7|||||||||||DRUNKEN GULCH|||10|||||
+AN|3734698|||WQWJ596||11|1||T||12.8|ANDREW CORPORATION|UHX6-59WB RF|.5|S|1.8|38.8|58.7|||||||||||DRUNKEN GULCH|||11|||||
+AN|3734698|||WQWJ596||4|2||R||13.4|ANDREW CORPORATION|HX6-611B|||1.8|39.3||||||||||||SNELLING|||7|||||
+AN|3734698|||WQWJ596||5|2||R||13.4|ANDREW CORPORATION|HX6-611B|||1.8|39.3||||||||||||SNELLING|||8|||||
+AN|3734698|||WQWJ596||6|2||R||13.4|ANDREW CORPORATION|HX6-611B|||1.0|43.3||||||||||||SNELLING|||9|||||
+AN|3734698|||WQWJ596||4|3||R||4.6|ANDREW CORPORATION|UHX6-59WB RF|||1.8|38.8||||||||||||TURTLE DOME|||10|||||
+AN|3734698|||WQWJ596||5|3||R||4.6|ANDREW CORPORATION|UHX6-59WB RF|||1.8|38.8||||||||||||TURTLE DOME|||11|||||
+AN|3734708|||WQWJ606||4|1||T||13.4|ANDREW CORPORATION|HX6-611B|1.6|H|1.8|39.3|69.2|||||||||||SNELLING|||4|||||
+AN|3734708|||WQWJ606||5|1||T||13.4|ANDREW CORPORATION|HX6-611B|1.6|S|1.8|39.3|69.2|||||||||||SNELLING|||5|||||
+AN|3734708|||WQWJ606||6|1||T||13.4|ANDREW CORPORATION|HX6-611B|1.6|S|1.0|43.3|69.2|||||||||||SNELLING|||6|||||
+AN|3734708|||WQWJ606||4|2||R||27.4|ANDREW CORPORATION|HX6-611B|||1.8|39.3||||||||||||DRUNKEN GULCH|||4|||||
+AN|3734708|||WQWJ606||5|2||R||27.4|ANDREW CORPORATION|HX6-611B|||1.8|39.3||||||||||||DRUNKEN GULCH|||5|||||
+AN|3734708|||WQWJ606||6|2||R||27.4|ANDREW CORPORATION|HX6-611B|||1.0|43.3||||||||||||DRUNKEN GULCH|||6|||||
+AN|3754801|||WQWT742||7|1||T||4.6|ANDREW CORPORATION|UHX6-59WB RF|-.7|V|1.8|38.8|238.9|||||||||||TURTLE DOME|||7|||||
+AN|3754801|||WQWT742||8|1||T||4.6|ANDREW CORPORATION|UHX6-59WB RF|-.7|S|1.8|38.8|238.9|||||||||||TURTLE DOME|||8|||||
+AN|3754801|||WQWT742||9|1||T||5.8|ANDREW CORPORATION|VHLPX2-18D|-2.1|S|2.1|39.0|261.5|||||||||||TURTLE DOME|||9|||||
+AN|3754801|||WQWT742||4|2||R||12.8|ANDREW CORPORATION|UHX6-59WB RF|||1.8|38.8||||||||||||DRUNKEN GULCH|||7|||||
+AN|3754801|||WQWT742||5|2||R||12.8|ANDREW CORPORATION|UHX6-59WB RF|||1.8|38.8||||||||||||DRUNKEN GULCH|||8|||||
+AN|3754801|||WQWT742||3|5||R||21.9|ANDREW CORPORATION|VHLPX2-18D|||2.1|39.0||||||||||||FLYING SPUR|||9|||||
+AN|3778337|||WQXE228||3|1||T||21.9|ANDREW CORPORATION|VHLPX2-18D|2.1|S|2.1|39.0|81.5|||||||||||FLYING SPUR|||3|||||
+AN|3778337|||WQXE228||3|2||R||5.8|ANDREW CORPORATION|VHLPX2-18D|||2.1|39.0||||||||||||TURTLE DOME|||3|||||
+AN|2418218|||WPVB245||5|1||T||82.3|DECIBEL PRODUCTS|DB589-Y||V|360.0|11.2|360.0|||||||||||Humboldt, IA|||3|||||
+AN|2418218|||WPVB245||6|1||R||6.1|DECIBEL PRODUCTS|DB499-K|||30.0|12.2||||||||||||Humboldt, IA|||3|||||
+AN|2418218|||WPVB245||7|1||T||6.1|DECIBEL PRODUCTS|DB499-K||V|30.0|12.2|999.0|||||||||||Humboldt, IA|||4|||||
+AN|2418218|||WPVB245||8|1||R||82.3|DECIBEL PRODUCTS|DB589-Y|||360.0|11.2||||||||||||Humboldt, IA|||4|||||
+AN|1053456|||WLU328||18|1||T||6.8|ANDREW CORPORATION|VHLPX6-11WA|.8|H|1.0|44.0|256.4|||||||||||GUIJARREL HILLS|||18|||||
+AN|1053456|||WLU328||19|1||T||16.8|ANDREW CORPORATION|VHLPX6-11WA|.8|S|1.0|44.0|256.4|||||||||||GUIJARREL HILLS|||19|||||
+AN|1053456|||WLU328||20|1||T||62.2|ANDREW CORPORATION|USX8-6W|-.2|V|1.3|41.6|22.7|||||||||||GUIJARREL HILLS|||20|||||
+AN|1053456|||WLU328||21|1||T||62.2|ANDREW CORPORATION|USX8-6W|-.2|H|1.3|41.6|22.7|||||||||||GUIJARREL HILLS|||21|||||
+AN|1053456|||WLU328||22|1||T||62.2|ANDREW CORPORATION|USX8-6W|-.2|S|1.3|41.6|22.7|||||||||||GUIJARREL HILLS|||22|||||
+AN|1053456|||WLU328||23|1||T||9.1|ANDREW CORPORATION|VHLPX3-11WA|.0|S|2.0|38.5|140.7|||||||||||GUIJARREL HILLS|||23|||||
+AN|1053456|||WLU328||6|3||R||41.2|ANDREW CORPORATION|USX8-6W|||1.3|41.6|||33.5|41.6|1.3|||||||KAMM|||20|||||
+AN|1053456|||WLU328||7|3||R||41.2|ANDREW CORPORATION|USX8-6W|||1.3|41.6|||33.5|41.6|1.3|||||||KAMM|||21|||||
+AN|1053456|||WLU328||8|3||R||41.2|ANDREW CORPORATION|USX8-6W|||1.3|41.6|||33.5|41.6|1.3|||||||KAMM|||22|||||
+AN|1053456|||WLU328||3|5||R||7.6|ANDREW CORPORATION|VHLPX4-11WA|||1.6|40.7||||||||||||WEST PALMER|||18|||||
+AN|1053456|||WLU328||4|5||R||7.6|ANDREW CORPORATION|VHLPX4-11WA|||1.6|40.7||||||||||||WEST PALMER|||19|||||
+AN|1053456|||WLU328||3|6||R||15.2|ANDREW CORPORATION|VHLPX3-11WA|||2.0|38.5||||||||||||HURON|||23|||||
+AN|1053456|||WLU328||24|1||T||26.2|ANDREW CORPORATION|VHLPX4-18C|-.1|V|.9|44.7|284.9|||||||||||GUIJARREL HILLS|||24|||||
+AN|1053456|||WLU328||25|1||T||26.2|ANDREW CORPORATION|VHLPX4-18C|-.1|H|.9|44.7|284.9|||||||||||GUIJARREL HILLS|||25|||||
+AN|1053456|||WLU328||4|4||R||9.1|ANDREW CORPORATION|VHLPX3-18A|||1.1|43.5||||||||||||HARRIS RANCH|||24|||||
+AN|1053456|||WLU328||5|4||R||9.1|ANDREW CORPORATION|VHLPX3-18A|||1.1|43.5||||||||||||HARRIS RANCH|||25|||||
+AN|5324754|||WSNI298||1|1||T||47.2|MICROWAVE NETWORKS|MNIH3-11|3.8|H|2.0|38.0|68.4|||||||||||Florida Blue Buildin|||1|||||
+AN|5324754|||WSNI298||1|2||R||167.0|MICROWAVE NETWORKS|MNIH3-11|||2.0|38.0||||||||||||Wells Fargo|||1|||||
+AN|5324755|||WSNI299||1|1||T||167.0|MICROWAVE NETWORKS|MNIH3-11|-3.8|H|2.0|38.0|248.4|||||||||||Wells Fargo|||1|||||
+AN|5324755|||WSNI299||1|2||R||47.2|MICROWAVE NETWORKS|MNIH3-11|||2.0|38.0||||||||||||Florida Blue Buildin|||1|||||
+AN|3424184|||WQQE780||3|1||T||30.5|MICROWAVE NETWORKS|MNIH6-6|.1|V|1.8|39.3|64.1|||||||||||Wilsons Corner|||3|||||
+AN|3424184|||WQQE780||4|1||T||48.8|MICROWAVE NETWORKS|MNIH6-6|.0|V|1.8|39.3|335.9|||||||||||Wilsons Corner|||4|||||
+AN|3424184|||WQQE780||2|2||R||32.3|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Linden American Towe|||3|||||
+AN|3424184|||WQQE780||2|3||R||45.7|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Bushnell Water Tower|||4|||||
+AN|3453039|||WQQU714||3|1||T||45.7|MICROWAVE NETWORKS|MNIH6-6|.0|V|1.8|39.3|155.9|||||||||||Bushnell Water Tower|||3|||||
+AN|3453039|||WQQU714||4|1||T||45.7|MICROWAVE NETWORKS|MNIH6-6|.0|H|1.8|39.3|40.9|||||||||||Bushnell Water Tower|||4|||||
+AN|3453039|||WQQU714||2|2||R||48.8|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Wilsons Corner|||3|||||
+AN|3453039|||WQQU714||1|4||R||56.4|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Sumterville|||4|||||
+AN|3453037|||WQQU712||3|1||T||32.3|MICROWAVE NETWORKS|MNIH6-6|-.1|V|1.8|39.3|244.1|||||||||||Linden American Towe|||3|||||
+AN|3453037|||WQQU712||4|1||T||72.2|MICROWAVE NETWORKS|MNIH6-6|-.2|H|1.8|39.3|323.4|||||||||||Linden American Towe|||4|||||
+AN|3453037|||WQQU712||2|2||R||30.5|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Wilsons Corner|||3|||||
+AN|3453037|||WQQU712||2|3||R||42.7|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||New Sumter Sheriffs|||4|||||
+AN|3475715|||WQRG744||4|1||T||42.7|MICROWAVE NETWORKS|MNIH6-6|.2|H|1.8|39.3|143.3|||||||||||Sumter Core|||4|||||
+AN|3475715|||WQRG744||5|1||T||47.2|MICROWAVE NETWORKS|MNIH6-6|.0|H|1.8|39.3|341.1|||||||||||Sumter Core|||5|||||
+AN|3475715|||WQRG744||2|3||R||72.2|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Linden American Towe|||4|||||
+AN|3475715|||WQRG744||1|5||R||70.1|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3|||61.0|35.7|2.7|||||||Rutland|||5|||||
+AN|3956306|||WQZZ493||3|1||T||26.8|MICROWAVE NETWORKS|MNIH6-6|.1|V|1.8|39.3|71.0|||||||||||PSC (Public Safety C|||3|||||
+AN|3956306|||WQZZ493||4|1||T||39.0|MICROWAVE NETWORKS|MNIH6-6|.0|H|1.8|39.3|267.1|||||||||||PSC (Public Safety C|||4|||||
+AN|3956306|||WQZZ493||2|3||R||29.6|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Villages Sumter Coun|||3|||||
+AN|3956306|||WQZZ493||1|4||R||41.1|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Rutland|||4|||||
+AN|3475651|||WQRG726||4|1||T||54.3|MICROWAVE NETWORKS|MNIH6-6|-.1|H|1.8|39.3|209.1|||||||||||Villages Water Tank|||4|||||
+AN|3475651|||WQRG726||5|1||T||29.6|MICROWAVE NETWORKS|MNIH6-6|-.1|V|1.8|39.3|251.0|||||||||||Villages Water Tank|||5|||||
+AN|3475651|||WQRG726||2|2||R||38.1|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Sumterville|||4|||||
+AN|3475651|||WQRG726||2|4||R||26.8|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||PSC (Public Safety C|||5|||||
+AN|3424186|||WQQE782||3|1||T||70.1|MICROWAVE NETWORKS|MNIH6-6|.0|H|1.8|39.3|161.0|||||||||||Rutland|||3|||||
+AN|3424186|||WQQE782||4|1||T||41.1|MICROWAVE NETWORKS|MNIH6-6|.0|H|1.8|39.3|87.0|||||||||||Rutland|||4|||||
+AN|3424186|||WQQE782||1|4||R||47.2|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3|||38.1|35.7|2.7|||||||Sumter Core|||3|||||
+AN|3424186|||WQQE782||1|5||R||39.0|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||PSC|||4|||||
+AN|3475656|||WQRG731||3|1||T||38.1|MICROWAVE NETWORKS|MNIH6-6|.1|H|1.8|39.3|29.1|||||||||||Sumterville|||3|||||
+AN|3475656|||WQRG731||4|1||T||56.4|MICROWAVE NETWORKS|MNIH6-6|.0|H|1.8|39.3|220.9|||||||||||Sumterville|||4|||||
+AN|3475656|||WQRG731||2|2||R||54.3|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Villages Water Tank|||3|||||
+AN|3475656|||WQRG731||1|4||R||45.7|MICROWAVE NETWORKS|MNIH6-6|||1.8|39.3||||||||||||Bushnell Water Tower|||4|||||
+AN|5347298|||WSNY415||1|2||R||23.5|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||DN03081A|||1|||||
+AN|5347298|||WSNY415||1|1||T||15.2|ANDREW|VHLP2-11WB|.0|S|3.3|34.7|105.9|||||||||||DN01952C|||1|||||
+AN|5347463|||WSNY489||1|1||T||23.5|ANDREW|VHLP2-11WB|.0|S|3.3|34.7|286.0|||||||||||DN03081A|||1|||||
+AN|5347463|||WSNY489||1|2||R||15.2|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||DN01952C|||1|||||
+AN|3556210|||WQTG307||10|1||T||6.1|RFS|UXA4-107A|-1.1|V|1.5|40.4|355.8|||||||||||AZ1 PATTERSON SLOPE|||10|||||
+AN|3556210|||WQTG307||3|3||R||9.1|RFS|UXA4-107A|||1.5|40.4||||||||||||AZ1 MEADVIEW|||10|||||
+AN|5349035|||WSNZ504||1|1||T||91.7|ANDREW|VHLP3-18A|.0|H|1.1|43.5|115.1|||||||||||ON04260A|||1|||||
+AN|5349035|||WSNZ504||2|1||T||91.7|ANDREW|VHLP3-18A|.0|V|1.1|43.5|115.1|||||||||||ON04260A|||2|||||
+AN|5349035|||WSNZ504||1|2||R||80.8|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04229A|||1|||||
+AN|5349035|||WSNZ504||2|2||R||80.8|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04229A|||2|||||
+AN|5349040|||WSNZ509||1|1||T||80.8|ANDREW|VHLP3-18A|.0|H|1.1|43.5|295.2|||||||||||ON04229A|||1|||||
+AN|5349040|||WSNZ509||2|1||T||80.8|ANDREW|VHLP3-18A|.0|V|1.1|43.5|295.2|||||||||||ON04229A|||2|||||
+AN|5349040|||WSNZ509||1|2||R||91.7|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04260A|||1|||||
+AN|5349040|||WSNZ509||2|2||R||91.7|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04260A|||2|||||
+AN|1053360|||WLC621||25|1||T||47.2|ANDREW CORPORATION|UHX10-59J LF|.0|H|1.1|43.2|261.8|||||||||||KAMM|||25|||||
+AN|1053360|||WLC621||26|1||T||47.2|ANDREW CORPORATION|UHX10-59J LF|.0|S|1.1|43.2|261.8|||||||||||KAMM|||26|||||
+AN|1053360|||WLC621||8|2||R||41.1|ANDREW CORPORATION|UHX10-59J LF|||1.1|43.2|||19.8|43.2|1.1|||||||THREE ROCKS|||25|||||
+AN|1053360|||WLC621||9|2||R||41.1|ANDREW CORPORATION|UHX10-59J LF|||1.1|43.2|||19.8|43.2|1.1|||||||THREE ROCKS|||26|||||
+AN|3075943|||WQJX567||5|1||T||9.1|Andrew Corporation|USX6-11W|-1.9|V|1.1|43.6|260.2|||||||||||WENDEL|||5|||||
+AN|3075943|||WQJX567||5|2||R||18.9|Andrew Corporation|VHLPX6-11WA|||1.0|44.0||||||||||||CENTRAL SUSANVILLE|||5|||||
+AN|3893187|||WQYX623||2|1||T||36.6|ANDREW|VHLP6-6WB|.0|V|1.8|39.3|201.3|||||||||||EAST MTN|||2|||||
+AN|3893187|||WQYX623||3|1||T||37.2|ANDREW|VHLP3-11WA|.0|V|2.0|38.5|296.7|||||||||||EAST MTN|||3|||||
+AN|3893187|||WQYX623||1|3||R||61.0|ANDREW|VHLP6-6WB|.0||1.8|39.3|.0|||||||||||HARMONY HILL|||2|||||
+AN|3893187|||WQYX623||1|4||R||38.4|ANDREW|VHLP3-11WA|.0||2.0|38.5|.0|||||||||||HAMMOND HILL|||3|||||
+AN|3893270|||WQYX637||2|1||T||53.3|ANDREW|VHLP6-6WB|.0|V|1.8|39.3|248.1|||||||||||WOODY ROW|||2|||||
+AN|3893270|||WQYX637||3|1||T||53.3|ANDREW|VHLP4-11WA|.0|V|1.6|40.8|139.0|||||||||||WOODY ROW|||3|||||
+AN|3893270|||WQYX637||1|3||R||19.2|ANDREW|VHLP6-6WB|.0||1.8|39.3|.0|||||||||||GOLDEN HILL DR|||2|||||
+AN|3893270|||WQYX637||1|4||R||36.6|ANDREW|VHLP4-11WA|.0||1.6|40.8|.0|||||||||||STANFORD|||3|||||
+AN|3075939|||WQJX565||5|1||T||18.9|Andrew Corporation|VHLPX6-11WA|1.7|V|1.0|44.0|80.0|||||||||||CENTRAL SUSANVILLE|||5|||||
+AN|3075939|||WQJX565||5|2||R||9.1|Andrew Corporation|USX6-11W|||1.1|43.6||||||||||||WENDEL|||5|||||
+AN|5357857|||WSOF832||2|2||R||27.4|ANDREW CORPORATION|PARX6-59A|||1.9|37.9|||.0|.0|.0|||||||SABINAL II|||2|||||
+AN|5357857|||WSOF832||1|2||R||27.4|ANDREW CORPORATION|PARX6-59A|||1.9|37.9|||.0|.0|.0|||||||SABINAL II|||1|||||
+AN|5357857|||WSOF832||2|1||T||22.9|ANDREW CORPORATION|USX6-6W|-.1|V|1.8|38.8|246.1|||||||||||SXL01028_HRR|||2|||||
+AN|5357857|||WSOF832||1|1||T||22.9|ANDREW CORPORATION|USX6-6W|-.1|H|1.8|38.8|246.1|||||||||||SXL01028_HRR|||1|||||
+AN|3456271|||WQQW279||6|1||T||27.4|ANDREW CORPORATION|PARX6-59A|.1|H|1.9|37.9|66.0|||||||||||SABINAL II|||6|||||
+AN|3456271|||WQQW279||7|1||T||27.4|ANDREW CORPORATION|PARX6-59A|.1|V|1.9|37.9|66.0|||||||||||SABINAL II|||7|||||
+AN|3456271|||WQQW279||1|3||R||22.9|ANDREW CORPORATION|USX6-6W|||1.8|38.8|||.0|.0|.0|||||||SXL01028_HRR|||6|||||
+AN|3456271|||WQQW279||2|3||R||22.9|ANDREW CORPORATION|USX6-6W|||1.8|38.8|||.0|.0|.0|||||||SXL01028_HRR|||7|||||
+AN|3045904|||WQJJ248||14|1||T||36.9|Andrew Corporation|SHPX3-11WB|-.8|V|1.8|38.7|189.4|||||||||||FAMOSO|||14|||||
+AN|3045904|||WQJJ248||15|1||T||36.9|Andrew Corporation|SHPX3-11WB|-.8|H|1.8|38.7|189.4|||||||||||FAMOSO|||15|||||
+AN|3045904|||WQJJ248||3|3||R||19.8|Andrew Corporation|SHPX3-11WB|||1.8|38.7||||||||||||POSO CREEK|||14|||||
+AN|3045904|||WQJJ248||4|3||R||19.8|Andrew Corporation|SHPX3-11WB|||1.8|38.7||||||||||||POSO CREEK|||15|||||
+AN|3267944|||WQNJ724||3|1||T||15.2|ANDREW|VHLP4-11WA|.1|V|1.6|40.8|296.0|||||||||||ATWR|||4|||||
+AN|3267944|||WQNJ724||1|5||R||24.4|ANDREW|VHLP4-11WA|||1.6|40.8||||||||||||TART|||4|||||
+AN|4656384|||WRUH781||5|1||T||61.0|CommScope|VHLP3-11W||S|1.8|38.5|169.2|||||||||||Burlington SE Tower|||5|||||
+AN|4656384|||WRUH781||1|4||R||48.0|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Val-LeRoy|||5|||||
+AN|4614463|||WRTB443||5|1||T||42.7|Jirous|JRMB-900-10/11||S|2.3|37.5|44.9|||||||||||Holloway|||5|||||
+AN|4614463|||WRTB443||1|4||R||48.0|Jirous|JRMC-680-10/11|||3.0|36.0||||||||||||Val-LeRoy|||5|||||
+AN|4614467|||WRTB447||1|2||R||42.7|Jirous|JRMB-900-10/11|||2.3|37.5||||||||||||Holloway|||6|||||
+AN|4614467|||WRTB447||3|3||R||61.0|CommScope|VHLP3-11W|||1.8|38.5||||||||||||Burlington SE Tower|||5|||||
+AN|4614467|||WRTB447||5|1||T||48.0|CommScope|VHLP3-11W||S|1.8|38.5|349.2|||||||||||Val-LeRoy|||5|||||
+AN|4614467|||WRTB447||6|1||T||48.0|Jirous|JRMC-680-10/11||S|3.0|36.0|225.0|||||||||||Val-LeRoy|||6|||||
+AN|3467362|||WQRC584||6|2||R||50.9|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3||||||||||||STOCKDALE|||11|||||
+AN|3467362|||WQRC584||7|2||R||50.9|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3||||||||||||STOCKDALE|||12|||||
+AN|3467362|||WQRC584||4|3||R||64.0|ANDREW CORPORATION|PARX6-59A|||1.9|37.9|||53.0|37.9|1.9|||||||STOCKDALE TX|||9|||||
+AN|3467362|||WQRC584||5|3||R||64.0|ANDREW CORPORATION|PARX6-59A|||1.9|37.9|||53.0|37.9|1.9|||||||STOCKDALE TX|||10|||||
+AN|3467362|||WQRC584||9|1||T||48.8|ANDREW CORPORATION|PARX6-59A|-.1|V|1.9|37.9|147.5||41.1|37.9|1.9|||||||HWY 123 SEGUIN|||9|||||
+AN|3467362|||WQRC584||10|1||T||48.8|ANDREW CORPORATION|PARX6-59A|-.1|H|1.9|37.9|147.5||41.1|37.9|1.9|||||||HWY 123 SEGUIN|||10|||||
+AN|3467362|||WQRC584||11|1||T||50.3|ANDREW CORPORATION|UHX8-59J RF|-.2|H|1.4|41.3|179.3|||||||||||HWY 123 SEGUIN|||11|||||
+AN|3467362|||WQRC584||12|1||T||50.3|ANDREW CORPORATION|UHX8-59J RF|-.2|V|1.4|41.3|179.3|||||||||||HWY 123 SEGUIN|||12|||||
+AN|3467878|||WQRC802||6|2||R||50.3|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3||||||||||||HWY 123 SEGUIN|||6|||||
+AN|3467878|||WQRC802||7|2||R||50.3|ANDREW CORPORATION|UHX8-59J RF|||1.4|41.3||||||||||||HWY 123 SEGUIN|||7|||||
+AN|3467878|||WQRC802||6|1||T||50.9|ANDREW CORPORATION|UHX8-59J RF|.2|H|1.4|41.3|359.3|||||||||||STOCKDALE|||6|||||
+AN|3467878|||WQRC802||7|1||T||50.9|ANDREW CORPORATION|UHX8-59J RF|.2|V|1.4|41.3|359.3|||||||||||STOCKDALE|||7|||||
+AN|3556210|||WQTG307||11|1||T||11.3|Andrew Corporation|USX8-11W|-.8|S|.8|46.0|192.7|||||||||||AZ1 PATTERSON SLOPE|||11|||||
+AN|3556210|||WQTG307||1|5||R||15.2|Andrew Corporation|VHLPX4-11WA|||1.6|40.8||||||||||||AZ1 STOCKTON HILL|||11|||||
+AN|3401237|||WQPT572||2|1||T||29.9|ANDREW|VHLPX2-18D|-6.0|H|2.1|39.0|60.8|||||||||||RIB MTN|||2|||||
+AN|3401237|||WQPT572||3|1||T||29.9|ANDREW|VHLPX2-18D|-6.0|V|2.1|39.0|60.8|||||||||||RIB MTN|||3|||||
+AN|3401237|||WQPT572||1|3||R||11.3|ANDREW|VHLPX2-18D|.0||2.1|39.0|.0|||||||||||WSP POST 4|||2|||||
+AN|3401237|||WQPT572||2|3||R||11.3|ANDREW|VHLPX2-18D|.0||2.1|39.0|.0|||||||||||WSP POST 4|||3|||||
+AN|5376993|||WSOU388||2|2||R||29.9|ANDREW|VHLPX2-18D|.0||2.1|39.0|.0|||||||||||RIB MTN|||2|||||
+AN|5376993|||WSOU388||1|2||R||29.9|ANDREW|VHLPX2-18D|.0||2.1|39.0|.0|||||||||||RIB MTN|||1|||||
+AN|5376993|||WSOU388||2|1||T||11.3|ANDREW|VHLPX2-18D|5.0|V|2.1|39.0|240.9|||||||||||WSP POST 4|||2|||||
+AN|5376993|||WSOU388||1|1||T||11.3|ANDREW|VHLPX2-18D|5.0|H|2.1|39.0|240.9|||||||||||WSP POST 4|||1|||||
+AN|5385126|||WSPB626||1|1||T||33.5|MTI Wireless Edge Ltd.|MT518M49VH/CG|1.0|H|1.9|38.1|256.7|||||||||||ML93579A|||1|||||
+AN|5385126|||WSPB626||2|1||T||33.5|MTI Wireless Edge Ltd.|MT518M49VH/CG|1.0|V|1.9|38.1|256.7|||||||||||ML93579A|||2|||||
+AN|5385126|||WSPB626||1|2||R||53.3|MTI Wireless Edge Ltd.|MT518M49VH/CG|.0||1.9|38.1|.0|||||||||||ML93738A|||1|||||
+AN|5385126|||WSPB626||2|2||R||53.3|MTI Wireless Edge Ltd.|MT518M49VH/CG|.0||1.9|38.1|.0|||||||||||ML93738A|||2|||||
+AN|3643437|||WQUW451||5|1||T||15.2|Andrew|VHLPX3-6W||S|3.3|33.0|158.8|||||||||||Lowell|||6|||||
+AN|3643437|||WQUW451||1|4||R||45.7|Andrew|VHLPX3-6W|||3.3|33.0||||||||||||Reliable 3|||6|||||
+AN|3991072|||WRAN391||1|2||R||15.2|Andrew|VHLPX3-6W|||3.3|33.3||||||||||||LOWELL|||2|||||
+AN|3991072|||WRAN391||1|1||T||45.7|Andrew|VHLPX3-6W||S|3.3|33.3|338.8|||||||||||Reliable 3|||2|||||
+AN|2971950|||WQIB704||6|3||R||10.7|RFS|UXA6-59A RF|||1.9|38.7||||||||||||MISSOURI TRIANGLE|||16|||||
+AN|2971950|||WQIB704||7|3||R||10.7|RFS|UXA6-59A RF|||1.9|38.7||||||||||||MISSOURI TRIANGLE|||17|||||
+AN|2971950|||WQIB704||16|1||T||4.6|RFS|UXA6-59A RF|-1.0|V|1.9|38.7|337.9|||||||||||MCKITTRICK|||16|||||
+AN|2971950|||WQIB704||17|1||T||4.6|RFS|UXA6-59A RF|-1.0|H|1.9|38.7|337.9|||||||||||MCKITTRICK|||17|||||
+AN|5406678|||WSPX298||1|1||T||35.1|ANDREW|SHPX4-11W|3.0|H|1.6|41.0|106.6|||||||||||DAGGETT CS|||1|||||
+AN|5406678|||WSPX298||1|2||R||22.9|ANDREW|SHPX4-11W|.0||1.6|41.0|.0|||||||||||DUTCH JOHN|||1|||||
+AN|5406780|||WSPX374||1|1||T||7.6|ANDREW|HX6-6W|1.0|H|1.8|39.1|222.4|||||||||||HORSE BUTTE|||1|||||
+AN|5406780|||WSPX374||1|2||R||7.6|ANDREW|VHLP4-6WC|.0||2.9|35.5|.0|||||||||||SAWTELLE PK|||1|||||
+AN|5406832|||WSPX409||4|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Detroit|||2|||||
+AN|5406832|||WSPX409||3|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Detroit|||2|||||
+AN|5406832|||WSPX409||2|1||R||6.1|Vislink|L3519|||360.0|3.0||||||||||||Detroit|||1|||||
+AN|5406832|||WSPX409||1|1||T||6.1|Vislink|L3420||H|65.0|3.0|999.0|||||||||||Detroit|||1|||||
+AN|5406846|||WSPX423||1|1||T||6.1|Vislink|L3420||H|65.0|3.0|999.0|||||||||||Atlanta|||1|||||
+AN|5406846|||WSPX423||2|1||R||6.1|Vislink|L3519|||360.0|3.0||||||||||||Atlanta|||1|||||
+AN|5406846|||WSPX423||3|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Atlanta|||2|||||
+AN|5406846|||WSPX423||4|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Atlanta|||2|||||
+AN|5406846|||WSPX423||5|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Atlanta|||3|||||
+AN|5406846|||WSPX423||6|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Atlanta|||3|||||
+AN|5406847|||WSPX424||2|2||R||36.8|Andrew Corporation|VHLPX3-11WA|||2.0|38.5||||||||||||PRINCETON DOWNTOWN|||2|||||
+AN|5406847|||WSPX424||1|2||R||36.6|Andrew Corporation|VHLPX3-11WA|||2.0|38.5||||||||||||PRINCETON DOWNTOWN|||1|||||
+AN|5406847|||WSPX424||2|1||T||48.8|Andrew Corporation|VHLPX3-11WA|.0|H|2.0|38.5|7.8|||||||||||PRINCETON|||2|||||
+AN|5406847|||WSPX424||1|1||T||48.8|Andrew Corporation|VHLPX3-11WA|.0|V|2.0|38.5|7.8|||||||||||PRINCETON|||1|||||
+AN|5406848|||WSPX425||1|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Atlanta|||1|||||
+AN|5406848|||WSPX425||2|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Atlanta|||1|||||
+AN|5406848|||WSPX425||3|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Atlanta|||2|||||
+AN|5406848|||WSPX425||4|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Atlanta|||2|||||
+AN|5406849|||WSPX426||1|3||R||36.6|Cambium Networks, LTD|N060080L004A|.0||1.1|43.1|.0|||||||||||GRIZZLY MTN|||1|||||
+AN|5406849|||WSPX426||1|2||P||8.2|ALL MANUFACTURERS|24X30 FT PASSIVE||V|||222.3|||||7.3|9.1||1|||SUNDOWN CK P|1||1|||||
+AN|5406849|||WSPX426||1|1||T||21.3|Cambium Networks, LTD|N060080L004A|6.0|V|1.1|43.1|286.3|||||||||||AGNESS GUARD|||1|||||
+AN|5406850|||WSPX427||1|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Minneapolis|||1|||||
+AN|5406850|||WSPX427||2|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Minneapolis|||1|||||
+AN|5406850|||WSPX427||3|1||T||6.1|Vislink|L3421||H|65.0|3.0|999.0|||||||||||Minneapolis|||2|||||
+AN|5406850|||WSPX427||4|1||R||6.1|Vislink|L3520|||360.0|3.0||||||||||||Minneapolis|||2|||||
+AN|5406852|||WSPX429||1|1||T||18.3|Cambium Networks, LTD|C100082D049A RF|-5.0|V|1.6|40.4|185.3|||||||||||BLACK MOUND|||1|||||
+AN|5406852|||WSPX429||2|1||T||18.3|Cambium Networks, LTD|85009294001 LF|2.0|V|1.8|38.7|20.5|||||||||||BLACK MOUND|||2|||||
+AN|5406852|||WSPX429||1|2||R||15.2|Cambium Networks, LTD|C100082D049A RF|.0||1.6|40.4|.0|||||||||||BROOKINGS PD|||1|||||
+AN|5406852|||WSPX429||1|3||R||9.1|Cambium Networks, LTD|85009294001 LF|.0||1.8|38.7|.0|||||||||||BOSLEY BUTTE|||2|||||
+AN|5406853|||WSPX430||1|1||T||9.1|Cambium Networks, LTD|85009294001 LF|-2.0|V|1.8|38.7|200.5|||||||||||BOSLEY BUTTE|||1|||||
+AN|5406853|||WSPX430||2|1||T||9.1|Cambium Networks, LTD|85009294001 LF|-1.0|V|1.8|38.7|331.2|||||||||||BOSLEY BUTTE|||2|||||
+AN|5406853|||WSPX430||1|2||R||18.3|Cambium Networks, LTD|85009294001 LF|.0||1.8|38.7|.0|||||||||||BLACK MOUND|||1|||||
+AN|5406853|||WSPX430||1|3||R||36.6|Cambium Networks, LTD|85009294001 LF|.0||1.8|38.7|.0|||||||||||GRIZZLY MTN|||2|||||
+AN|5406862|||WSPX439||1|1||T||24.4|Cambium Networks, LTD|85009294002 RF|1.0|V|1.4|41.0|164.7|||||||||||CAPE BLANCO|||1|||||
+AN|5406862|||WSPX439||1|2||R||36.6|Cambium Networks, LTD|85009294002 RF|.0||1.4|41.0|.0|||||||||||GRIZZLY MTN|||1|||||
+AN|5406866|||WSPX443||1|1||T||36.6|Cambium Networks, LTD|85009294002 RF|-1.0|V|1.4|41.0|344.8|||||||||||GRIZZLY MTN|||1|||||
+AN|5406866|||WSPX443||2|1||T||36.6|Cambium Networks, LTD|C100082D049A RF|-8.0|V|1.6|40.4|296.9|||||||||||GRIZZLY MTN|||2|||||
+AN|5406866|||WSPX443||3|1||T||36.6|Cambium Networks, LTD|85009294001 LF|1.0|V|1.8|38.7|151.1|||||||||||GRIZZLY MTN|||3|||||
+AN|5406866|||WSPX443||4|1||T||36.6|Cambium Networks, LTD|N060080L004A|.0|V|1.1|43.1|42.1|||||||||||GRIZZLY MTN|||4|||||
+AN|5406866|||WSPX443||1|2||R||24.4|Cambium Networks, LTD|85009294002 RF|.0||1.4|41.0|.0|||||||||||CAPE BLANCO|||1|||||
+AN|5406866|||WSPX443||1|3||R||10.1|Cambium Networks, LTD|C100082D049A RF|.0||1.6|40.4|.0|||||||||||COURTHOUSE|||2|||||
+AN|5406866|||WSPX443||1|4||R||9.1|Cambium Networks, LTD|85009294001 LF|.0||1.8|38.7|.0|||||||||||BOSLEY BUTTE|||3|||||
+AN|5406866|||WSPX443||1|5||P||8.2|ALL MANUFACTURERS|24X30 FT PASSIVE||V|||106.2|||||7.3|9.1||1|||SUNDOWN CK P|1||4|||||
+AN|5406866|||WSPX443||1|6||R||21.3|Cambium Networks, LTD|N060080L004A|.0||1.1|43.1|.0|||||||||||AGNESS GUARD|||4|||||
+AN|5406868|||WSPX445||1|1||T||42.7|SCALA|RY-900B||V|360.0|12.0|360.0|||||||||||STERLING|||1|||||
+AN|5406868|||WSPX445||2|1||R||6.1|SCALA|RY-900B|||48.0|12.0||||||||||||STERLING|||1|||||
+AN|5406868|||WSPX445||3|1||T||6.1|SCALA|RY-900B||V|48.0|12.0|999.0|||||||||||STERLING|||2|||||
+AN|5406868|||WSPX445||4|1||R||42.7|SCALA|RY-900B|||360.0|12.0||||||||||||STERLING|||2|||||
+AN|5406871|||WSPX447||1|1||T||35.1|ANDREW|VHLPX-11WA||V|1.8|40.8|39.8|||||||||||RAI|||1|||||
+AN|5406871|||WSPX447||2|1||T||32.0|ANDREW|VHLP4-107||V|1.5|40.4|132.3|||||||||||RAI|||2|||||
+AN|5406871|||WSPX447||1|2||R||30.1|ANDREW|VHLPX-11WA|||1.6|40.8||||||||||||GULFTIE SUB|||1|||||
+AN|5406871|||WSPX447||1|3||R||32.0|ANDREW|VHLP4-107|||1.5|40.4||||||||||||PLEDGER|||2|||||
+AN|4145031|||WRDD449||5|1||T||68.9|ANDREW|VHLP2-11WB|-1.0|H|3.3|34.7|353.5|||||||||||5RA0106A|||5|||||
+AN|4145031|||WRDD449||6|1||T||68.9|ANDREW|VHLP2-11WB|-1.0|V|3.3|34.7|353.5|||||||||||5RA0106A|||6|||||
+AN|4145031|||WRDD449||3|2||R||15.2|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||CRY6401A|||5|||||
+AN|4145031|||WRDD449||4|2||R||15.2|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||CRY6401A|||6|||||
+AN|4779425|||WRXR735||2|1||T||76.2|ANDREW|VHLP3-18A|.0|H|1.1|43.5|266.7|||||||||||9AT0778A|||2|||||
+AN|4779425|||WRXR735||3|1||T||76.2|ANDREW|VHLP3-18A|.0|V|1.1|43.5|266.7|||||||||||9AT0778A|||3|||||
+AN|4779425|||WRXR735||1|3||R||76.2|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||9AT7199A|||2|||||
+AN|4779425|||WRXR735||2|3||R||76.2|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||9AT7199A|||3|||||
+AN|5117961|||WSHV339||2|1||T||57.9|ANDREW|VHLP3-11WA|.0|S|2.0|38.5|232.1|||||||||||9AT3665A|||2|||||
+AN|5117961|||WSHV339||1|3||R||76.2|ANDREW|VHLP3-11WA|.0||2.0|38.5|.0|||||||||||9AT7168A|||2|||||
+AN|4717687|||WRWA762||3|1||T||76.2|ERICSSON|BFZ 622 33/3D03H|.0|S|2.0|38.4|248.6|||||||||||9BH2560A|||3|||||
+AN|4717687|||WRWA762||3|2||R||91.4|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||9BH8064A|||3|||||
+AN|4717682|||WRWA757||3|1||T||91.4|ERICSSON|BFZ 622 33/3D03H|.0|S|2.0|38.4|68.6|||||||||||9BH8064A|||3|||||
+AN|4717682|||WRWA757||3|2||R||76.2|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||9BH2560A|||3|||||
+AN|4145029|||WRDD447||3|1||T||15.2|ANDREW|VHLP2-11WB|.0|H|3.3|34.7|173.5|||||||||||CRY6401A|||3|||||
+AN|4145029|||WRDD447||4|1||T||15.2|ANDREW|VHLP2-11WB|.0|V|3.3|34.7|173.5|||||||||||CRY6401A|||4|||||
+AN|4145029|||WRDD447||3|2||R||68.9|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||5RA0106A|||3|||||
+AN|4145029|||WRDD447||4|2||R||68.9|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||5RA0106A|||4|||||
+AN|5347298|||WSNY415||2|1||T||15.2|ANDREW|VHLP2-11WB|.0|S|3.3|34.7|105.9|||||||||||DN01952C|||2|||||
+AN|5347298|||WSNY415||2|2||R||26.5|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||DN03081A|||2|||||
+AN|5347463|||WSNY489||2|1||T||26.5|ANDREW|VHLP2-11WB|.0|S|3.3|34.7|286.0|||||||||||DN03081A|||2|||||
+AN|5347463|||WSNY489||2|2||R||15.2|ANDREW|VHLP2-11WB|.0||3.3|34.7|.0|||||||||||DN01952C|||2|||||
+AN|3650906|||WQUZ389||4|1||T||9.1|ANDREW|VHLP2-18D|-1.0|S|2.1|39.0|62.5|||||||||||IE04249A|||4|||||
+AN|3650906|||WQUZ389||4|2||R||16.2|ANDREW|VHLP2-18D|.0||2.1|39.0|.0|||||||||||IE24118A|||4|||||
+AN|3650919|||WQUZ402||4|1||T||16.2|ANDREW|VHLP2-18D|1.0|S|2.1|39.0|242.6|||||||||||IE24118A|||4|||||
+AN|3650919|||WQUZ402||4|2||R||9.1|ANDREW|VHLP2-18D|.0||2.1|39.0|.0|||||||||||IE04249A|||4|||||
+AN|4654957|||WRUG707||3|1||T||13.7|ANDREW|VHLP1-23C|.0|S|3.0|35.6|.3|||||||||||IE82293A|||3|||||
+AN|4654957|||WRUG707||3|2||R||11.9|ANDREW|VHLP1-23C|.0||3.0|35.6|.0|||||||||||LA33342A|||3|||||
+AN|4654956|||WRUG706||3|1||T||11.9|ANDREW|VHLP1-23C|.0|S|3.0|35.6|180.3|||||||||||LA33342A|||3|||||
+AN|4654956|||WRUG706||3|2||R||13.7|ANDREW|VHLP1-23C|.0||3.0|35.6|.0|||||||||||IE82293A|||3|||||
+AN|4618276|||WRTE361||3|1||T||121.9|ERICSSON|BFZ 622 33/3D03H|.0|S|2.0|38.4|90.3|||||||||||NO00208A|||3|||||
+AN|4618276|||WRTE361||3|2||R||106.7|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||NO02894S|||3|||||
+AN|4618277|||WRTE362||3|1||T||106.7|ERICSSON|BFZ 622 33/3D03H|.0|S|2.0|38.4|270.4|||||||||||NO02894S|||3|||||
+AN|4618277|||WRTE362||3|2||R||121.9|ERICSSON|BFZ 622 33/3D03H|.0||2.0|38.4|.0|||||||||||NO00208A|||3|||||
+AN|5349040|||WSNZ509||3|1||T||80.8|ANDREW|VHLP3-18A|.0|H|1.1|43.5|295.2|||||||||||ON04229A|||3|||||
+AN|5349040|||WSNZ509||4|1||T||80.8|ANDREW|VHLP3-18A|.0|V|1.1|43.5|295.2|||||||||||ON04229A|||4|||||
+AN|5349040|||WSNZ509||3|2||R||102.6|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04260A|||3|||||
+AN|5349040|||WSNZ509||4|2||R||102.6|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04260A|||4|||||
+AN|5349035|||WSNZ504||3|1||T||102.6|ANDREW|VHLP3-18A|.0|H|1.1|43.5|115.1|||||||||||ON04260A|||3|||||
+AN|5349035|||WSNZ504||4|1||T||102.6|ANDREW|VHLP3-18A|.0|V|1.1|43.5|115.1|||||||||||ON04260A|||4|||||
+AN|5349035|||WSNZ504||3|2||R||80.8|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04229A|||3|||||
+AN|5349035|||WSNZ504||4|2||R||80.8|ANDREW|VHLP3-18A|.0||1.1|43.5|.0|||||||||||ON04229A|||4|||||
+AN|3219653|||WQMG969||6|1||T||15.8|ANDREW|VHLPX6-6WB|1.0|V|1.8|39.3|207.8|||||||||||ARCADIA E YD|||6|||||
+AN|3219653|||WQMG969||7|1||T||15.8|ANDREW|VHLPX6-6WB|1.0|S|1.8|39.3|207.8|||||||||||ARCADIA E YD|||7|||||
+AN|3219653|||WQMG969||8|1||T||30.5|ANDREW|VHLPX4-11WA|.0|H|1.6|40.8|314.5|||||||||||ARCADIA E YD|||8|||||
+AN|3219653|||WQMG969||9|1||T||30.5|ANDREW|VHLPX4-11WA|.0|V|1.6|40.8|314.5|||||||||||ARCADIA E YD|||9|||||
+AN|3219653|||WQMG969||3|3||R||17.1|ANDREW|VHLPX4-11WA|.0||1.6|40.8|.0|||||||||||SQPW|||8|||||
+AN|3219653|||WQMG969||4|3||R||17.1|ANDREW|VHLPX4-11WA|.0||1.6|40.8|.0|||||||||||SQPW|||9|||||
+AN|3219653|||WQMG969||2|5||R||6.1|ANDREW|HX6-6W|.0||1.8|39.1|.0|||||||||||SOUTH MTN|||6|||||
+AN|3219653|||WQMG969||3|5||R||6.1|ANDREW|HX6-6W|.0||1.8|39.1|.0|||||||||||SOUTH MTN|||7|||||
+AN|3230897|||WQMN218||7|1||T||24.4|ANDREW|VHLPX6-11WA|2.0|H|1.0|44.0|105.8|||||||||||ASU WEST|||7|||||
+AN|3230897|||WQMN218||8|1||T||24.4|ANDREW|VHLPX6-11WA|2.0|V|1.0|44.0|105.8|||||||||||ASU WEST|||8|||||
+AN|3230897|||WQMN218||3|5||R||19.8|ANDREW|VHLPX6-11WA|.0||1.0|44.0|.0|||||||||||NORTH MOUNTAIN|||7|||||
+AN|3230897|||WQMN218||4|5||R||19.8|ANDREW|VHLPX6-11WA|.0||1.0|44.0|.0|||||||||||NORTH MOUNTAIN|||8|||||
+AN|3267944|||WQNJ724||4|1||T||51.8|ANDREW|HX8-6W|.0|S|1.3|41.6|88.8|||||||||||ATWR|||5|||||
+AN|3267944|||WQNJ724||5|1||T||24.4|ANDREW|VHLPX6-11WA|.0|H|1.0|44.0|134.4|||||||||||ATWR|||6|||||
+AN|3267944|||WQNJ724||6|1||T||24.4|ANDREW|VHLPX6-11WA|.0|V|1.0|44.0|134.4|||||||||||ATWR|||7|||||
+AN|3267944|||WQNJ724||2|3||R||45.7|ANDREW|VHLPX6-11WA|.0||1.0|44.0|.0|||||||||||BUCKEYE-BPDD|||6|||||
+AN|3267944|||WQNJ724||3|3||R||45.7|ANDREW|VHLPX6-11WA|.0||1.0|44.0|.0|||||||||||BUCKEYE-BPDD|||7|||||
+AN|3267944|||WQNJ724||1|4||R||36.6|ANDREW|HX8-6W|.0||1.3|41.6|.0|||||||||||TOLLESON WTP|||5|||||
+AN|4283377|||WRFY545||4|1||T||45.7|ANDREW|VHLPX6-11WA|.0|H|1.0|44.0|314.4|||||||||||BUCKEYE-BPDD|||4|||||
+AN|4283377|||WRFY545||5|1||T||45.7|ANDREW|VHLPX6-11WA|.0|V|1.0|44.0|314.4|||||||||||BUCKEYE-BPDD|||5|||||
+AN|4283377|||WRFY545||1|5||R||24.4|ANDREW|VHLPX6-11WA|.0||1.0|44.0|.0|||||||||||ATWR|||4|||||
+AN|4283377|||WRFY545||2|5||R||24.4|ANDREW|VHLPX6-11WA|.0||1.0|44.0|.0|||||||||||ATWR|||5|||||
+AN|4178638|||WRDS725||2|1||T||15.2|Cambium Networks, LTD|C100082D049A RF|5.0|V|1.6|40.4|5.3|||||||||||BROOKINGS PD|||2|||||
+AN|4178638|||WRDS725||2|2||R||18.3|Cambium Networks, LTD|C100082D049A RF|.0||1.6|40.4|.0|||||||||||BLACK MOUND|||2|||||
+AN|4178646|||WRDS731||2|1||T||10.1|Cambium Networks, LTD|C100082D049A RF|8.0|V|1.6|40.4|116.8|||||||||||COURTHOUSE|||2|||||
+AN|4178646|||WRDS731||1|3||R||36.6|Cambium Networks, LTD|C100082D049A RF|.0||1.6|40.4|.0|||||||||||GRIZZLY MTN|||2|||||
+AN|4627045|||WRTJ967||3|1||T||35.1|ANDREW|VHLPX-11WA||V|1.6|40.8|219.8|||||||||||GULFTIE SUB|||3|||||
+AN|4627045|||WRTJ967||1|4||R||35.1|ANDREW|VHLPX-11WA|||1.6|40.8||||||||||||RAIDER SUB|||3|||||
+AN|4920839|||WSCA399||3|1||T||32.0|ANDREW|VHLP4-107||V|1.5|40.4|312.4|||||||||||PLEDGER|||3|||||
+AN|4920839|||WSCA399||1|4||R||32.0|ANDREW|VHLP4-107|||1.5|40.4||||||||||||RAIDER SUB|||3|||||

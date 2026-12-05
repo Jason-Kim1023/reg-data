@@ -1,0 +1,297 @@
+# ULS microwave — declarative source spec (pilot source 1). Template: bulk_file.
+# Positions marked "observed" were checked against l_mw_fri.zip (created Sat Dec 5 04:01:40 EST 2026).
+# Phase 3: LO 28-51 and AN 20-38 are "documented" = FCC dictionary text (via search-index excerpts; the PDFs are 403 from the box)
+# AND cross-checked on complete/l_micro.zip (counts dated Sun Nov 29 09:37 EST 2026): every LO row has 51 fields, every AN row 38.
+spec_format_version: "1.0"
+status: active
+source: {key: fcc.uls, authority: FCC, sub_authority: WTB, jurisdiction: US}
+scope:
+  key: uls.microwave
+  description: "Part 101 microwave licenses (CF, MG, MW, AS, CT, TS, TI, …) with locations, paths, antennas, frequencies, emissions."
+  filter: {field: HD.radio_service_code, in: [CF, MG, MW, AS, CT, TS, TI, CE, CJ, CL, CP, CR, CW, CY, CZ, MM, PE, TB, TP]}
+documentation:
+  - {title: "ULS public access file definitions (current, LO..L3)", url: "https://www.fcc.gov/sites/default/files/public_access_database_definitions_20260319.pdf", kind: data_dictionary}
+  - {title: "ULS data file formats pa_ddef51 (AN 1-38)", url: "https://www.fcc.gov/file/13762/download", kind: data_dictionary}
+  - {title: "ULS definitions v2 (LO 1-51)", url: "https://www.fcc.gov/sites/default/files/public_access_database_definitions_v2.pdf", kind: data_dictionary}
+  - {title: "ULS radio service codes", url: "https://www.fcc.gov/wireless/systems-utilities/radio-services", kind: help_page}
+  - {title: "ULS databases downloads", url: "https://www.fcc.gov/uls/transactions/daily-weekly", kind: help_page}
+access:
+  kind: bulk_file
+  base_url: "https://data.fcc.gov/download/pub/uls/"
+  is_official_feed: true
+  auth: none
+  allowed_methods: [GET, HEAD]
+  egress_allowlist: [data.fcc.gov]
+  barrier_policy: stop_and_flag
+  robots: allow
+  observed_barriers:
+    - {host: data.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:43-05:00", note: "complete/l_micro.zip 211,011,428 bytes downloaded; robots.txt only disallows PiplBot"}
+fetch:
+  template: bulk_file
+  mode: http
+  files:
+    - {role: full, url: "complete/l_micro.zip", archive: zip, member_pattern: "*.dat"}     # 211,011,428 bytes (Dec 2026)
+    - {role: delta, url: "daily/l_mw_{day}.zip", day_tokens: [mon, tue, wed, thu, fri, sat, sun], archive: zip, member_pattern: "*.dat"}
+  parse: {format: pipe_delimited, delimiter: "|", encoding: latin-1, quote: null, record_type_from: "field 1", multiline: join_until_field_count}
+  politeness: {max_requests_per_min: 6, max_concurrency: 1, min_delay_ms: 5000, cache_ttl_seconds: 86400, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
+update:
+  style: delta_files
+  cadence: "daily ~04:00 America/New_York"
+  upsert_key: [usi]
+  delete_signal: "HD.license_status in (C, T, X) — never hard delete; close valid_to"
+  reconcile_with_full: "0 6 * * 0"
+  backfill:
+    order: chronological
+    cursor_key: usi
+    production_mode: full_history
+    coverage_required: false
+    # production: entire l_micro.zip + a_micro.zip (active, cancelled, expired) plus HS history applied oldest-first into bitemporal versions, then daily deltas
+    # mock: a sample of the daily l_mw_*.zip (or a fixture slice of the weekly full)
+    historical_files:
+      - {role: full, url: "complete/l_micro.zip"}
+      - {role: full, url: "complete/a_micro.zip"}
+records:
+  - name: HD
+    member: HD.dat
+    field_count: 59
+    grain: "one license (USI)"
+    key: [usi]
+    identifiers:
+      - {field: usi, scheme: fcc.uls_usi, scope: source}
+      - {field: call_sign, scheme: fcc.call_sign, scope: authority}
+    fields:
+      - {name: record_type, pos: 1, type: string, basis: observed}
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: uls_file_number, pos: 3, type: string, basis: observed}
+      - {name: call_sign, pos: 5, type: string, nullable: false, basis: observed}
+      - {name: license_status, pos: 6, type: enum, enum: uls_license_status, basis: observed}
+      - {name: radio_service_code, pos: 7, type: enum, enum: uls_radio_service, basis: observed}
+      - {name: grant_date, pos: 8, type: date, format: "MM/DD/YYYY", basis: observed}
+      - {name: expired_date, pos: 9, type: date, format: "MM/DD/YYYY", basis: observed}
+      - {name: cancellation_date, pos: 10, type: date, format: "MM/DD/YYYY", basis: observed}
+      - {name: certifier_first_name, pos: 31, type: string, pii: true, basis: observed}
+      - {name: certifier_last_name, pos: 33, type: string, pii: true, basis: observed}
+      - {name: certifier_title, pos: 35, type: string, basis: observed}
+      - {name: effective_date, pos: 43, type: date, format: "MM/DD/YYYY", basis: observed}
+      - {name: last_action_date, pos: 44, type: date, format: "MM/DD/YYYY", basis: observed}
+  - name: EN
+    member: EN.dat
+    field_count: 30
+    grain: "one entity role on a license (licensee L, contact CL, owner O, …)"
+    key: [usi, entity_type]
+    identifiers:
+      - {field: frn, scheme: fcc.frn, scope: authority}
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: call_sign, pos: 5, type: string, basis: observed}
+      - {name: entity_type, pos: 6, type: enum, enum: uls_entity_type, basis: observed}
+      - {name: licensee_id, pos: 7, type: string, basis: documented}
+      - {name: entity_name, pos: 8, type: string, basis: observed}
+      - {name: phone, pos: 13, type: string, pii: true, basis: observed}
+      - {name: fax, pos: 14, type: string, pii: true, basis: observed}
+      - {name: email, pos: 15, type: string, pii: true, basis: observed}
+      - {name: street_address, pos: 16, type: string, pii: true, basis: observed}
+      - {name: city, pos: 17, type: string, basis: observed}
+      - {name: state, pos: 18, type: string, basis: observed}
+      - {name: zip_code, pos: 19, type: string, basis: observed}
+      - {name: sgin, pos: 22, type: string, basis: observed}
+      - {name: frn, pos: 23, type: string, basis: observed, note: "10 digits on 246/500 rows in l_mw_fri; blank on contact rows"}
+      - {name: applicant_type_code, pos: 24, type: enum, enum: uls_applicant_type, basis: observed}
+  - name: MW
+    member: MW.dat
+    field_count: 14
+    grain: "microwave license attributes (one per USI)"
+    key: [usi]
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: call_sign, pos: 5, type: string, basis: observed}
+      - {name: station_class_desc, pos: 9, type: string, basis: observed, note: "e.g. 'Permanent Fixed Point to Point'"}
+      - {name: station_class_code, pos: 11, type: string, basis: observed, note: "e.g. FXO"}
+  - name: LO
+    member: LO.dat
+    field_count: 51
+    grain: "one site on a license"
+    key: [usi, location_number]
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: call_sign, pos: 5, type: string, basis: observed}
+      - {name: location_type_code, pos: 7, type: string, basis: observed}
+      - {name: location_class_code, pos: 8, type: string, basis: observed}
+      - {name: location_number, pos: 9, type: integer, nullable: false, basis: observed}
+      - {name: location_address, pos: 12, type: string, basis: observed}
+      - {name: location_city, pos: 13, type: string, basis: observed}
+      - {name: location_county, pos: 14, type: string, basis: observed}
+      - {name: location_state, pos: 15, type: string, basis: observed}
+      - {name: ground_elevation_m, pos: 19, type: decimal, basis: observed}
+      - {name: lat_deg, pos: 20, type: integer, basis: observed}
+      - {name: lat_min, pos: 21, type: integer, basis: observed}
+      - {name: lat_sec, pos: 22, type: decimal, basis: observed}
+      - {name: lat_dir, pos: 23, type: string, basis: observed}
+      - {name: lon_deg, pos: 24, type: integer, basis: observed}
+      - {name: lon_min, pos: 25, type: integer, basis: observed}
+      - {name: lon_sec, pos: 26, type: decimal, basis: observed}
+      - {name: lon_dir, pos: 27, type: string, basis: observed}
+      - {name: max_lat_deg, pos: 28, type: integer, basis: documented, note: "pos 28-35 max lat/lon (area sites); populated on ~0.5% of rows"}
+      - {name: max_lat_dir, pos: 31, type: string, basis: documented}
+      - {name: max_lon_deg, pos: 32, type: integer, basis: documented}
+      - {name: max_lon_dir, pos: 35, type: string, basis: documented}
+      - {name: nepa_flag, pos: 36, type: string, basis: documented}
+      - {name: quiet_zone_notification_date, pos: 37, type: date, format: "MM/DD/YYYY", basis: documented}
+      - {name: tower_registration_number, pos: 38, type: string, basis: documented, note: "FCC Antenna Structure Registration (ASR) number; 14.8% populated; cross-source key to ASR. Sentinel 9999999 observed: treat as unknown, not a real ASR"}
+      - {name: support_structure_height_m, pos: 39, type: decimal, basis: documented}
+      - {name: overall_structure_height_m, pos: 40, type: decimal, basis: documented}
+      - {name: structure_type, pos: 41, type: string, basis: documented}
+      - {name: airport_id, pos: 42, type: string, basis: documented, note: "observed values like 'P' look non-airport; treat as raw"}
+      - {name: location_name, pos: 43, type: string, basis: documented}
+      - {name: status_code, pos: 49, type: string, basis: documented}
+      - {name: status_date, pos: 50, type: date, format: "MM/DD/YYYY", basis: documented}
+      - {name: earth_station_agreement, pos: 51, type: string, basis: documented}
+  - name: AN
+    member: AN.dat
+    field_count: 38
+    grain: "one antenna at a site"
+    key: [usi, location_number, antenna_number]
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: antenna_number, pos: 7, type: integer, basis: observed}
+      - {name: location_number, pos: 8, type: integer, basis: observed}
+      - {name: antenna_type_code, pos: 10, type: string, basis: observed}
+      - {name: height_to_center_raat_m, pos: 12, type: decimal, basis: observed}
+      - {name: antenna_make, pos: 13, type: string, basis: observed}
+      - {name: antenna_model, pos: 14, type: string, basis: observed}
+      - {name: tilt_deg, pos: 15, type: decimal, basis: observed}
+      - {name: polarization_code, pos: 16, type: string, basis: observed}
+      - {name: beamwidth_deg, pos: 17, type: decimal, basis: observed}
+      - {name: gain_dbi, pos: 18, type: decimal, basis: observed}
+      - {name: azimuth_deg, pos: 19, type: decimal, basis: observed}
+      - {name: height_above_avg_terrain_m, pos: 20, type: decimal, basis: documented}
+      - {name: diversity_height_m, pos: 21, type: decimal, basis: documented}
+      - {name: diversity_gain_dbi, pos: 22, type: decimal, basis: documented}
+      - {name: diversity_beam_deg, pos: 23, type: decimal, basis: documented}
+      - {name: reflector_height_m, pos: 24, type: decimal, basis: documented}
+      - {name: reflector_width_m, pos: 25, type: decimal, basis: documented}
+      - {name: reflector_separation_m, pos: 26, type: decimal, basis: documented}
+      - {name: passive_repeater_number, pos: 27, type: integer, basis: documented}
+      - {name: b2b_tx_dish_gain_dbi, pos: 28, type: decimal, basis: documented}
+      - {name: b2b_rx_dish_gain_dbi, pos: 29, type: decimal, basis: documented}
+      - {name: location_name, pos: 30, type: string, basis: documented}
+      - {name: passive_repeater_sequence_id, pos: 31, type: integer, basis: documented}
+      - {name: alternative_cgsa_method, pos: 32, type: string, basis: documented}
+      - {name: path_number, pos: 33, type: integer, basis: documented, note: "100% populated in microwave AN"}
+      - {name: line_loss_db, pos: 34, type: decimal, basis: documented}
+      - {name: status_code, pos: 35, type: string, basis: documented}
+      - {name: status_date, pos: 36, type: date, format: "MM/DD/YYYY", basis: documented}
+      - {name: psd_methodology, pos: 37, type: string, basis: documented}
+      - {name: max_erp, pos: 38, type: decimal, basis: documented}
+  - name: PA
+    member: PA.dat
+    field_count: 24
+    grain: "one point-to-point path"
+    key: [usi, path_number]
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: path_number, pos: 7, type: integer, basis: observed}
+      - {name: tx_location_number, pos: 8, type: integer, basis: observed}
+      - {name: tx_antenna_number, pos: 9, type: integer, basis: observed}
+      - {name: rx_location_number, pos: 10, type: integer, basis: observed}
+      - {name: rx_antenna_number, pos: 11, type: integer, basis: observed}
+      - {name: path_type_desc, pos: 13, type: string, basis: observed}
+      - {name: passive_receiver_indicator, pos: 14, type: string, basis: observed}
+      - {name: rx_call_sign, pos: 17, type: string, basis: observed}
+  - name: FR
+    member: FR.dat
+    field_count: 30
+    grain: "one assigned frequency on an antenna"
+    key: [usi, location_number, antenna_number, frequency_assigned_mhz]
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: location_number, pos: 7, type: integer, basis: observed}
+      - {name: antenna_number, pos: 8, type: integer, basis: observed}
+      - {name: class_station_code, pos: 9, type: string, basis: observed}
+      - {name: frequency_assigned_mhz, pos: 11, type: decimal, basis: observed}
+  - name: EM
+    member: EM.dat
+    field_count: 16
+    grain: "one emission designator on a frequency"
+    key: [usi, location_number, antenna_number, frequency_assigned_mhz, emission_code]
+    fields:
+      - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
+      - {name: location_number, pos: 6, type: integer, basis: observed}
+      - {name: antenna_number, pos: 7, type: integer, basis: observed}
+      - {name: frequency_assigned_mhz, pos: 8, type: decimal, basis: observed}
+      - {name: emission_code, pos: 10, type: string, basis: observed}
+      - {name: digital_mod_rate, pos: 11, type: decimal, basis: observed}
+      - {name: digital_mod_type, pos: 12, type: string, basis: observed}
+joins:
+  - {from: EN, to: HD, "on": [[usi, usi]], cardinality: many_to_one, basis: documented}
+  - {from: MW, to: HD, "on": [[usi, usi]], cardinality: one_to_one, basis: observed}
+  - {from: LO, to: HD, "on": [[usi, usi]], cardinality: many_to_one, basis: documented}
+  - {from: AN, to: LO, "on": [[usi, usi], [location_number, location_number]], cardinality: many_to_one, basis: observed}
+  - {from: PA, to: LO, "on": [[usi, usi], [tx_location_number, location_number]], cardinality: many_to_one, basis: observed}
+  - {from: FR, to: AN, "on": [[usi, usi], [location_number, location_number], [antenna_number, antenna_number]], cardinality: many_to_one, basis: observed}
+  - {from: EM, to: FR, "on": [[usi, usi], [location_number, location_number], [antenna_number, antenna_number], [frequency_assigned_mhz, frequency_assigned_mhz]], cardinality: many_to_one, basis: observed}
+enumerations:
+  uls_license_status:
+    basis: documented
+    values: {A: {label: Active, canonical: active}, C: {label: Cancelled, canonical: cancelled}, E: {label: Expired, canonical: expired}, L: {label: Pending legal status, canonical: pending}, P: {label: Parent station cancelled, canonical: cancelled}, T: {label: Terminated, canonical: terminated}, X: {label: Term pending, canonical: pending_termination}}
+  uls_radio_service:
+    basis: documented
+    source_doc: "https://www.fcc.gov/wireless/systems-utilities/radio-services"
+    values: {CF: "Common Carrier Fixed Point to Point Microwave", MG: "Microwave Industrial/Business Pool", MW: "Microwave Public Safety Pool", AS: "Aural Microwave Booster", CT: "Local Television Transmission", TS: "TV Studio Transmitter Link", TI: "TV Intercity Relay"}
+  uls_entity_type:
+    basis: observed
+    values: {L: Licensee, CL: Contact, O: Owner}
+  uls_applicant_type:
+    basis: documented
+    values: {C: Corporation, D: General Partnership, E: Limited Partnership, G: Government Entity, I: Individual, L: Limited Liability Company, P: Partnership, T: Trust, M: Consortium, O: Other}
+lifecycles:
+  - record: HD
+    field: license_status
+    states: {active: {codes: [A]}, pending: {codes: [L, X]}, cancelled: {codes: [C, P], terminal: true}, expired: {codes: [E], terminal: true}, terminated: {codes: [T], terminal: true}}
+    transitions: [[active, cancelled], [active, expired], [active, terminated], [active, pending], [pending, active]]
+    basis: documented
+mapping:
+  ontology_version: "1.0.0"   # rule targets: a canonical column (status, valid_from…) or attrs.<key>; ext.<col> = extension table
+  entities:
+    - {from: HD, concept: Authorization, subtype: license, extension: ext_fcc_uls_license,
+       rules: {authorization_number: call_sign, status: "enum(uls_license_status, license_status)", granted_at: grant_date, expires_at: expired_date, "ext.radio_service_code": radio_service_code, "ext.usi": usi},
+       identifiers: [{field: usi, scheme: fcc.uls_usi}, {field: call_sign, scheme: fcc.call_sign}],
+       valid_from: "coalesce(effective_date, grant_date)", valid_to: "case when license_status in (C,T,P) then cancellation_date when license_status = E then expired_date end"}
+    - {from: EN, concept: Party, when: "entity_type == 'L'", rules: {name: entity_name, party_kind: "applicant_type_code == 'I' ? 'person' : 'organization'", city: city, region: state, postal_code: zip_code},
+       identifiers: [{field: frn, scheme: fcc.frn}]}
+    - {from: EN, concept: Party, when: "entity_type == 'CL'", rules: {name: entity_name, party_kind: "'contact'"}}
+    - {from: LO, concept: Asset, subtype: radio_station, rules: {name: "concat(call_sign,'#',location_number)", lat: "dms(lat_deg,lat_min,lat_sec,lat_dir)", lon: "dms(lon_deg,lon_min,lon_sec,lon_dir)", region: location_state}}
+    - {from: PA, concept: Asset, subtype: fixed_link, extension: ext_fcc_uls_fixed_link, rules: {"ext.path_number": path_number, "ext.rx_call_sign": rx_call_sign}}
+    - {from: FR, concept: SpectrumAssignment, rules: {center_mhz: frequency_assigned_mhz, station_class: class_station_code}}
+  relationships:
+    - {type: holds, from: "EN[entity_type=L]", to: HD, via: usi, valid_from: "HD.grant_date"}
+    - {type: contact_for, from: "EN[entity_type=CL]", to: HD, via: usi}
+    - {type: authorizes_operation_at, from: HD, to: LO, via: usi}
+    - {type: link_endpoint, from: PA, to: LO, via: "usi,tx_location_number"}
+    - {type: link_endpoint, from: PA, to: LO, via: "usi,rx_location_number"}
+    - {type: assigned_spectrum, from: HD, to: FR, via: usi}
+  source_attributes: [AN.*, EM.*, MW.station_class_desc, HD.certifier_title]
+  ignored:
+    - {field: "BC, BF, CO, CP, CS, FF, HS, L2, LA, SC, SF, SG, ir", reason: "pilot scope: history, comments, special conditions — capture raw, map in Phase 5"}
+provenance:
+  locator: {archive_sha256: "$raw_object", member: "$member", line: "$line"}
+  timestamps: {source_published_at: "file 'counts' creation date", legal_effective_at: "HD.effective_date"}
+  document_capture: none
+pii:
+  default_tag: none
+  fields: [EN.phone, EN.fax, EN.email, EN.street_address, HD.certifier_first_name, HD.certifier_last_name]
+  jurisdiction_flag: US
+validation:
+  - {name: hd_usi_unique, kind: unique_key, target: HD.usi}
+  - {name: en_fk_hd, kind: fk, target: "EN.usi -> HD.usi"}
+  - {name: status_domain, kind: enum_domain, target: HD.license_status}
+  - {name: frn_shape, kind: regex, target: EN.frn, params: {pattern: "^\\d{10}$", allow_null: true}}
+  - {name: counts_reconcile, kind: row_count_reconcile, target: "*", params: {against: counts, unit: physical_lines, tolerance: 0, note: "counts = wc -l (physical lines), not records: CP 74,374 lines = 68,210 records after multiline join"}}
+  - {name: lat_range, kind: range, target: LO.lat_deg, params: {min: 0, max: 90}}
+uncertainties:
+  - {statement: "LO 28-51 and AN 20-38 meanings come from FCC dictionary excerpts read through a search index (the PDFs are 403 from the box), cross-checked by field counts and value shapes in l_micro.zip. Re-read the PDF from the VM before Phase 4 sign-off", basis: documented, confidence: 0.85}
+  - {statement: "Free-text members (CO, CP, FF, LF, LM, OP, SF, f6, tp) contain embedded newlines: some physical lines have 3 fields. The parser must join continuation lines until the expected field count, not split on newline", basis: observed, confidence: 0.95}
+  - {statement: "One SF record has more pipes than fields (a literal | inside free text): quarantine the row, do not shift columns", basis: observed, confidence: 0.9}
+  - {statement: "HD.grant_date has impossible years (208x/209x on 3 rows): range check, flag, keep raw", basis: observed, confidence: 0.95}
+  - {statement: "Full file has history: HD status A 165,435; C 133,799; E 48,987; T 19,348; P 515 (368,084 licenses). a_micro.zip (applications) is 448,240,353 bytes", basis: observed, confidence: 0.95}
+  - {statement: "Full set of microwave radio service codes in scope filter needs confirming against the radio services page", basis: inferred, confidence: 0.7}

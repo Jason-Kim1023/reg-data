@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: regintel
+          POSTGRES_PASSWORD: regintel
+          POSTGRES_DB: regintel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U regintel -d regintel"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel_test
+      AGENT_RUNTIME: fixture
+      REGINTEL_LIVE_HTTP: "0"
+      REGINTEL_ALLOW_DEMO_KEY: "1"
+      REGINTEL_HISTORY_MODE: sample
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install -e ".[dev]"
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Test
+        run: pytest -q -m "not live"

@@ -1,0 +1,2053 @@
+
+ 
+ 
+ OET Experimental Licensing Branch Recent Grants 
+ /oetcf/els/index.cfm 
+ OET Experimental Licensing Branch Recent Grants. 
+ en-us 
+ Sat, 05 Dec 2026 15:42:33 EST 
+ 
+ FCC Office of Engineering and Technology 
+ http://fjallfoss.fcc.gov/oetcf/images/fcclogowords.gif 
+ http://fjallfoss.fcc.gov/oetcf/els/index.cfm 
+ 
+ 
+ 
+ File Number: 2482-EX-ST-2026, Callsign: WA8XZE 
+ A grant was issued on 12/04/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2482-EX-ST-2026 
+ Fri, 04 Dec 2026 18:41:00 EST 
+ 
+ 
+ 
+ File Number: 0069-EX-TC-2026, Callsign: WQ2XHM 
+ A grant was issued on 12/04/2026 to Globalstar, Inc., experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=0069-EX-TC-2026 
+ Fri, 04 Dec 2026 17:16:00 EST 
+ 
+ 
+ 
+ File Number: 2028-EX-ST-2026, Callsign: WA8XSR 
+ A grant was issued on 12/04/2026 to STR, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2028-EX-ST-2026 
+ Fri, 04 Dec 2026 16:32:00 EST 
+ 
+ 
+ 
+ File Number: 0840-EX-CR-2026, Callsign: WL2XJA 
+ A grant was issued on 12/04/2026 to Motorola Solutions, Inc., experiment type: Long Term Evolution 
+../reports/GetApplicationInfo.cfm?id_file_num=0840-EX-CR-2026 
+ Fri, 04 Dec 2026 15:37:00 EST 
+ 
+ 
+ 
+ File Number: 0838-EX-CR-2026, Callsign: WC2XXG 
+ A grant was issued on 12/04/2026 to Motorola Solutions, Inc., experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0838-EX-CR-2026 
+ Fri, 04 Dec 2026 15:36:00 EST 
+ 
+ 
+ 
+ File Number: 2330-EX-ST-2026, Callsign: WA8XWP 
+ A grant was issued on 12/04/2026 to Falcata Defense, LLC, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2330-EX-ST-2026 
+ Fri, 04 Dec 2026 14:45:00 EST 
+ 
+ 
+ 
+ File Number: 1000-EX-CN-2026, Callsign: WQ2XVO 
+ A grant was issued on 12/04/2026 to Saronic Technologies, Inc., experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1000-EX-CN-2026 
+ Fri, 04 Dec 2026 14:17:00 EST 
+ 
+ 
+ 
+ File Number: 1021-EX-CN-2026, Callsign: WQ2XYI 
+ A grant was issued on 12/04/2026 to Jeffrey Hein, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1021-EX-CN-2026 
+ Fri, 04 Dec 2026 12:39:00 EST 
+ 
+ 
+ 
+ File Number: 0239-EX-CM-2026, Callsign: WQ2XLG 
+ A grant was issued on 12/04/2026 to Saronic Technologies, Inc., experiment type: Autonomous Underwater Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=0239-EX-CM-2026 
+ Fri, 04 Dec 2026 12:08:00 EST 
+ 
+ 
+ 
+ File Number: 0232-EX-CM-2026, Callsign: WM2XMR 
+ A grant was issued on 12/04/2026 to Zoox, Inc., experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0232-EX-CM-2026 
+ Fri, 04 Dec 2026 11:57:00 EST 
+ 
+ 
+ 
+ File Number: 0196-EX-CM-2026, Callsign: WH2XXR 
+ A grant was issued on 12/04/2026 to General Motors Research Corporation, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0196-EX-CM-2026 
+ Fri, 04 Dec 2026 11:55:00 EST 
+ 
+ 
+ 
+ File Number: 0667-EX-CR-2026, Callsign: WM2XVI 
+ A grant was issued on 12/04/2026 to General Dynamics Land Systems, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=0667-EX-CR-2026 
+ Fri, 04 Dec 2026 11:51:00 EST 
+ 
+ 
+ 
+ File Number: 1946-EX-ST-2026, Callsign: WA8XZD 
+ A grant was issued on 12/04/2026 to BAE Systems Information and Electronic Systems Integration Inc., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1946-EX-ST-2026 
+ Fri, 04 Dec 2026 09:51:00 EST 
+ 
+ 
+ 
+ File Number: 1995-EX-ST-2026, Callsign: WA8XZC 
+ A grant was issued on 12/04/2026 to Space Exploration Technologies Corp. (SpaceX), experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=1995-EX-ST-2026 
+ Fri, 04 Dec 2026 08:32:00 EST 
+ 
+ 
+ 
+ File Number: 2213-EX-ST-2026, Callsign: WA8XZB 
+ A grant was issued on 12/04/2026 to Kopter Group AG, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2213-EX-ST-2026 
+ Fri, 04 Dec 2026 08:25:00 EST 
+ 
+ 
+ 
+ File Number: 2260-EX-ST-2026, Callsign: WA8XZA 
+ A grant was issued on 12/04/2026 to The Ohio State University, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2260-EX-ST-2026 
+ Fri, 04 Dec 2026 08:15:00 EST 
+ 
+ 
+ 
+ File Number: 2302-EX-ST-2026, Callsign: WA8XYZ 
+ A grant was issued on 12/04/2026 to Kuiper Systems LLC, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2302-EX-ST-2026 
+ Fri, 04 Dec 2026 08:13:00 EST 
+ 
+ 
+ 
+ File Number: 0813-EX-CR-2026, Callsign: WN2XBN 
+ A grant was issued on 12/04/2026 to Lockheed Martin Corporation, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0813-EX-CR-2026 
+ Fri, 04 Dec 2026 07:44:00 EST 
+ 
+ 
+ 
+ File Number: 2372-EX-ST-2026, Callsign: WA8XYY 
+ A grant was issued on 12/03/2026 to SKYQUELL INC, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2372-EX-ST-2026 
+ Thu, 03 Dec 2026 13:52:00 EST 
+ 
+ 
+ 
+ File Number: 2361-EX-ST-2026, Callsign: WA8XYX 
+ A grant was issued on 12/03/2026 to Robin Radar Systems, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2361-EX-ST-2026 
+ Thu, 03 Dec 2026 12:24:00 EST 
+ 
+ 
+ 
+ File Number: 2350-EX-ST-2026, Callsign: WA8XYW 
+ A grant was issued on 12/03/2026 to Meridian Sensing, LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2350-EX-ST-2026 
+ Thu, 03 Dec 2026 12:20:00 EST 
+ 
+ 
+ 
+ File Number: 0804-EX-CR-2026, Callsign: WP2XIB 
+ A grant was issued on 12/03/2026 to Itron, Inc., experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=0804-EX-CR-2026 
+ Thu, 03 Dec 2026 12:19:00 EST 
+ 
+ 
+ 
+ File Number: 0822-EX-CR-2026, Callsign: WP2XHG 
+ A grant was issued on 12/03/2026 to MITRE Corporation, experiment type: satellite, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0822-EX-CR-2026 
+ Thu, 03 Dec 2026 12:00:00 EST 
+ 
+ 
+ 
+ File Number: 2425-EX-ST-2026, Callsign: WA8XXE 
+ A grant was issued on 12/03/2026 to Caos Capital, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2425-EX-ST-2026 
+ Thu, 03 Dec 2026 11:19:00 EST 
+ 
+ 
+ 
+ File Number: 2321-EX-ST-2026, Callsign: WA8XWR 
+ A grant was issued on 12/03/2026 to Beluga Systems, Inc., experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2321-EX-ST-2026 
+ Thu, 03 Dec 2026 10:55:00 EST 
+ 
+ 
+ 
+ File Number: 2382-EX-ST-2026, Callsign: WY9XJZ 
+ A grant was issued on 12/03/2026 to Space Explorations Technologies, experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=2382-EX-ST-2026 
+ Thu, 03 Dec 2026 10:32:00 EST 
+ 
+ 
+ 
+ File Number: 2298-EX-ST-2026, Callsign: WA8XYV 
+ A grant was issued on 12/03/2026 to Phoenix Peak, Inc, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2298-EX-ST-2026 
+ Thu, 03 Dec 2026 10:17:00 EST 
+ 
+ 
+ 
+ File Number: 0721-EX-CR-2026, Callsign: WM2XTT 
+ A grant was issued on 12/03/2026 to Raytheon Company, experiment type: Military 
+../reports/GetApplicationInfo.cfm?id_file_num=0721-EX-CR-2026 
+ Thu, 03 Dec 2026 09:18:00 EST 
+ 
+ 
+ 
+ File Number: 0252-EX-CM-2026, Callsign: WP2XWH 
+ A grant was issued on 12/03/2026 to Rocket Lab USA, Inc., experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0252-EX-CM-2026 
+ Thu, 03 Dec 2026 09:08:00 EST 
+ 
+ 
+ 
+ File Number: 2412-EX-ST-2026, Callsign: WA8XYU 
+ A grant was issued on 12/03/2026 to King County Sheriff's Office, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2412-EX-ST-2026 
+ Thu, 03 Dec 2026 08:45:00 EST 
+ 
+ 
+ 
+ File Number: 2392-EX-ST-2026, Callsign: WA8XYR 
+ A grant was issued on 12/03/2026 to Sennheiser Electronic Corporation, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2392-EX-ST-2026 
+ Thu, 03 Dec 2026 07:35:00 EST 
+ 
+ 
+ 
+ File Number: 0185-EX-CM-2026, Callsign: WQ2XEW 
+ A grant was issued on 12/03/2026 to Cowboy Space Corp., experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0185-EX-CM-2026 
+ Thu, 03 Dec 2026 07:21:00 EST 
+ 
+ 
+ 
+ File Number: 2336-EX-ST-2026, Callsign: WA8XVF 
+ A grant was issued on 12/02/2026 to Northrop Grumman Systems Corporation, experiment type: Propagation Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2336-EX-ST-2026 
+ Wed, 02 Dec 2026 14:53:00 EST 
+ 
+ 
+ 
+ File Number: 2259-EX-ST-2026, Callsign: WA8XYP 
+ A grant was issued on 12/02/2026 to Systems & Technology Research, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2259-EX-ST-2026 
+ Wed, 02 Dec 2026 13:15:00 EST 
+ 
+ 
+ 
+ File Number: 2299-EX-ST-2026, Callsign: WA8XQG 
+ A grant was issued on 12/02/2026 to Stratolaunch, LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2299-EX-ST-2026 
+ Wed, 02 Dec 2026 13:06:00 EST 
+ 
+ 
+ 
+ File Number: 2162-EX-ST-2026, Callsign: WA8XTA 
+ A grant was issued on 12/02/2026 to Anduril Industries, Inc., experiment type: Autonomous Underwater Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2162-EX-ST-2026 
+ Wed, 02 Dec 2026 12:40:00 EST 
+ 
+ 
+ 
+ File Number: 2183-EX-ST-2026, Callsign: WA8XYO 
+ A grant was issued on 12/02/2026 to SDF, Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2183-EX-ST-2026 
+ Wed, 02 Dec 2026 10:26:00 EST 
+ 
+ 
+ 
+ File Number: 2265-EX-ST-2026, Callsign: WA8XYN 
+ A grant was issued on 12/02/2026 to MATADOR UAS LOGISTICS, LLC DBA VALKYRIE UAS, experiment type: CV2X 
+../reports/GetApplicationInfo.cfm?id_file_num=2265-EX-ST-2026 
+ Wed, 02 Dec 2026 10:21:00 EST 
+ 
+ 
+ 
+ File Number: 2226-EX-ST-2026, Callsign: WA8XWE 
+ A grant was issued on 12/02/2026 to NxGenComm, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2226-EX-ST-2026 
+ Wed, 02 Dec 2026 10:16:00 EST 
+ 
+ 
+ 
+ File Number: 0846-EX-CR-2026, Callsign: WI2XQH 
+ A grant was issued on 12/02/2026 to Fail-Safe Solutions, LLC, experiment type: Military 
+../reports/GetApplicationInfo.cfm?id_file_num=0846-EX-CR-2026 
+ Wed, 02 Dec 2026 10:14:00 EST 
+ 
+ 
+ 
+ File Number: 2333-EX-ST-2026, Callsign: WA8XYM 
+ A grant was issued on 12/02/2026 to General Atomics Aeronautical Systems Inc, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2333-EX-ST-2026 
+ Wed, 02 Dec 2026 10:11:00 EST 
+ 
+ 
+ 
+ File Number: 1063-EX-CN-2026, Callsign: WQ2XVB 
+ A grant was issued on 12/02/2026 to Wisk Aero, LLC, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1063-EX-CN-2026 
+ Wed, 02 Dec 2026 10:08:00 EST 
+ 
+ 
+ 
+ File Number: 1040-EX-CN-2026, Callsign: WQ2XYH 
+ A grant was issued on 12/02/2026 to Stellantis, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=1040-EX-CN-2026 
+ Wed, 02 Dec 2026 10:00:00 EST 
+ 
+ 
+ 
+ File Number: 1059-EX-CN-2026, Callsign: WQ2XYM 
+ A grant was issued on 12/02/2026 to Hawthorn Aero Inc, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=1059-EX-CN-2026 
+ Wed, 02 Dec 2026 09:53:00 EST 
+ 
+ 
+ 
+ File Number: 0184-EX-CM-2026, Callsign: WQ2XFP 
+ A grant was issued on 12/02/2026 to Viasat Inc., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0184-EX-CM-2026 
+ Wed, 02 Dec 2026 09:30:00 EST 
+ 
+ 
+ 
+ File Number: 0844-EX-CR-2026, Callsign: WP2XLO 
+ A grant was issued on 12/02/2026 to BLACK MOUNTAIN COMMUNICATIONS, experiment type: U-NII 
+../reports/GetApplicationInfo.cfm?id_file_num=0844-EX-CR-2026 
+ Wed, 02 Dec 2026 09:19:00 EST 
+ 
+ 
+ 
+ File Number: 0960-EX-CN-2026, Callsign: WQ2XXZ 
+ A grant was issued on 12/02/2026 to Zipline International Inc., experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0960-EX-CN-2026 
+ Wed, 02 Dec 2026 08:59:00 EST 
+ 
+ 
+ 
+ File Number: 1890-EX-ST-2026, Callsign: WA8XIP 
+ A grant was issued on 12/02/2026 to Southwest Research Institute, experiment type: Government 
+../reports/GetApplicationInfo.cfm?id_file_num=1890-EX-ST-2026 
+ Wed, 02 Dec 2026 08:39:00 EST 
+ 
+ 
+ 
+ File Number: 2220-EX-ST-2026, Callsign: WA8XTQ 
+ A grant was issued on 12/02/2026 to arad technologies LTD., experiment type: Not specified 
+../reports/GetApplicationInfo.cfm?id_file_num=2220-EX-ST-2026 
+ Wed, 02 Dec 2026 08:18:00 EST 
+ 
+ 
+ 
+ File Number: 2397-EX-ST-2026, Callsign: WA8XYL 
+ A grant was issued on 12/01/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2397-EX-ST-2026 
+ Tue, 01 Dec 2026 17:34:00 EST 
+ 
+ 
+ 
+ File Number: 2396-EX-ST-2026, Callsign: WA8XYK 
+ A grant was issued on 12/01/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2396-EX-ST-2026 
+ Tue, 01 Dec 2026 17:30:00 EST 
+ 
+ 
+ 
+ File Number: 1502-EX-ST-2026, Callsign: WA8XYJ 
+ A grant was issued on 12/01/2026 to Aerial Intelligence Inc., experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=1502-EX-ST-2026 
+ Tue, 01 Dec 2026 17:00:00 EST 
+ 
+ 
+ 
+ File Number: 2242-EX-ST-2026, Callsign: WA8XUI 
+ A grant was issued on 12/01/2026 to Space Exploration Technologies Corp. (SpaceX), experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=2242-EX-ST-2026 
+ Tue, 01 Dec 2026 15:42:00 EST 
+ 
+ 
+ 
+ File Number: 0230-EX-CM-2026, Callsign: WQ2XOK 
+ A grant was issued on 12/01/2026 to Booz Allen Hamilton, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0230-EX-CM-2026 
+ Tue, 01 Dec 2026 12:53:00 EST 
+ 
+ 
+ 
+ File Number: 2400-EX-ST-2026, Callsign: WA8XYI 
+ A grant was issued on 12/01/2026 to Hidden Level, Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2400-EX-ST-2026 
+ Tue, 01 Dec 2026 12:52:00 EST 
+ 
+ 
+ 
+ File Number: 2325-EX-ST-2026, Callsign: WA8XWQ 
+ A grant was issued on 12/01/2026 to Texas A&M University Corpus Christi, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2325-EX-ST-2026 
+ Tue, 01 Dec 2026 12:33:00 EST 
+ 
+ 
+ 
+ File Number: 0825-EX-CR-2026, Callsign: WN2XGB 
+ A grant was issued on 12/01/2026 to Dynetics, Inc., experiment type: Military 
+../reports/GetApplicationInfo.cfm?id_file_num=0825-EX-CR-2026 
+ Tue, 01 Dec 2026 12:25:00 EST 
+ 
+ 
+ 
+ File Number: 0831-EX-CR-2026, Callsign: WP2XEO 
+ A grant was issued on 12/01/2026 to uAvionix Corporation, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=0831-EX-CR-2026 
+ Tue, 01 Dec 2026 12:19:00 EST 
+ 
+ 
+ 
+ File Number: 2331-EX-ST-2026, Callsign: WA8XYH 
+ A grant was issued on 12/01/2026 to MaXentric Technologies LLC, experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=2331-EX-ST-2026 
+ Tue, 01 Dec 2026 12:12:00 EST 
+ 
+ 
+ 
+ File Number: 2161-EX-ST-2026, Callsign: WA8XYG 
+ A grant was issued on 12/01/2026 to Raytheon, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2161-EX-ST-2026 
+ Tue, 01 Dec 2026 11:41:00 EST 
+ 
+ 
+ 
+ File Number: 1165-EX-CN-2026, Callsign: WQ2XWZ 
+ A grant was issued on 12/01/2026 to Raytheon Company, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1165-EX-CN-2026 
+ Tue, 01 Dec 2026 11:31:00 EST 
+ 
+ 
+ 
+ File Number: 1121-EX-CN-2026, Callsign: WQ2XWI 
+ A grant was issued on 12/01/2026 to Mayman Aerospace, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=1121-EX-CN-2026 
+ Tue, 01 Dec 2026 10:48:00 EST 
+ 
+ 
+ 
+ File Number: 1119-EX-CN-2026, Callsign: WQ2XWH 
+ A grant was issued on 12/01/2026 to Mayman Aerospace, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=1119-EX-CN-2026 
+ Tue, 01 Dec 2026 10:44:00 EST 
+ 
+ 
+ 
+ File Number: 2266-EX-ST-2026, Callsign: WA8XYE 
+ A grant was issued on 12/01/2026 to General Atomics Aeronautical Systems Inc, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2266-EX-ST-2026 
+ Tue, 01 Dec 2026 10:29:00 EST 
+ 
+ 
+ 
+ File Number: 0797-EX-CR-2026, Callsign: WM2XXZ 
+ A grant was issued on 12/01/2026 to Qualcomm Technologies, Inc., experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0797-EX-CR-2026 
+ Tue, 01 Dec 2026 09:45:00 EST 
+ 
+ 
+ 
+ File Number: 1093-EX-CN-2026, Callsign: WQ2XVE 
+ A grant was issued on 12/01/2026 to Iridium Satellite LLC, experiment type: big LEO (Low Earth Orbit) 
+../reports/GetApplicationInfo.cfm?id_file_num=1093-EX-CN-2026 
+ Tue, 01 Dec 2026 09:44:00 EST 
+ 
+ 
+ 
+ File Number: 0749-EX-CR-2026, Callsign: WN2XCR 
+ A grant was issued on 12/01/2026 to COUNTY INFORMATION SERVICES, LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0749-EX-CR-2026 
+ Tue, 01 Dec 2026 09:42:00 EST 
+ 
+ 
+ 
+ File Number: 2314-EX-ST-2026, Callsign: WA8XYD 
+ A grant was issued on 12/01/2026 to NxGenComm, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2314-EX-ST-2026 
+ Tue, 01 Dec 2026 09:39:00 EST 
+ 
+ 
+ 
+ File Number: 2154-EX-ST-2026, Callsign: WA8XYC 
+ A grant was issued on 12/01/2026 to Alta-Intel, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2154-EX-ST-2026 
+ Tue, 01 Dec 2026 09:25:00 EST 
+ 
+ 
+ 
+ File Number: 0176-EX-CM-2026, Callsign: WO2XPY 
+ A grant was issued on 12/01/2026 to RCA Telecom LLC, experiment type: HF Channel Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0176-EX-CM-2026 
+ Tue, 01 Dec 2026 09:23:00 EST 
+ 
+ 
+ 
+ File Number: 2235-EX-ST-2026, Callsign: WA9XJY 
+ A grant was issued on 12/01/2026 to DRS Laurel Technologies, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2235-EX-ST-2026 
+ Tue, 01 Dec 2026 08:55:00 EST 
+ 
+ 
+ 
+ File Number: 2384-EX-ST-2026, Callsign: WT9XBJ 
+ A grant was issued on 12/01/2026 to Space Exploration Technologies Corp., experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2384-EX-ST-2026 
+ Tue, 01 Dec 2026 08:39:00 EST 
+ 
+ 
+ 
+ File Number: 1898-EX-ST-2026, Callsign: WB9XHO 
+ A grant was issued on 12/01/2026 to General Atomics Integrated Intelligence, Inc., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=1898-EX-ST-2026 
+ Tue, 01 Dec 2026 08:22:00 EST 
+ 
+ 
+ 
+ File Number: 0188-EX-CM-2026, Callsign: WQ2XGI 
+ A grant was issued on 12/01/2026 to BAE Systems Information and Electronic Systems Integration Inc., experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0188-EX-CM-2026 
+ Tue, 01 Dec 2026 08:21:00 EST 
+ 
+ 
+ 
+ File Number: 0810-EX-CR-2026, Callsign: WF2XWU 
+ A grant was issued on 11/30/2026 to Lockheed Martin Corporation, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0810-EX-CR-2026 
+ Mon, 30 Nov 2026 17:00:00 EST 
+ 
+ 
+ 
+ File Number: 2255-EX-ST-2026, Callsign: WA8XYA 
+ A grant was issued on 11/30/2026 to The BOEING Company, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2255-EX-ST-2026 
+ Mon, 30 Nov 2026 15:41:00 EST 
+ 
+ 
+ 
+ File Number: 0702-EX-CR-2026, Callsign: WE2XUI 
+ A grant was issued on 11/30/2026 to Boeing Company, The, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0702-EX-CR-2026 
+ Mon, 30 Nov 2026 15:13:00 EST 
+ 
+ 
+ 
+ File Number: 1251-EX-CN-2026, Callsign: WQ2XYL 
+ A grant was issued on 11/30/2026 to 1Ship LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1251-EX-CN-2026 
+ Mon, 30 Nov 2026 15:04:00 EST 
+ 
+ 
+ 
+ File Number: 2351-EX-ST-2026, Callsign: WA8XVH 
+ A grant was issued on 11/30/2026 to Northrop Grumman Systems Corporation, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2351-EX-ST-2026 
+ Mon, 30 Nov 2026 14:47:00 EST 
+ 
+ 
+ 
+ File Number: 1495-EX-ST-2026, Callsign: WA8XXZ 
+ A grant was issued on 11/30/2026 to Florida Department Of Law Enforcement, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1495-EX-ST-2026 
+ Mon, 30 Nov 2026 14:46:00 EST 
+ 
+ 
+ 
+ File Number: 1182-EX-CN-2026, Callsign: WQ2XZJ 
+ A grant was issued on 11/30/2026 to MidwayNet, LLC, experiment type: U-NII 
+../reports/GetApplicationInfo.cfm?id_file_num=1182-EX-CN-2026 
+ Mon, 30 Nov 2026 12:44:00 EST 
+ 
+ 
+ 
+ File Number: 2373-EX-ST-2026, Callsign: WA8XXY 
+ A grant was issued on 11/30/2026 to Lockheed Martin Corporation, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2373-EX-ST-2026 
+ Mon, 30 Nov 2026 12:36:00 EST 
+ 
+ 
+ 
+ File Number: 2377-EX-ST-2026, Callsign: WA8XXX 
+ A grant was issued on 11/30/2026 to Lockheed Martin Corporation, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2377-EX-ST-2026 
+ Mon, 30 Nov 2026 12:32:00 EST 
+ 
+ 
+ 
+ File Number: 0234-EX-CM-2026, Callsign: WI2XRN 
+ A grant was issued on 11/30/2026 to Liquid Robotics Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0234-EX-CM-2026 
+ Mon, 30 Nov 2026 12:06:00 EST 
+ 
+ 
+ 
+ File Number: 0236-EX-CM-2026, Callsign: WI2XRL 
+ A grant was issued on 11/30/2026 to Liquid Robotics Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0236-EX-CM-2026 
+ Mon, 30 Nov 2026 12:01:00 EST 
+ 
+ 
+ 
+ File Number: 2199-EX-ST-2026, Callsign: WA8XQR 
+ A grant was issued on 11/30/2026 to Raytheon, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2199-EX-ST-2026 
+ Mon, 30 Nov 2026 10:50:00 EST 
+ 
+ 
+ 
+ File Number: 0706-EX-CN-2026, Callsign: WQ2XSA 
+ A grant was issued on 11/30/2026 to BlackVe, Inc., experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0706-EX-CN-2026 
+ Mon, 30 Nov 2026 10:43:00 EST 
+ 
+ 
+ 
+ File Number: 2353-EX-ST-2026, Callsign: WA8XVI 
+ A grant was issued on 11/30/2026 to BOUNCE IMAGING, INC., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2353-EX-ST-2026 
+ Mon, 30 Nov 2026 10:29:00 EST 
+ 
+ 
+ 
+ File Number: 0168-EX-CM-2026, Callsign: WP2XDV 
+ A grant was issued on 11/30/2026 to Joby Aero, Inc., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0168-EX-CM-2026 
+ Mon, 30 Nov 2026 10:10:00 EST 
+ 
+ 
+ 
+ File Number: 2381-EX-ST-2026, Callsign: WA8XXW 
+ A grant was issued on 11/30/2026 to Northeastern University, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2381-EX-ST-2026 
+ Mon, 30 Nov 2026 10:01:00 EST 
+ 
+ 
+ 
+ File Number: 0801-EX-CR-2026, Callsign: WN2XFL 
+ A grant was issued on 11/30/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0801-EX-CR-2026 
+ Mon, 30 Nov 2026 09:55:00 EST 
+ 
+ 
+ 
+ File Number: 0218-EX-CM-2026, Callsign: WG2XVB 
+ A grant was issued on 11/30/2026 to The Boeing Company, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0218-EX-CM-2026 
+ Mon, 30 Nov 2026 09:51:00 EST 
+ 
+ 
+ 
+ File Number: 2385-EX-ST-2026, Callsign: WA8XWD 
+ A grant was issued on 11/30/2026 to Ericsson Inc, experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=2385-EX-ST-2026 
+ Mon, 30 Nov 2026 09:43:00 EST 
+ 
+ 
+ 
+ File Number: 0847-EX-CN-2026, Callsign: WQ2XSH 
+ A grant was issued on 11/30/2026 to True Anomaly, Inc., experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0847-EX-CN-2026 
+ Mon, 30 Nov 2026 09:29:00 EST 
+ 
+ 
+ 
+ File Number: 1105-EX-CN-2026, Callsign: WQ2XWN 
+ A grant was issued on 11/30/2026 to MIT Lincoln Laboratory, experiment type: RF Sensor 
+../reports/GetApplicationInfo.cfm?id_file_num=1105-EX-CN-2026 
+ Mon, 30 Nov 2026 09:28:00 EST 
+ 
+ 
+ 
+ File Number: 2119-EX-ST-2026, Callsign: WA8XXV 
+ A grant was issued on 11/30/2026 to Metrea Advanced Signals LLC, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2119-EX-ST-2026 
+ Mon, 30 Nov 2026 09:04:00 EST 
+ 
+ 
+ 
+ File Number: 0424-EX-CN-2026, Callsign: WQ2XTV 
+ A grant was issued on 11/30/2026 to Northrop Grumman Systems Corporation, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0424-EX-CN-2026 
+ Mon, 30 Nov 2026 08:56:00 EST 
+ 
+ 
+ 
+ File Number: 2050-EX-ST-2026, Callsign: WA8XXU 
+ A grant was issued on 11/30/2026 to Space Exploration Technologies Corp. (SpaceX), experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=2050-EX-ST-2026 
+ Mon, 30 Nov 2026 08:54:00 EST 
+ 
+ 
+ 
+ File Number: 2272-EX-ST-2026, Callsign: WA8XXT 
+ A grant was issued on 11/30/2026 to King County Sheriff's Office, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2272-EX-ST-2026 
+ Mon, 30 Nov 2026 08:47:00 EST 
+ 
+ 
+ 
+ File Number: 2308-EX-ST-2026, Callsign: WA8XXS 
+ A grant was issued on 11/30/2026 to King County Sheriff's Office, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2308-EX-ST-2026 
+ Mon, 30 Nov 2026 08:45:00 EST 
+ 
+ 
+ 
+ File Number: 2256-EX-ST-2026, Callsign: WH2XUB 
+ A grant was issued on 11/30/2026 to Space Exploration Technologies Corp (SpaceX), experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=2256-EX-ST-2026 
+ Mon, 30 Nov 2026 08:44:00 EST 
+ 
+ 
+ 
+ File Number: 2360-EX-ST-2026, Callsign: WA8XXR 
+ A grant was issued on 11/30/2026 to Robin Radar Systems, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2360-EX-ST-2026 
+ Mon, 30 Nov 2026 08:36:00 EST 
+ 
+ 
+ 
+ File Number: 0943-EX-CN-2026, Callsign: WQ2XXX 
+ A grant was issued on 11/30/2026 to Northrop Grumman Systems Corporation, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0943-EX-CN-2026 
+ Mon, 30 Nov 2026 08:35:00 EST 
+ 
+ 
+ 
+ File Number: 1113-EX-CN-2026, Callsign: WQ2XWV 
+ A grant was issued on 11/30/2026 to CPI Satcom & Antenna Technologies Inc., experiment type: SATCOM-on-the-move (SOTM) 
+../reports/GetApplicationInfo.cfm?id_file_num=1113-EX-CN-2026 
+ Mon, 30 Nov 2026 08:16:00 EST 
+ 
+ 
+ 
+ File Number: 0827-EX-CR-2026, Callsign: WP2XIR 
+ A grant was issued on 11/30/2026 to BAE Systems Information and Electronic Systems Integration Inc., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0827-EX-CR-2026 
+ Mon, 30 Nov 2026 08:12:00 EST 
+ 
+ 
+ 
+ File Number: 0826-EX-CR-2026, Callsign: WL2XKP 
+ A grant was issued on 11/30/2026 to BAE Systems Information and Electronic Systems Integration Inc., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0826-EX-CR-2026 
+ Mon, 30 Nov 2026 08:07:00 EST 
+ 
+ 
+ 
+ File Number: 2278-EX-ST-2026, Callsign: WA8XXQ 
+ A grant was issued on 11/30/2026 to MRTC Motorsport Communications, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2278-EX-ST-2026 
+ Mon, 30 Nov 2026 07:51:00 EST 
+ 
+ 
+ 
+ File Number: 0760-EX-CR-2026, Callsign: WJ2XST 
+ A grant was issued on 11/30/2026 to Northrop Grumman Systems Corporation, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0760-EX-CR-2026 
+ Mon, 30 Nov 2026 07:51:00 EST 
+ 
+ 
+ 
+ File Number: 1160-EX-CN-2026, Callsign: WQ2XZG 
+ A grant was issued on 11/30/2026 to Ultra I&C, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1160-EX-CN-2026 
+ Mon, 30 Nov 2026 07:38:00 EST 
+ 
+ 
+ 
+ File Number: 2294-EX-ST-2026, Callsign: WA8XXN 
+ A grant was issued on 11/27/2026 to DRS Laurel Technologies, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2294-EX-ST-2026 
+ Fri, 27 Nov 2026 14:45:00 EST 
+ 
+ 
+ 
+ File Number: 2332-EX-ST-2026, Callsign: WA8XXM 
+ A grant was issued on 11/27/2026 to SRC Inc., experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2332-EX-ST-2026 
+ Fri, 27 Nov 2026 14:30:00 EST 
+ 
+ 
+ 
+ File Number: 2362-EX-ST-2026, Callsign: WB9XHC 
+ A grant was issued on 11/27/2026 to DRS Sustainment Systems, Inc, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2362-EX-ST-2026 
+ Fri, 27 Nov 2026 13:37:00 EST 
+ 
+ 
+ 
+ File Number: 0714-EX-CR-2026, Callsign: WM2XZV 
+ A grant was issued on 11/27/2026 to Parable Broadcasting Company, LLC, experiment type: HF Channel Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0714-EX-CR-2026 
+ Fri, 27 Nov 2026 09:59:00 EST 
+ 
+ 
+ 
+ File Number: 2338-EX-ST-2026, Callsign: WA8XXL 
+ A grant was issued on 11/27/2026 to Hidden Level, Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2338-EX-ST-2026 
+ Fri, 27 Nov 2026 07:44:00 EST 
+ 
+ 
+ 
+ File Number: 2369-EX-ST-2026, Callsign: WA8XXK 
+ A grant was issued on 11/27/2026 to Hidden Level, Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2369-EX-ST-2026 
+ Fri, 27 Nov 2026 07:34:00 EST 
+ 
+ 
+ 
+ File Number: 2365-EX-ST-2026, Callsign: WA8XXJ 
+ A grant was issued on 11/27/2026 to Silvus Technologies, Inc., experiment type: MIMO/MANET 
+../reports/GetApplicationInfo.cfm?id_file_num=2365-EX-ST-2026 
+ Fri, 27 Nov 2026 07:10:00 EST 
+ 
+ 
+ 
+ File Number: 2240-EX-ST-2026, Callsign: WA8XUO 
+ A grant was issued on 11/25/2026 to Stratolaunch, LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2240-EX-ST-2026 
+ Wed, 25 Nov 2026 11:43:00 EST 
+ 
+ 
+ 
+ File Number: 2176-EX-ST-2026, Callsign: WA9XUB 
+ A grant was issued on 11/25/2026 to Odys Aviation, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2176-EX-ST-2026 
+ Wed, 25 Nov 2026 11:00:00 EST 
+ 
+ 
+ 
+ File Number: 2273-EX-ST-2026, Callsign: WU9XCQ 
+ A grant was issued on 11/25/2026 to Space Exploration Holdings, LLC, experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=2273-EX-ST-2026 
+ Wed, 25 Nov 2026 10:58:00 EST 
+ 
+ 
+ 
+ File Number: 2371-EX-ST-2026, Callsign: WA8XVE 
+ A grant was issued on 11/25/2026 to Caos Capital, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2371-EX-ST-2026 
+ Wed, 25 Nov 2026 10:47:00 EST 
+ 
+ 
+ 
+ File Number: 2339-EX-ST-2026, Callsign: WA8XVD 
+ A grant was issued on 11/25/2026 to Aerial Video Systems, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2339-EX-ST-2026 
+ Wed, 25 Nov 2026 10:38:00 EST 
+ 
+ 
+ 
+ File Number: 2357-EX-ST-2026, Callsign: WA8XXI 
+ A grant was issued on 11/25/2026 to Aerial Video Systems, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2357-EX-ST-2026 
+ Wed, 25 Nov 2026 10:26:00 EST 
+ 
+ 
+ 
+ File Number: 2043-EX-ST-2026, Callsign: WA8XXH 
+ A grant was issued on 11/25/2026 to Flagship Labs 112, Inc., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2043-EX-ST-2026 
+ Wed, 25 Nov 2026 08:41:00 EST 
+ 
+ 
+ 
+ File Number: 0766-EX-CN-2026, Callsign: WQ2XVQ 
+ A grant was issued on 11/25/2026 to Navmar Applied Sciences Corporation, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=0766-EX-CN-2026 
+ Wed, 25 Nov 2026 08:09:00 EST 
+ 
+ 
+ 
+ File Number: 2268-EX-ST-2026, Callsign: WA8XUF 
+ A grant was issued on 11/25/2026 to EPIROC DIGITAL SAFETY SOLUTIONS SOUTH AFRICA (PTY) LTD, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2268-EX-ST-2026 
+ Wed, 25 Nov 2026 07:24:00 EST 
+ 
+ 
+ 
+ File Number: 0384-EX-CN-2026, Callsign: WQ2XPR 
+ A grant was issued on 11/24/2026 to CesiumAstro, Inc., experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0384-EX-CN-2026 
+ Tue, 24 Nov 2026 16:37:00 EST 
+ 
+ 
+ 
+ File Number: 0503-EX-CR-2026, Callsign: WO2XTC 
+ A grant was issued on 11/24/2026 to Kenworth Trucking, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0503-EX-CR-2026 
+ Tue, 24 Nov 2026 15:07:00 EST 
+ 
+ 
+ 
+ File Number: 2230-EX-ST-2026, Callsign: WA8XXG 
+ A grant was issued on 11/24/2026 to ShawnTech Communications LLC, experiment type: Prison Communications Control 
+../reports/GetApplicationInfo.cfm?id_file_num=2230-EX-ST-2026 
+ Tue, 24 Nov 2026 11:40:00 EST 
+ 
+ 
+ 
+ File Number: 0961-EX-CN-2026, Callsign: WQ2XVC 
+ A grant was issued on 11/24/2026 to University of Alabama, experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0961-EX-CN-2026 
+ Tue, 24 Nov 2026 10:00:00 EST 
+ 
+ 
+ 
+ File Number: 0635-EX-CN-2026, Callsign: WQ2XVW 
+ A grant was issued on 11/24/2026 to CPI Satcom & Antenna Technologies Inc., experiment type: SATCOM-on-the-move (SOTM) 
+../reports/GetApplicationInfo.cfm?id_file_num=0635-EX-CN-2026 
+ Tue, 24 Nov 2026 08:53:00 EST 
+ 
+ 
+ 
+ File Number: 0958-EX-CN-2026, Callsign: WQ2XYA 
+ A grant was issued on 11/24/2026 to Anduril Industries, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0958-EX-CN-2026 
+ Tue, 24 Nov 2026 08:32:00 EST 
+ 
+ 
+ 
+ File Number: 0722-EX-CR-2026, Callsign: WN2XEJ 
+ A grant was issued on 11/24/2026 to Nokia, experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=0722-EX-CR-2026 
+ Tue, 24 Nov 2026 08:29:00 EST 
+ 
+ 
+ 
+ File Number: 0817-EX-CR-2026, Callsign: WM2XFL 
+ A grant was issued on 11/24/2026 to Airspan Networks Inc., experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=0817-EX-CR-2026 
+ Tue, 24 Nov 2026 07:57:00 EST 
+ 
+ 
+ 
+ File Number: 0816-EX-CR-2026, Callsign: WL2XAC 
+ A grant was issued on 11/24/2026 to Airspan Networks Inc., experiment type: 3G 
+../reports/GetApplicationInfo.cfm?id_file_num=0816-EX-CR-2026 
+ Tue, 24 Nov 2026 07:49:00 EST 
+ 
+ 
+ 
+ File Number: 0815-EX-CR-2026, Callsign: WO2XKI 
+ A grant was issued on 11/24/2026 to Airspan Networks Inc., experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=0815-EX-CR-2026 
+ Tue, 24 Nov 2026 07:47:00 EST 
+ 
+ 
+ 
+ File Number: 0814-EX-CR-2026, Callsign: WP2XEP 
+ A grant was issued on 11/24/2026 to Airspan Networks Inc., experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=0814-EX-CR-2026 
+ Tue, 24 Nov 2026 07:42:00 EST 
+ 
+ 
+ 
+ File Number: 0805-EX-CR-2026, Callsign: WO2XNY 
+ A grant was issued on 11/24/2026 to AURA Network Systems OpCo, LLC, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0805-EX-CR-2026 
+ Tue, 24 Nov 2026 07:33:00 EST 
+ 
+ 
+ 
+ File Number: 0678-EX-CR-2026, Callsign: WP2XBM 
+ A grant was issued on 11/23/2026 to Hidden Level, Inc., experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0678-EX-CR-2026 
+ Mon, 23 Nov 2026 17:48:00 EST 
+ 
+ 
+ 
+ File Number: 0567-EX-CR-2026, Callsign: WL2XHO 
+ A grant was issued on 11/23/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0567-EX-CR-2026 
+ Mon, 23 Nov 2026 17:38:00 EST 
+ 
+ 
+ 
+ File Number: 2229-EX-ST-2026, Callsign: WA8XXA 
+ A grant was issued on 11/23/2026 to ShawnTech Communications LLC, experiment type: Prison Communications Control 
+../reports/GetApplicationInfo.cfm?id_file_num=2229-EX-ST-2026 
+ Mon, 23 Nov 2026 16:53:00 EST 
+ 
+ 
+ 
+ File Number: 2228-EX-ST-2026, Callsign: WA8XWZ 
+ A grant was issued on 11/23/2026 to ShawnTech Communications LLC, experiment type: Prison Communications Control 
+../reports/GetApplicationInfo.cfm?id_file_num=2228-EX-ST-2026 
+ Mon, 23 Nov 2026 16:48:00 EST 
+ 
+ 
+ 
+ File Number: 2227-EX-ST-2026, Callsign: WA8XWY 
+ A grant was issued on 11/23/2026 to ShawnTech Communications LLC, experiment type: Prison Communications Control 
+../reports/GetApplicationInfo.cfm?id_file_num=2227-EX-ST-2026 
+ Mon, 23 Nov 2026 16:38:00 EST 
+ 
+ 
+ 
+ File Number: 2104-EX-ST-2026, Callsign: WA8XWX 
+ A grant was issued on 11/23/2026 to Kopter Group AG, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2104-EX-ST-2026 
+ Mon, 23 Nov 2026 13:56:00 EST 
+ 
+ 
+ 
+ File Number: 2276-EX-ST-2026, Callsign: WY9XKV 
+ A grant was issued on 11/23/2026 to CP Communications, experiment type: Remote Video Production 
+../reports/GetApplicationInfo.cfm?id_file_num=2276-EX-ST-2026 
+ Mon, 23 Nov 2026 12:54:00 EST 
+ 
+ 
+ 
+ File Number: 0839-EX-CN-2026, Callsign: WQ2XTK 
+ A grant was issued on 11/23/2026 to EarthTraq Corporation, experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0839-EX-CN-2026 
+ Mon, 23 Nov 2026 12:07:00 EST 
+ 
+ 
+ 
+ File Number: 0473-EX-CR-2026, Callsign: WO2XXW 
+ A grant was issued on 11/23/2026 to Vertex Aerospace LLC, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0473-EX-CR-2026 
+ Mon, 23 Nov 2026 11:02:00 EST 
+ 
+ 
+ 
+ File Number: 0718-EX-CR-2026, Callsign: WJ2XPP 
+ A grant was issued on 11/23/2026 to Nokia, experiment type: Citizens Broadband Radio Service 
+../reports/GetApplicationInfo.cfm?id_file_num=0718-EX-CR-2026 
+ Mon, 23 Nov 2026 07:01:00 EST 
+ 
+ 
+ 
+ File Number: 0768-EX-CR-2026, Callsign: WM2XYP 
+ A grant was issued on 11/23/2026 to Northrop Grumman Systems Corporation, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0768-EX-CR-2026 
+ Mon, 23 Nov 2026 06:46:00 EST 
+ 
+ 
+ 
+ File Number: 0769-EX-CR-2026, Callsign: WJ2XDX 
+ A grant was issued on 11/23/2026 to Northrop Grumman Systems Corporation, experiment type: Military 
+../reports/GetApplicationInfo.cfm?id_file_num=0769-EX-CR-2026 
+ Mon, 23 Nov 2026 06:41:00 EST 
+ 
+ 
+ 
+ File Number: 0509-EX-CR-2026, Callsign: WG2XIO 
+ A grant was issued on 11/20/2026 to Fargo, City of, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0509-EX-CR-2026 
+ Fri, 20 Nov 2026 17:32:00 EST 
+ 
+ 
+ 
+ File Number: 0495-EX-CR-2026, Callsign: WJ2XUJ 
+ A grant was issued on 11/20/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0495-EX-CR-2026 
+ Fri, 20 Nov 2026 16:48:00 EST 
+ 
+ 
+ 
+ File Number: 0303-EX-CR-2026, Callsign: WO2XZJ 
+ A grant was issued on 11/20/2026 to BAE Systems Information and Electronic Systems Integration Inc., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0303-EX-CR-2026 
+ Fri, 20 Nov 2026 14:34:00 EST 
+ 
+ 
+ 
+ File Number: 1075-EX-CN-2026, Callsign: WQ2XWP 
+ A grant was issued on 11/20/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1075-EX-CN-2026 
+ Fri, 20 Nov 2026 14:15:00 EST 
+ 
+ 
+ 
+ File Number: 2248-EX-ST-2026, Callsign: WA8XWW 
+ A grant was issued on 11/20/2026 to The BOEING Company, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2248-EX-ST-2026 
+ Fri, 20 Nov 2026 14:10:00 EST 
+ 
+ 
+ 
+ File Number: 2136-EX-ST-2026, Callsign: WA8XWV 
+ A grant was issued on 11/20/2026 to General Atomics Aeronautical Systems Inc, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2136-EX-ST-2026 
+ Fri, 20 Nov 2026 13:59:00 EST 
+ 
+ 
+ 
+ File Number: 2084-EX-ST-2026, Callsign: WA8XWU 
+ A grant was issued on 11/20/2026 to General Dynamics Mission Systems, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2084-EX-ST-2026 
+ Fri, 20 Nov 2026 13:53:00 EST 
+ 
+ 
+ 
+ File Number: 0644-EX-CR-2026, Callsign: WM2XZT 
+ A grant was issued on 11/20/2026 to Cohere Technologies, Inc., experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0644-EX-CR-2026 
+ Fri, 20 Nov 2026 13:14:00 EST 
+ 
+ 
+ 
+ File Number: 2274-EX-ST-2026, Callsign: WA8XWT 
+ A grant was issued on 11/20/2026 to The Johns Hopkins Applied Physics Laboratory (JHUAPL), experiment type: Propagation Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2274-EX-ST-2026 
+ Fri, 20 Nov 2026 11:52:00 EST 
+ 
+ 
+ 
+ File Number: 2225-EX-ST-2026, Callsign: WZ9XMM 
+ A grant was issued on 11/20/2026 to Space Exploration Technologies Corp., experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=2225-EX-ST-2026 
+ Fri, 20 Nov 2026 11:27:00 EST 
+ 
+ 
+ 
+ File Number: 2283-EX-ST-2026, Callsign: WA8XWS 
+ A grant was issued on 11/20/2026 to D-Fend Solutions AD Inc, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2283-EX-ST-2026 
+ Fri, 20 Nov 2026 09:49:00 EST 
+ 
+ 
+ 
+ File Number: 0725-EX-CR-2026, Callsign: WC2XLR 
+ A grant was issued on 11/20/2026 to General Atomics Aeronautical Systems, Inc., experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=0725-EX-CR-2026 
+ Fri, 20 Nov 2026 08:58:00 EST 
+ 
+ 
+ 
+ File Number: 0244-EX-CM-2026, Callsign: WQ2XSR 
+ A grant was issued on 11/20/2026 to HELLA GmbH & Co. KGaA, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0244-EX-CM-2026 
+ Fri, 20 Nov 2026 08:40:00 EST 
+ 
+ 
+ 
+ File Number: 0237-EX-CM-2026, Callsign: WO2XCG 
+ A grant was issued on 11/19/2026 to Space Exploration Holdings, LLC, experiment type: Long Term Evolution 
+../reports/GetApplicationInfo.cfm?id_file_num=0237-EX-CM-2026 
+ Thu, 19 Nov 2026 15:19:00 EST 
+ 
+ 
+ 
+ File Number: 1546-EX-ST-2026, Callsign: WA8XWO 
+ A grant was issued on 11/19/2026 to DRS Sustainment Systems, Inc, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1546-EX-ST-2026 
+ Thu, 19 Nov 2026 15:18:00 EST 
+ 
+ 
+ 
+ File Number: 2387-EX-ST-2026, Callsign: WA8XWN 
+ A grant was issued on 11/19/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2387-EX-ST-2026 
+ Thu, 19 Nov 2026 14:58:00 EST 
+ 
+ 
+ 
+ File Number: 0812-EX-CR-2026, Callsign: WM2XEA 
+ A grant was issued on 11/19/2026 to Lockheed Martin Corporation, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0812-EX-CR-2026 
+ Thu, 19 Nov 2026 12:47:00 EST 
+ 
+ 
+ 
+ File Number: 0811-EX-CR-2026, Callsign: WM2XCQ 
+ A grant was issued on 11/19/2026 to Lockheed Martin Corporation, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0811-EX-CR-2026 
+ Thu, 19 Nov 2026 12:46:00 EST 
+ 
+ 
+ 
+ File Number: 2386-EX-ST-2026, Callsign: WA8XWM 
+ A grant was issued on 11/19/2026 to RF Film Inc., experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2386-EX-ST-2026 
+ Thu, 19 Nov 2026 12:41:00 EST 
+ 
+ 
+ 
+ File Number: 0807-EX-CR-2026, Callsign: WQ2XDH 
+ A grant was issued on 11/19/2026 to Georgia Institute of Technology, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0807-EX-CR-2026 
+ Thu, 19 Nov 2026 12:06:00 EST 
+ 
+ 
+ 
+ File Number: 2291-EX-ST-2026, Callsign: WA8XWL 
+ A grant was issued on 11/19/2026 to Seesai Limited, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2291-EX-ST-2026 
+ Thu, 19 Nov 2026 11:50:00 EST 
+ 
+ 
+ 
+ File Number: 2286-EX-ST-2026, Callsign: WA8XUG 
+ A grant was issued on 11/19/2026 to Narma Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2286-EX-ST-2026 
+ Thu, 19 Nov 2026 11:42:00 EST 
+ 
+ 
+ 
+ File Number: 2309-EX-ST-2026, Callsign: WA8XBC 
+ A grant was issued on 11/19/2026 to Northrop Grumman Systems Corporation, experiment type: Identification Friend or Foe 
+../reports/GetApplicationInfo.cfm?id_file_num=2309-EX-ST-2026 
+ Thu, 19 Nov 2026 11:33:00 EST 
+ 
+ 
+ 
+ File Number: 2318-EX-ST-2026, Callsign: WA8XWK 
+ A grant was issued on 11/19/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2318-EX-ST-2026 
+ Thu, 19 Nov 2026 11:11:00 EST 
+ 
+ 
+ 
+ File Number: 2129-EX-ST-2026, Callsign: WA8XWJ 
+ A grant was issued on 11/19/2026 to The Johns Hopkins Applied Physics Laboratory (JHUAPL), experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2129-EX-ST-2026 
+ Thu, 19 Nov 2026 10:50:00 EST 
+ 
+ 
+ 
+ File Number: 0910-EX-CN-2026, Callsign: WQ2XVX 
+ A grant was issued on 11/19/2026 to HavocAI, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0910-EX-CN-2026 
+ Thu, 19 Nov 2026 09:54:00 EST 
+ 
+ 
+ 
+ File Number: 0836-EX-CN-2026, Callsign: WQ2XUR 
+ A grant was issued on 11/19/2026 to Sierra Space Corporation, experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0836-EX-CN-2026 
+ Thu, 19 Nov 2026 09:53:00 EST 
+ 
+ 
+ 
+ File Number: 0144-EX-CM-2026, Callsign: WM2XYY 
+ A grant was issued on 11/19/2026 to General Dynamics Land Systems, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0144-EX-CM-2026 
+ Thu, 19 Nov 2026 09:26:00 EST 
+ 
+ 
+ 
+ File Number: 2234-EX-ST-2026, Callsign: WA9XTO 
+ A grant was issued on 11/19/2026 to DRS Laurel Technologies, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2234-EX-ST-2026 
+ Thu, 19 Nov 2026 09:21:00 EST 
+ 
+ 
+ 
+ File Number: 2296-EX-ST-2026, Callsign: WA8XWI 
+ A grant was issued on 11/19/2026 to DRS Laurel Technologies, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2296-EX-ST-2026 
+ Thu, 19 Nov 2026 09:19:00 EST 
+ 
+ 
+ 
+ File Number: 1114-EX-CN-2026, Callsign: WQ2XWA 
+ A grant was issued on 11/19/2026 to The BOEING Company, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=1114-EX-CN-2026 
+ Thu, 19 Nov 2026 08:58:00 EST 
+ 
+ 
+ 
+ File Number: 2211-EX-ST-2026, Callsign: WA8XWH 
+ A grant was issued on 11/19/2026 to General Dynamics Mission Systems, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2211-EX-ST-2026 
+ Thu, 19 Nov 2026 08:17:00 EST 
+ 
+ 
+ 
+ File Number: 2148-EX-ST-2026, Callsign: WA8XWG 
+ A grant was issued on 11/19/2026 to Frequency Coordination Group, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2148-EX-ST-2026 
+ Thu, 19 Nov 2026 08:07:00 EST 
+ 
+ 
+ 
+ File Number: 2149-EX-ST-2026, Callsign: WA8XWF 
+ A grant was issued on 11/19/2026 to Echodyne Corp., experiment type: C-UAS 
+../reports/GetApplicationInfo.cfm?id_file_num=2149-EX-ST-2026 
+ Thu, 19 Nov 2026 08:06:00 EST 
+ 
+ 
+ 
+ File Number: 2275-EX-ST-2026, Callsign: WA9XFZ 
+ A grant was issued on 11/18/2026 to CP Communications, experiment type: Remote Video Production 
+../reports/GetApplicationInfo.cfm?id_file_num=2275-EX-ST-2026 
+ Wed, 18 Nov 2026 20:09:00 EST 
+ 
+ 
+ 
+ File Number: 0290-EX-CN-2026, Callsign: WQ2XLC 
+ A grant was issued on 11/18/2026 to Starcloud, experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0290-EX-CN-2026 
+ Wed, 18 Nov 2026 16:24:00 EST 
+ 
+ 
+ 
+ File Number: 2185-EX-ST-2026, Callsign: WA8XWB 
+ A grant was issued on 11/18/2026 to Leidos, Inc., experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2185-EX-ST-2026 
+ Wed, 18 Nov 2026 13:22:00 EST 
+ 
+ 
+ 
+ File Number: 1209-EX-CN-2026, Callsign: WQ2XXR 
+ A grant was issued on 11/18/2026 to MatrixSpace Inc., experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1209-EX-CN-2026 
+ Wed, 18 Nov 2026 12:15:00 EST 
+ 
+ 
+ 
+ File Number: 1022-EX-CN-2026, Callsign: WQ2XWQ 
+ A grant was issued on 11/18/2026 to Parallel Wireless, Inc., experiment type: 4G/LTE 
+../reports/GetApplicationInfo.cfm?id_file_num=1022-EX-CN-2026 
+ Wed, 18 Nov 2026 10:59:00 EST 
+ 
+ 
+ 
+ File Number: 1024-EX-CN-2026, Callsign: WQ2XWO 
+ A grant was issued on 11/18/2026 to PARALLEL WIRELESS INC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1024-EX-CN-2026 
+ Wed, 18 Nov 2026 10:47:00 EST 
+ 
+ 
+ 
+ File Number: 2322-EX-ST-2026, Callsign: WA8XWA 
+ A grant was issued on 11/18/2026 to Rainmaker Technology Corporation, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2322-EX-ST-2026 
+ Wed, 18 Nov 2026 10:19:00 EST 
+ 
+ 
+ 
+ File Number: 0635-EX-CR-2026, Callsign: WL2XIZ 
+ A grant was issued on 11/18/2026 to BAE Systems Land & Armaments LP, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0635-EX-CR-2026 
+ Wed, 18 Nov 2026 09:29:00 EST 
+ 
+ 
+ 
+ File Number: 2241-EX-ST-2026, Callsign: WA8XVZ 
+ A grant was issued on 11/18/2026 to Stoke Space Technologies, Inc., experiment type: Rocket Launch 
+../reports/GetApplicationInfo.cfm?id_file_num=2241-EX-ST-2026 
+ Wed, 18 Nov 2026 08:59:00 EST 
+ 
+ 
+ 
+ File Number: 0659-EX-CN-2026, Callsign: WQ2XRN 
+ A grant was issued on 11/18/2026 to Muon Space Inc., experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0659-EX-CN-2026 
+ Wed, 18 Nov 2026 08:28:00 EST 
+ 
+ 
+ 
+ File Number: 2224-EX-ST-2026, Callsign: WA8XVY 
+ A grant was issued on 11/18/2026 to SES Space & Defense, Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2224-EX-ST-2026 
+ Wed, 18 Nov 2026 08:26:00 EST 
+ 
+ 
+ 
+ File Number: 0843-EX-CN-2026, Callsign: WQ2XTN 
+ A grant was issued on 11/18/2026 to Northwood Space Corp., experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0843-EX-CN-2026 
+ Wed, 18 Nov 2026 08:22:00 EST 
+ 
+ 
+ 
+ File Number: 0565-EX-CN-2026, Callsign: WQ2XPD 
+ A grant was issued on 11/18/2026 to CesiumAstro, Inc., experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0565-EX-CN-2026 
+ Wed, 18 Nov 2026 08:09:00 EST 
+ 
+ 
+ 
+ File Number: 1020-EX-CN-2026, Callsign: WQ2XVI 
+ A grant was issued on 11/18/2026 to Anduril Industries, Inc., experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=1020-EX-CN-2026 
+ Wed, 18 Nov 2026 07:41:00 EST 
+ 
+ 
+ 
+ File Number: 2251-EX-ST-2026, Callsign: WA8XVV 
+ A grant was issued on 11/17/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2251-EX-ST-2026 
+ Tue, 17 Nov 2026 14:39:00 EST 
+ 
+ 
+ 
+ File Number: 2263-EX-ST-2026, Callsign: WA8XVU 
+ A grant was issued on 11/17/2026 to L3Harris Corp, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2263-EX-ST-2026 
+ Tue, 17 Nov 2026 14:38:00 EST 
+ 
+ 
+ 
+ File Number: 2281-EX-ST-2026, Callsign: WA8XVT 
+ A grant was issued on 11/17/2026 to Broadcast Sports International, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2281-EX-ST-2026 
+ Tue, 17 Nov 2026 14:31:00 EST 
+ 
+ 
+ 
+ File Number: 1882-EX-ST-2026, Callsign: WA8XVS 
+ A grant was issued on 11/17/2026 to Echodyne Corp., experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1882-EX-ST-2026 
+ Tue, 17 Nov 2026 13:49:00 EST 
+ 
+ 
+ 
+ File Number: 2232-EX-ST-2026, Callsign: WA8XVR 
+ A grant was issued on 11/17/2026 to Tycho AI Inc., experiment type: Telemetry, Tracking and Command 
+../reports/GetApplicationInfo.cfm?id_file_num=2232-EX-ST-2026 
+ Tue, 17 Nov 2026 13:42:00 EST 
+ 
+ 
+ 
+ File Number: 2289-EX-ST-2026, Callsign: WA8XVQ 
+ A grant was issued on 11/17/2026 to EMG USA, experiment type: Remote Video Production 
+../reports/GetApplicationInfo.cfm?id_file_num=2289-EX-ST-2026 
+ Tue, 17 Nov 2026 12:46:00 EST 
+ 
+ 
+ 
+ File Number: 2288-EX-ST-2026, Callsign: WA8XVP 
+ A grant was issued on 11/17/2026 to Caos Capital, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2288-EX-ST-2026 
+ Tue, 17 Nov 2026 12:36:00 EST 
+ 
+ 
+ 
+ File Number: 2287-EX-ST-2026, Callsign: WA8XVO 
+ A grant was issued on 11/17/2026 to EMG USA, experiment type: Remote Video Production 
+../reports/GetApplicationInfo.cfm?id_file_num=2287-EX-ST-2026 
+ Tue, 17 Nov 2026 12:32:00 EST 
+ 
+ 
+ 
+ File Number: 1175-EX-CN-2026, Callsign: WQ2XXD 
+ A grant was issued on 11/17/2026 to William S. Begley, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1175-EX-CN-2026 
+ Tue, 17 Nov 2026 11:01:00 EST 
+ 
+ 
+ 
+ File Number: 2173-EX-ST-2026, Callsign: WA8XVN 
+ A grant was issued on 11/17/2026 to Dillon Aero Inc., experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2173-EX-ST-2026 
+ Tue, 17 Nov 2026 10:51:00 EST 
+ 
+ 
+ 
+ File Number: 2092-EX-ST-2026, Callsign: WA8XVM 
+ A grant was issued on 11/17/2026 to Singularity Defense Corporation, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2092-EX-ST-2026 
+ Tue, 17 Nov 2026 10:19:00 EST 
+ 
+ 
+ 
+ File Number: 1740-EX-ST-2026, Callsign: WM2XUV 
+ A grant was issued on 11/17/2026 to Southwest Research Institute, experiment type: Propagation Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=1740-EX-ST-2026 
+ Tue, 17 Nov 2026 09:56:00 EST 
+ 
+ 
+ 
+ File Number: 0971-EX-CN-2026, Callsign: WQ2XXN 
+ A grant was issued on 11/17/2026 to Elbit America, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0971-EX-CN-2026 
+ Tue, 17 Nov 2026 09:19:00 EST 
+ 
+ 
+ 
+ File Number: 2066-EX-ST-2026, Callsign: WA8XVL 
+ A grant was issued on 11/17/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2066-EX-ST-2026 
+ Tue, 17 Nov 2026 09:15:00 EST 
+ 
+ 
+ 
+ File Number: 1078-EX-CN-2026, Callsign: WQ2XXO 
+ A grant was issued on 11/17/2026 to Panasonic Avionics Corporation, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=1078-EX-CN-2026 
+ Tue, 17 Nov 2026 09:06:00 EST 
+ 
+ 
+ 
+ File Number: 2191-EX-ST-2026, Callsign: WA9XYF 
+ A grant was issued on 11/17/2026 to Space Exploration Technologies Corp. (SpaceX), experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=2191-EX-ST-2026 
+ Tue, 17 Nov 2026 09:04:00 EST 
+ 
+ 
+ 
+ File Number: 2071-EX-ST-2026, Callsign: WX9XHX 
+ A grant was issued on 11/17/2026 to Parsons Government Services, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2071-EX-ST-2026 
+ Tue, 17 Nov 2026 09:02:00 EST 
+ 
+ 
+ 
+ File Number: 1957-EX-ST-2026, Callsign: WA8XVK 
+ A grant was issued on 11/17/2026 to Saab Inc., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1957-EX-ST-2026 
+ Tue, 17 Nov 2026 09:02:00 EST 
+ 
+ 
+ 
+ File Number: 2082-EX-ST-2026, Callsign: WY9XTA 
+ A grant was issued on 11/17/2026 to Astrobotic, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2082-EX-ST-2026 
+ Tue, 17 Nov 2026 08:15:00 EST 
+ 
+ 
+ 
+ File Number: 1089-EX-CN-2026, Callsign: WQ2XVP 
+ A grant was issued on 11/17/2026 to University of Massachusetts, experiment type: Wind Profiler Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1089-EX-CN-2026 
+ Tue, 17 Nov 2026 07:28:00 EST 
+ 
+ 
+ 
+ File Number: 0698-EX-CR-2026, Callsign: WL2XJK 
+ A grant was issued on 11/17/2026 to L3 Harris, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0698-EX-CR-2026 
+ Tue, 17 Nov 2026 07:20:00 EST 
+ 
+ 
+ 
+ File Number: 0405-EX-CR-2026, Callsign: WF2XMC 
+ A grant was issued on 11/16/2026 to Intelsat Inflight Licenses LLC, experiment type: Part 15 
+../reports/GetApplicationInfo.cfm?id_file_num=0405-EX-CR-2026 
+ Mon, 16 Nov 2026 18:35:00 EST 
+ 
+ 
+ 
+ File Number: 2337-EX-ST-2026, Callsign: WA8XVC 
+ A grant was issued on 11/16/2026 to CP Communications, experiment type: Remote Video Production 
+../reports/GetApplicationInfo.cfm?id_file_num=2337-EX-ST-2026 
+ Mon, 16 Nov 2026 16:50:00 EST 
+ 
+ 
+ 
+ File Number: 0973-EX-CN-2026, Callsign: WQ2XVL 
+ A grant was issued on 11/16/2026 to Insitu, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0973-EX-CN-2026 
+ Mon, 16 Nov 2026 15:24:00 EST 
+ 
+ 
+ 
+ File Number: 1894-EX-ST-2026, Callsign: WZ9XKY 
+ A grant was issued on 11/16/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1894-EX-ST-2026 
+ Mon, 16 Nov 2026 15:06:00 EST 
+ 
+ 
+ 
+ File Number: 2223-EX-ST-2026, Callsign: WA8XVB 
+ A grant was issued on 11/16/2026 to Falcata Defense LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2223-EX-ST-2026 
+ Mon, 16 Nov 2026 14:15:00 EST 
+ 
+ 
+ 
+ File Number: 2165-EX-ST-2026, Callsign: WA8XOR 
+ A grant was issued on 11/16/2026 to Falcata Defense LLC, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2165-EX-ST-2026 
+ Mon, 16 Nov 2026 14:09:00 EST 
+ 
+ 
+ 
+ File Number: 2076-EX-ST-2026, Callsign: WA8XVA 
+ A grant was issued on 11/16/2026 to Observation Without Limits, LLC, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2076-EX-ST-2026 
+ Mon, 16 Nov 2026 13:40:00 EST 
+ 
+ 
+ 
+ File Number: 2005-EX-ST-2026, Callsign: WA8XUZ 
+ A grant was issued on 11/16/2026 to Echodyne Corp, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2005-EX-ST-2026 
+ Mon, 16 Nov 2026 13:35:00 EST 
+ 
+ 
+ 
+ File Number: 1792-EX-ST-2026, Callsign: WA8XNV 
+ A grant was issued on 11/16/2026 to Fourth Front Aviation, Inc, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1792-EX-ST-2026 
+ Mon, 16 Nov 2026 13:20:00 EST 
+ 
+ 
+ 
+ File Number: 1511-EX-ST-2026, Callsign: WA8XKR 
+ A grant was issued on 11/16/2026 to Flux Research Group, University of Utah, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1511-EX-ST-2026 
+ Mon, 16 Nov 2026 11:19:00 EST 
+ 
+ 
+ 
+ File Number: 2207-EX-ST-2026, Callsign: WA8XUY 
+ A grant was issued on 11/16/2026 to Hidden Level, Inc., experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2207-EX-ST-2026 
+ Mon, 16 Nov 2026 10:43:00 EST 
+ 
+ 
+ 
+ File Number: 2147-EX-ST-2026, Callsign: WA8XUX 
+ A grant was issued on 11/16/2026 to L3Harris Technologies, Inc, experiment type: EMI / EMC testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2147-EX-ST-2026 
+ Mon, 16 Nov 2026 10:07:00 EST 
+ 
+ 
+ 
+ File Number: 0704-EX-CR-2026, Callsign: WD2XJP 
+ A grant was issued on 11/16/2026 to Massachusetts, University of, experiment type: Wind Profiler Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0704-EX-CR-2026 
+ Mon, 16 Nov 2026 09:31:00 EST 
+ 
+ 
+ 
+ File Number: 0789-EX-CN-2026, Callsign: WQ2XXH 
+ A grant was issued on 11/16/2026 to University of Central Florida, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0789-EX-CN-2026 
+ Mon, 16 Nov 2026 09:05:00 EST 
+ 
+ 
+ 
+ File Number: 1950-EX-ST-2026, Callsign: WA8XUW 
+ A grant was issued on 11/16/2026 to Lockheed Martin Corporation, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1950-EX-ST-2026 
+ Mon, 16 Nov 2026 08:57:00 EST 
+ 
+ 
+ 
+ File Number: 2023-EX-ST-2026, Callsign: WA8XUV 
+ A grant was issued on 11/16/2026 to Echodyne Corp., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2023-EX-ST-2026 
+ Mon, 16 Nov 2026 08:04:00 EST 
+ 
+ 
+ 
+ File Number: 1170-EX-CN-2026, Callsign: WQ2XXI 
+ A grant was issued on 11/16/2026 to MatrixSpace Inc., experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1170-EX-CN-2026 
+ Mon, 16 Nov 2026 07:40:00 EST 
+ 
+ 
+ 
+ File Number: 2188-EX-ST-2026, Callsign: WA8XUU 
+ A grant was issued on 11/13/2026 to Frequency Coordination Group, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2188-EX-ST-2026 
+ Fri, 13 Nov 2026 10:32:00 EST 
+ 
+ 
+ 
+ File Number: 2216-EX-ST-2026, Callsign: WA8XUT 
+ A grant was issued on 11/13/2026 to The Ohio State University, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2216-EX-ST-2026 
+ Fri, 13 Nov 2026 08:56:00 EST 
+ 
+ 
+ 
+ File Number: 0711-EX-CN-2026, Callsign: WQ2XSO 
+ A grant was issued on 11/13/2026 to University of Florida, experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0711-EX-CN-2026 
+ Fri, 13 Nov 2026 08:53:00 EST 
+ 
+ 
+ 
+ File Number: 2214-EX-ST-2026, Callsign: WP2XUO 
+ A grant was issued on 11/13/2026 to Falcata Defense LLC, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2214-EX-ST-2026 
+ Fri, 13 Nov 2026 08:45:00 EST 
+ 
+ 
+ 
+ File Number: 2198-EX-ST-2026, Callsign: WA8XUS 
+ A grant was issued on 11/13/2026 to Formula One Management Limited, experiment type: Special Event 
+../reports/GetApplicationInfo.cfm?id_file_num=2198-EX-ST-2026 
+ Fri, 13 Nov 2026 08:43:00 EST 
+ 
+ 
+ 
+ File Number: 0929-EX-CN-2026, Callsign: WQ2XTB 
+ A grant was issued on 11/13/2026 to The Boeing Company, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0929-EX-CN-2026 
+ Fri, 13 Nov 2026 08:42:00 EST 
+ 
+ 
+ 
+ File Number: 2192-EX-ST-2026, Callsign: WA8XUR 
+ A grant was issued on 11/13/2026 to Proxflyer USA, Inc., experiment type: Autonomous Underwater Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2192-EX-ST-2026 
+ Fri, 13 Nov 2026 08:33:00 EST 
+ 
+ 
+ 
+ File Number: 2172-EX-ST-2026, Callsign: WA8XUQ 
+ A grant was issued on 11/13/2026 to Kyocera International, Inc., experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=2172-EX-ST-2026 
+ Fri, 13 Nov 2026 08:33:00 EST 
+ 
+ 
+ 
+ File Number: 2169-EX-ST-2026, Callsign: WB9XEO 
+ A grant was issued on 11/13/2026 to Peraton Labs, experiment type: 5G technology 
+../reports/GetApplicationInfo.cfm?id_file_num=2169-EX-ST-2026 
+ Fri, 13 Nov 2026 08:27:00 EST 
+ 
+ 
+ 
+ File Number: 2091-EX-ST-2026, Callsign: WA8XUP 
+ A grant was issued on 11/13/2026 to Aerostar, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2091-EX-ST-2026 
+ Fri, 13 Nov 2026 08:24:00 EST 
+ 
+ 
+ 
+ File Number: 2048-EX-ST-2026, Callsign: WA8XSY 
+ A grant was issued on 11/12/2026 to Anduril Industries, Inc., experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2048-EX-ST-2026 
+ Thu, 12 Nov 2026 22:20:00 EST 
+ 
+ 
+ 
+ File Number: 2285-EX-ST-2026, Callsign: WB9XGC 
+ A grant was issued on 11/12/2026 to Caos Capital, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2285-EX-ST-2026 
+ Thu, 12 Nov 2026 11:17:00 EST 
+ 
+ 
+ 
+ File Number: 2018-EX-ST-2026, Callsign: WA8XSV 
+ A grant was issued on 11/10/2026 to Cyborg Autonomy Pty. Ltd, experiment type: Remote audio and video 
+../reports/GetApplicationInfo.cfm?id_file_num=2018-EX-ST-2026 
+ Tue, 10 Nov 2026 17:44:00 EST 
+ 
+ 
+ 
+ File Number: 0786-EX-CR-2026, Callsign: WL2XFU 
+ A grant was issued on 11/10/2026 to Farside Communications LLC, experiment type: HF Channel Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0786-EX-CR-2026 
+ Tue, 10 Nov 2026 16:20:00 EST 
+ 
+ 
+ 
+ File Number: 0782-EX-CR-2026, Callsign: WP2XIL 
+ A grant was issued on 11/10/2026 to Kuiper Systems LLC, experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0782-EX-CR-2026 
+ Tue, 10 Nov 2026 16:07:00 EST 
+ 
+ 
+ 
+ File Number: 0781-EX-CR-2026, Callsign: WP2XHM 
+ A grant was issued on 11/10/2026 to Kuiper Systems LLC, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0781-EX-CR-2026 
+ Tue, 10 Nov 2026 15:57:00 EST 
+ 
+ 
+ 
+ File Number: 2184-EX-ST-2026, Callsign: WA8XUN 
+ A grant was issued on 11/10/2026 to Information Station Specialists, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2184-EX-ST-2026 
+ Tue, 10 Nov 2026 11:56:00 EST 
+ 
+ 
+ 
+ File Number: 0777-EX-CR-2026, Callsign: WP2XDD 
+ A grant was issued on 11/10/2026 to ALL.SPACE Networks Ltd., experiment type: SATCOM-on-the-move (SOTM) 
+../reports/GetApplicationInfo.cfm?id_file_num=0777-EX-CR-2026 
+ Tue, 10 Nov 2026 11:43:00 EST 
+ 
+ 
+ 
+ File Number: 0186-EX-CM-2026, Callsign: WQ2XOF 
+ A grant was issued on 11/10/2026 to Saronic Technologies, Inc., experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0186-EX-CM-2026 
+ Tue, 10 Nov 2026 11:38:00 EST 
+ 
+ 
+ 
+ File Number: 0798-EX-CR-2026, Callsign: WH2XOW 
+ A grant was issued on 11/10/2026 to Qualcomm Technologies, Inc, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0798-EX-CR-2026 
+ Tue, 10 Nov 2026 11:20:00 EST 
+ 
+ 
+ 
+ File Number: 1497-EX-ST-2026, Callsign: WA8XFS 
+ A grant was issued on 11/10/2026 to Anduril Industries, Inc., experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=1497-EX-ST-2026 
+ Tue, 10 Nov 2026 10:47:00 EST 
+ 
+ 
+ 
+ File Number: 2163-EX-ST-2026, Callsign: WA8XUM 
+ A grant was issued on 11/10/2026 to SILVUS TECHNOLOGIES, INC., experiment type: MIMO/MANET 
+../reports/GetApplicationInfo.cfm?id_file_num=2163-EX-ST-2026 
+ Tue, 10 Nov 2026 10:14:00 EST 
+ 
+ 
+ 
+ File Number: 2146-EX-ST-2026, Callsign: WA8XUL 
+ A grant was issued on 11/10/2026 to L3Harris Technologies, Inc, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2146-EX-ST-2026 
+ Tue, 10 Nov 2026 09:26:00 EST 
+ 
+ 
+ 
+ File Number: 2215-EX-ST-2026, Callsign: WA8XUK 
+ A grant was issued on 11/10/2026 to Dedrone Holdings, LLC, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2215-EX-ST-2026 
+ Tue, 10 Nov 2026 08:54:00 EST 
+ 
+ 
+ 
+ File Number: 0137-EX-CM-2026, Callsign: WP2XZU 
+ A grant was issued on 11/10/2026 to Lynk Global, Inc., experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0137-EX-CM-2026 
+ Tue, 10 Nov 2026 08:44:00 EST 
+ 
+ 
+ 
+ File Number: 2064-EX-ST-2026, Callsign: WA8XUJ 
+ A grant was issued on 11/10/2026 to University of Missouri - Kansas City, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2064-EX-ST-2026 
+ Tue, 10 Nov 2026 08:34:00 EST 
+ 
+ 
+ 
+ File Number: 0759-EX-CR-2026, Callsign: WK2XPU 
+ A grant was issued on 11/09/2026 to Observation Without Limits, LLC, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0759-EX-CR-2026 
+ Mon, 09 Nov 2026 18:25:00 EST 
+ 
+ 
+ 
+ File Number: 2042-EX-ST-2026, Callsign: WA8XSQ 
+ A grant was issued on 11/09/2026 to CX2, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2042-EX-ST-2026 
+ Mon, 09 Nov 2026 14:05:00 EST 
+ 
+ 
+ 
+ File Number: 2181-EX-ST-2026, Callsign: WA8XUH 
+ A grant was issued on 11/09/2026 to 3G Wireless LLC, experiment type: Special Event 
+../reports/GetApplicationInfo.cfm?id_file_num=2181-EX-ST-2026 
+ Mon, 09 Nov 2026 12:07:00 EST 
+ 
+ 
+ 
+ File Number: 0835-EX-CN-2026, Callsign: WQ2XUQ 
+ A grant was issued on 11/09/2026 to Sierra Space Corporation, experiment type: Space (other than cubesats) 
+../reports/GetApplicationInfo.cfm?id_file_num=0835-EX-CN-2026 
+ Mon, 09 Nov 2026 10:09:00 EST 
+ 
+ 
+ 
+ File Number: 0465-EX-CR-2026, Callsign: WN2XUE 
+ A grant was issued on 11/09/2026 to Sidus Space, Inc., experiment type: Cubesats 
+../reports/GetApplicationInfo.cfm?id_file_num=0465-EX-CR-2026 
+ Mon, 09 Nov 2026 09:55:00 EST 
+ 
+ 
+ 
+ File Number: 0792-EX-CR-2026, Callsign: WO2XOX 
+ A grant was issued on 11/09/2026 to Raytheon Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0792-EX-CR-2026 
+ Mon, 09 Nov 2026 08:17:00 EST 
+ 
+ 
+ 
+ File Number: 1162-EX-CN-2026, Callsign: WQ2XWX 
+ A grant was issued on 11/09/2026 to Myriota Pty. Ltd., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=1162-EX-CN-2026 
+ Mon, 09 Nov 2026 08:08:00 EST 
+ 
+ 
+ 
+ File Number: 1129-EX-CN-2026, Callsign: WQ2XWS 
+ A grant was issued on 11/09/2026 to Moog Inc., experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1129-EX-CN-2026 
+ Mon, 09 Nov 2026 08:01:00 EST 
+ 
+ 
+ 
+ File Number: 1884-EX-ST-2026, Callsign: WA8XUE 
+ A grant was issued on 11/09/2026 to MSI Defense Solutions, LLC, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1884-EX-ST-2026 
+ Mon, 09 Nov 2026 07:46:00 EST 
+ 
+ 
+ 
+ File Number: 1034-EX-CN-2026, Callsign: WQ2XVD 
+ A grant was issued on 11/09/2026 to TCOM, L.P., experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1034-EX-CN-2026 
+ Mon, 09 Nov 2026 07:14:00 EST 
+ 
+ 
+ 
+ File Number: 2127-EX-ST-2026, Callsign: WA8XUD 
+ A grant was issued on 11/06/2026 to The Knoch Group, LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2127-EX-ST-2026 
+ Fri, 06 Nov 2026 17:24:00 EST 
+ 
+ 
+ 
+ File Number: 2036-EX-ST-2026, Callsign: WA8XUC 
+ A grant was issued on 11/06/2026 to J Manufacturing LLC, experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=2036-EX-ST-2026 
+ Fri, 06 Nov 2026 17:19:00 EST 
+ 
+ 
+ 
+ File Number: 1599-EX-ST-2026, Callsign: WA8XQR 
+ A grant was issued on 11/06/2026 to Raytheon, experiment type: Fixed Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1599-EX-ST-2026 
+ Fri, 06 Nov 2026 17:11:00 EST 
+ 
+ 
+ 
+ File Number: 2128-EX-ST-2026, Callsign: WA8XUB 
+ A grant was issued on 11/06/2026 to The Knoch Group, LLC, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2128-EX-ST-2026 
+ Fri, 06 Nov 2026 16:51:00 EST 
+ 
+ 
+ 
+ File Number: 2085-EX-ST-2026, Callsign: WA8XBX 
+ A grant was issued on 11/06/2026 to Flock Group Inc., experiment type: Not specified 
+../reports/GetApplicationInfo.cfm?id_file_num=2085-EX-ST-2026 
+ Fri, 06 Nov 2026 16:43:00 EST 
+ 
+ 
+ 
+ File Number: 2159-EX-ST-2026, Callsign: WA8XUA 
+ A grant was issued on 11/06/2026 to CP Communications, experiment type: Remote Video Production 
+../reports/GetApplicationInfo.cfm?id_file_num=2159-EX-ST-2026 
+ Fri, 06 Nov 2026 15:09:00 EST 
+ 
+ 
+ 
+ File Number: 2167-EX-ST-2026, Callsign: WY9XXU 
+ A grant was issued on 11/06/2026 to Shield AI, experiment type: Communications, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2167-EX-ST-2026 
+ Fri, 06 Nov 2026 14:22:00 EST 
+ 
+ 
+ 
+ File Number: 0680-EX-CR-2026, Callsign: WM2XAT 
+ A grant was issued on 11/06/2026 to Kratos Unmanned Aerial Systems, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=0680-EX-CR-2026 
+ Fri, 06 Nov 2026 13:00:00 EST 
+ 
+ 
+ 
+ File Number: 0663-EX-CR-2026, Callsign: WN2XCL 
+ A grant was issued on 11/06/2026 to Viasat, Inc., experiment type: Antenna Testing 
+../reports/GetApplicationInfo.cfm?id_file_num=0663-EX-CR-2026 
+ Fri, 06 Nov 2026 12:32:00 EST 
+ 
+ 
+ 
+ File Number: 1648-EX-ST-2026, Callsign: WA8XTZ 
+ A grant was issued on 11/06/2026 to MIT Lincoln Laboratory, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=1648-EX-ST-2026 
+ Fri, 06 Nov 2026 11:03:00 EST 
+ 
+ 
+ 
+ File Number: 1085-EX-CN-2026, Callsign: WQ2XUX 
+ A grant was issued on 11/06/2026 to Kuiper Systems LLC, experiment type: satellite, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1085-EX-CN-2026 
+ Fri, 06 Nov 2026 10:53:00 EST 
+ 
+ 
+ 
+ File Number: 1166-EX-CN-2026, Callsign: WQ2XWW 
+ A grant was issued on 11/06/2026 to PCI Fiber, LLC, experiment type: U-NII 
+../reports/GetApplicationInfo.cfm?id_file_num=1166-EX-CN-2026 
+ Fri, 06 Nov 2026 09:34:00 EST 
+ 
+ 
+ 
+ File Number: 0623-EX-CR-2026, Callsign: WP2XBT 
+ A grant was issued on 11/06/2026 to Robotic Research OpCo, LLC, experiment type: GPS Reradiator 
+../reports/GetApplicationInfo.cfm?id_file_num=0623-EX-CR-2026 
+ Fri, 06 Nov 2026 09:28:00 EST 
+ 
+ 
+ 
+ File Number: 0743-EX-CR-2026, Callsign: WJ2XUB 
+ A grant was issued on 11/06/2026 to Lockheed Martin Corporation, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=0743-EX-CR-2026 
+ Fri, 06 Nov 2026 09:26:00 EST 
+ 
+ 
+ 
+ File Number: 2189-EX-ST-2026, Callsign: WA8XTY 
+ A grant was issued on 11/06/2026 to Rainmaker Technology Corporation, experiment type: Vehicle Radar 
+../reports/GetApplicationInfo.cfm?id_file_num=2189-EX-ST-2026 
+ Fri, 06 Nov 2026 09:10:00 EST 
+ 
+ 
+ 
+ File Number: 1813-EX-ST-2026, Callsign: WA8XTX 
+ A grant was issued on 11/06/2026 to The Boeing Company, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1813-EX-ST-2026 
+ Fri, 06 Nov 2026 08:38:00 EST 
+ 
+ 
+ 
+ File Number: 2152-EX-ST-2026, Callsign: WA8XTW 
+ A grant was issued on 11/06/2026 to Skyworx Drone Shows, LLC, experiment type: Unmanned Aerial Vehicle 
+../reports/GetApplicationInfo.cfm?id_file_num=2152-EX-ST-2026 
+ Fri, 06 Nov 2026 06:32:00 EST 
+ 
+ 
+ 
+ File Number: 0442-EX-CR-2026, Callsign: WJ2XMI 
+ A grant was issued on 11/05/2026 to Northrop Grumman Systems Corporation, experiment type: equipment manufacturer, general 
+../reports/GetApplicationInfo.cfm?id_file_num=0442-EX-CR-2026 
+ Thu, 05 Nov 2026 18:19:00 EST 
+ 
+ 
+ 
+ File Number: 1857-EX-ST-2026, Callsign: WA8XQM 
+ A grant was issued on 11/05/2026 to DPS Electronics, Inc, experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=1857-EX-ST-2026 
+ Thu, 05 Nov 2026 16:42:00 EST 
+ 
+ 
+ 
+ File Number: 2016-EX-ST-2026, Callsign: WA8XRZ 
+ A grant was issued on 11/05/2026 to goTenna Inc., experiment type: equipment testing, general 
+../reports/GetApplicationInfo.cfm?id_file_num=2016-EX-ST-2026 
+ Thu, 05 Nov 2026 16:20:00 EST 
+ 
+ 
+ 
+ 

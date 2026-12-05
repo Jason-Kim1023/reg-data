@@ -1,0 +1,771 @@
+{
+ "url": "https://fccprod.servicenowservices.com/icfs?id=ibfs_application_summary&number=SAT-LOA-20261119-00459",
+ "xhr": [
+  {
+   "method": "POST",
+   "url": "https://fccprod.servicenowservices.com/xmlhttp.do",
+   "status": 200,
+   "ct": "text/xml",
+   "post": "sysparm_processor=IdleSessionUtilAjax&sysparm_name=getIdleSessionControls",
+   "body": ""
+  },
+  {
+   "method": "GET",
+   "url": "https://fccprod.servicenowservices.com/angular.do?sysparm_type=get_partial&name=sn_banner.xml",
+   "status": 200,
+   "ct": "text/html",
+   "post": "",
+   "body": ""
+  },
+  {
+   "method": "GET",
+   "url": "https://fccprod.servicenowservices.com/api/now/sp/page?id=ibfs_application_summary&number=SAT-LOA-20261119-00459&time=1796503388983&portal_id=6865628b1bd2625069c154e2604bcbf2&request_uri=%2Ficfs%3Fid%3Dibfs_application_summary%26number%3DSAT-LOA-20261119-00459",
+   "status": 200,
+   "ct": "application/json;charset=UTF-8",
+   "post": "",
+   "body": "{\"result\":{\"$$uiNotification\":[],\"metatags\":[],\"theme\":{\"footer_fixed\":false,\"turn_off_scss_compilation\":false,\"footer\":{\"template\":\"<footer class=\\\"container\\\">\\n <div class=\\\"nav-footer\\\">\\n  <div class=\\\"footergriditems\\\">\\n   <div class=\\\"grid-item\\\">\\n    <address>Federal Communications Commission <br>45 L Street NE, Washington, DC 20554<\\/address>\\n    <ul class=\\\"footermenu footermenu__phone\\\">\\n     <li><a class=\\\"phone-link\\\" href=\\\"tel:+18882255322\\\">Phone: 1-888-225-5322<\\/a><\\/li>\\n     <li><a class=\\\"phone-link\\\" href=\\\"tel:+18444322275\\\">Videophone: 1-844-432-2275<\\/a><\\/li>\\n     <li><a class=\\\"phone-link\\\" href=\\\"tel:+18664180232\\\">Fax: 1-866-418-0232<\\/a><\\/li>\\n     <li><a class=\\\"phone-link\\\" href=\\\"tel:+12024182222\\\">ICFS Help Line: 1-202-418-2222<\\/a><\\/li>\\n     <li><a href=\\\"https://www.fcc.gov/about/contact\\\">Contact Us<\\/a><\\/li>\\n    <\\/ul>\\n    <ul class=\\\"socialmediaicons\\\">\\n     <li><a class=\\\"link-ext social-media twitter\\\" href=\\\"https://twitter.com/fcc\\\">Twitter<\\/a><\\/li>\\n     <li><a class=\\\"link-ext social-media facebook\\\" href=\\\"https://www.facebook.com/FCC\\\">Facebook<\\/a><\\/li>\\n     <li><a class=\\\"link-ext social-media youtube\\\" href=\\\"https://www.youtube.com/user/fccdotgovvideo\\\">Youtube<\\/a><\\/li>\\n     <li><a class=\\\"social-media flickr\\\" href=\\\"https://www.flickr.com/photos/fccdotgov\\\">Flickr<\\/a><\\/li>\\n     <li><a class=\\\"link-ext social-media instagram\\\" href=\\\"https://www.instagram.com/fcc\\\">Instagram<\\/a><\\/li>\\n    <\\/ul>\\n   <\\/div>\\n   <div class=\\\"grid-item\\\">\\n    <ul class=\\\"footermenu footermenu__categories\\\">\\n     <li><a href=\\\"https://fcc.gov/general/website-notices\\\">Website Policies &amp; Notices<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/general/foia-0\\\">FOIA<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/general/no-fear-act-data\\\">No Fear Act Data<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/digitalstrategy\\\">FCC Digital Strategy<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/general/open-government-fcc\\\">Open Government Directive<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/general/plain-writing-fcc\\\">Plain Writing Act<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/general/rss-feeds-and-email-updates-fcc\\\">RSS Feeds &amp; Email Updates<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/general/disability-rights-office\\\">Disability Rights<\\/a><\\/li>\\n    <\\/ul>\\n   <\\/div>\\n   <div class=\\\"grid-item\\\">\\n    <ul class=\\\"footermenu footermenu__categories\\\">\\n     <li>CATEGORIES<\\/li>\\n     <li><a href=\\\"https://fcc.gov/about/overview\\\">About the FCC<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/proceedings-actions\\\">Proceedings &amp; Actions<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/licensing\\\">Licensing &amp; Databases<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/reports-research\\\">Reports &amp; Research<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/news-events\\\">News &amp; Events<\\/a><\\/li>\\n     <li><a href=\\\"https://fcc.gov/consumers\\\">For Consumers<\\/a><\\/li>\\n    <\\/ul"
+  },
+  {
+   "method": "POST",
+   "url": "https://fccprod.servicenowservices.com/api/now/sp/widget/842c213fdb4a0410d02ffb0e0f961934?id=ibfs_application_summary&number=SAT-LOA-20261119-00459",
+   "status": 201,
+   "ct": "application/json;charset=UTF-8",
+   "post": "{\"async_load\":false,\"d\":\"desc\",\"sp_column_dv\":\"\",\"active\":false,\"sys_tags\":\"\",\"title\":\"Public Notices\",\"enable_filter\":\"false\",\"url\":\"https://www.fcc.gov/edocs/edocs/Number.pdf\",\"o\":\",sys_updated_on\",\"filter\":\"applicationsLIKE9fe12ad7cf2017105b2cf9642f851ce5^edocs_transmittal_rec_id.status=e6d18cfbdbf943000b3d75131f961928^ORlegacy_report_keyISNOTEMPTY^edocs_transmittal_rec_id.daily_digestISNOTEMPTY^ORlegacy_report_keyISNOTEMPTY\",\"view\":\"default\",\"preserve_placeholder_size\":false,\"sp_widget_dv\":\"\",\"u\":\"number\",\"advanced_placeholder_dimensions\":false,\"fields\":\"number,type_of_document,public_notice_release_date\",\"table\":\"x_fmc_ibfs_public_notices\",\"key\":\"value\",\"order\":-1,\"sessionRotationTrigger\":true}",
+   "body": "{\"result\":{\"template\":\"<div class=\\\"panel panel-{{options.color}} b\\\">\\n <div class=\\\"panel-heading form-inline\\\" ng-hide=\\\"options.hide_header\\\"><span ng-if=\\\"false\\\" class=\\\"dropdown m-r-xs\\\"> <button aria-label=\\\"Table menu\\\" class=\\\"btn dropdown-toggle glyphicon glyphicon-menu-hamburger\\\" style=\\\"line-height: 1.4em\\\" id=\\\"optionsMenu\\\" data-toggle=\\\"dropdown\\\" aria-haspopup=\\\"true\\\" aria-expanded=\\\"false\\\"><\\/button>\\n   <ul class=\\\"dropdown-menu\\\" aria-labelledby=\\\"optionsMenu\\\">\\n    <li ng-repeat=\\\"t in ::exportTypes\\\"><a ng-href=\\\"/{{data.table}}_list.do?{{::t.value}}&amp;sysparm_query={{data.filter}}&amp;sysparm_view={{data.view}}&amp;sysparm_fields={{data.fields}}\\\" target=\\\"_new\\\">Export as {{::t.label}}<\\/a><\\/li>\\n   <\\/ul> <\\/span> <span class=\\\"panel-title\\\"><i ng-if=\\\"options.glyph\\\" class=\\\"fa fa-{{options.glyph}} m-r\\\"><\\/i>{{data.title || data.table_plural}}<\\/span> <!-- <div ng-show=\\\"options.showPDFMerge && c.data.list.length != 0\\\" style=\\\"float:right;\\\">\\n    \\t\\t<widget id=\\\"ibfs-pdf-merge-utility\\\"><\\/widget>\\n    \\t<\\/div> -->\\n  <div ng-show=\\\"c.data.list.length != 0\\\" style=\\\"float:right;\\\">\\n  <\\/div> <button name=\\\"new\\\" role=\\\"button\\\" class=\\\"btn btn-primary btn-sm m-l-xs\\\" ng-click=\\\"newRecord()\\\" ng-if=\\\"options.show_new &amp;&amp; data.canCreate &amp;&amp; !data.newButtonUnsupported\\\" aria-label=\\\"Create new record\\\">New<\\/button>\\n  <div class=\\\"pull-right\\\" ng-if=\\\"options.show_keywords\\\">\\n   <form ng-if=\\\"data.hasTextIndex\\\" ng-submit=\\\"setSearch(true)\\\">\\n    <div class=\\\"input-group\\\"><input type=\\\"text\\\" name=\\\"datatable-search\\\" ng-model=\\\"data.keywords\\\" ng-model-options=\\\"{debounce:250}\\\" class=\\\"form-control\\\" placeholder=\\\"Keyword Search\\\" aria-label=\\\"Keyword Search\\\"> <span class=\\\"input-group-btn\\\"> <button name=\\\"search\\\" class=\\\"btn btn-default\\\" type=\\\"submit\\\" aria-label=\\\"Search\\\"><span class=\\\"glyphicon glyphicon-search\\\"><\\/span><\\/button> <\\/span>\\n    <\\/div>\\n   <\\/form>\\n  <\\/div>\\n  <div class=\\\"clearfix\\\"><\\/div>\\n <\\/div> <!-- body -->\\n <div class=\\\"panel-body\\\">\\n  <h2 class=\\\"sr-only data-table-title\\\">{{data.title || data.table_plural}} Table - page {{data.p}}<\\/h2>\\n  <div ng-if=\\\"options.show_breadcrumbs &amp;&amp; (data.filter || data.enable_filter)\\\" class=\\\"filter-breadcrumbs\\\">\\n   <form class=\\\"form\\\" ng-submit=\\\"c.runFilter()\\\">\\n    <div style=\\\"width:100%;\\\"><button type=\\\"button\\\" class=\\\"btn btn-link\\\" ng-if=\\\"c.data.list.length != 0 || c.hasFilter\\\" ng-click=\\\"c.toggleFilter()\\\" aria-label=\\\"toggle filter\\\"> <span class=\\\"glyphicon glyphicon-filter\\\"><\\/span> <\\/button>\\n    <\\/div>\\n    <div ng-if=\\\"c.showFilter\\\">\\n     <div class=\\\"\\\" style=\\\"margin-top:10px;\\\">\\n      <div class=\\\"btn-group pull-right\\\"><input type=\\\"button\\\" value=\\\"Reset Filter\\\" class=\\\"btn btn-default \\\" ng-click=\\\"c.resetFilter()\\\"> <input type=\\\"button\\\" value=\\\"Restore Data\\\" class=\\\"btn btn-default \\\" ng-if=\\\"c.OG_DATA.length != 0\\\" ng-click=\\\"c.restoreData()\\\"> <input type=\\\"submit\\\" val"
+  },
+  {
+   "method": "POST",
+   "url": "https://fccprod.servicenowservices.com/api/now/sp/widget/842c213fdb4a0410d02ffb0e0f961934?id=ibfs_application_summary&number=SAT-LOA-20261119-00459",
+   "status": 201,
+   "ct": "application/json;charset=UTF-8",
+   "post": "{\"async_load\":false,\"d\":\"desc\",\"sp_column_dv\":\"\",\"active\":false,\"sys_tags\":\"\",\"title\":\"Related Filings\",\"enable_filter\":\"false\",\"url\":\"?id=ibfs_application_summary&number=Number\",\"o\":\",sys_updated_on\",\"filter\":\"call_sign=cca49c583bc55310b46cf98c24e45a54^ORsys_idIN\",\"view\":\"default\",\"preserve_placeholder_size\":false,\"sp_widget_dv\":\"\",\"u\":\"number\",\"advanced_placeholder_dimensions\":false,\"fields\":\"number,call_sign,applicant_name,submission_date\",\"table\":\"x_fmc_ibfs_base_table\",\"key\":\"value\",\"order\":-1,\"sessionRotationTrigger\":true}",
+   "body": "{\"result\":{\"template\":\"<div class=\\\"panel panel-{{options.color}} b\\\">\\n <div class=\\\"panel-heading form-inline\\\" ng-hide=\\\"options.hide_header\\\"><span ng-if=\\\"false\\\" class=\\\"dropdown m-r-xs\\\"> <button aria-label=\\\"Table menu\\\" class=\\\"btn dropdown-toggle glyphicon glyphicon-menu-hamburger\\\" style=\\\"line-height: 1.4em\\\" id=\\\"optionsMenu\\\" data-toggle=\\\"dropdown\\\" aria-haspopup=\\\"true\\\" aria-expanded=\\\"false\\\"><\\/button>\\n   <ul class=\\\"dropdown-menu\\\" aria-labelledby=\\\"optionsMenu\\\">\\n    <li ng-repeat=\\\"t in ::exportTypes\\\"><a ng-href=\\\"/{{data.table}}_list.do?{{::t.value}}&amp;sysparm_query={{data.filter}}&amp;sysparm_view={{data.view}}&amp;sysparm_fields={{data.fields}}\\\" target=\\\"_new\\\">Export as {{::t.label}}<\\/a><\\/li>\\n   <\\/ul> <\\/span> <span class=\\\"panel-title\\\"><i ng-if=\\\"options.glyph\\\" class=\\\"fa fa-{{options.glyph}} m-r\\\"><\\/i>{{data.title || data.table_plural}}<\\/span> <!-- <div ng-show=\\\"options.showPDFMerge && c.data.list.length != 0\\\" style=\\\"float:right;\\\">\\n    \\t\\t<widget id=\\\"ibfs-pdf-merge-utility\\\"><\\/widget>\\n    \\t<\\/div> -->\\n  <div ng-show=\\\"c.data.list.length != 0\\\" style=\\\"float:right;\\\">\\n  <\\/div> <button name=\\\"new\\\" role=\\\"button\\\" class=\\\"btn btn-primary btn-sm m-l-xs\\\" ng-click=\\\"newRecord()\\\" ng-if=\\\"options.show_new &amp;&amp; data.canCreate &amp;&amp; !data.newButtonUnsupported\\\" aria-label=\\\"Create new record\\\">New<\\/button>\\n  <div class=\\\"pull-right\\\" ng-if=\\\"options.show_keywords\\\">\\n   <form ng-if=\\\"data.hasTextIndex\\\" ng-submit=\\\"setSearch(true)\\\">\\n    <div class=\\\"input-group\\\"><input type=\\\"text\\\" name=\\\"datatable-search\\\" ng-model=\\\"data.keywords\\\" ng-model-options=\\\"{debounce:250}\\\" class=\\\"form-control\\\" placeholder=\\\"Keyword Search\\\" aria-label=\\\"Keyword Search\\\"> <span class=\\\"input-group-btn\\\"> <button name=\\\"search\\\" class=\\\"btn btn-default\\\" type=\\\"submit\\\" aria-label=\\\"Search\\\"><span class=\\\"glyphicon glyphicon-search\\\"><\\/span><\\/button> <\\/span>\\n    <\\/div>\\n   <\\/form>\\n  <\\/div>\\n  <div class=\\\"clearfix\\\"><\\/div>\\n <\\/div> <!-- body -->\\n <div class=\\\"panel-body\\\">\\n  <h2 class=\\\"sr-only data-table-title\\\">{{data.title || data.table_plural}} Table - page {{data.p}}<\\/h2>\\n  <div ng-if=\\\"options.show_breadcrumbs &amp;&amp; (data.filter || data.enable_filter)\\\" class=\\\"filter-breadcrumbs\\\">\\n   <form class=\\\"form\\\" ng-submit=\\\"c.runFilter()\\\">\\n    <div style=\\\"width:100%;\\\"><button type=\\\"button\\\" class=\\\"btn btn-link\\\" ng-if=\\\"c.data.list.length != 0 || c.hasFilter\\\" ng-click=\\\"c.toggleFilter()\\\" aria-label=\\\"toggle filter\\\"> <span class=\\\"glyphicon glyphicon-filter\\\"><\\/span> <\\/button>\\n    <\\/div>\\n    <div ng-if=\\\"c.showFilter\\\">\\n     <div class=\\\"\\\" style=\\\"margin-top:10px;\\\">\\n      <div class=\\\"btn-group pull-right\\\"><input type=\\\"button\\\" value=\\\"Reset Filter\\\" class=\\\"btn btn-default \\\" ng-click=\\\"c.resetFilter()\\\"> <input type=\\\"button\\\" value=\\\"Restore Data\\\" class=\\\"btn btn-default \\\" ng-if=\\\"c.OG_DATA.length != 0\\\" ng-click=\\\"c.restoreData()\\\"> <input type=\\\"submit\\\" val"
+  },
+  {
+   "method": "GET",
+   "url": "https://fccprod.servicenowservices.com/api/now/sp/announcement",
+   "status": 500,
+   "ct": "application/json;charset=UTF-8",
+   "post": "",
+   "body": "{\"error\":{\"message\":\"Exception while executing request: stream has already been operated upon or closed\",\"detail\":\"stream has already been operated upon or closed Check logs for error trace or enable glide.rest.debug property to verify REST request processing\"},\"status\":\"failure\"}"
+  }
+ ],
+ "links": [
+  [
+   "Skip to page content",
+   "javascript:void(0)"
+  ],
+  [
+   "ICFS Portal",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_home"
+  ],
+  [
+   "Log in",
+   "https://fccprod.servicenowservices.com/icfs"
+  ],
+  [
+   "My Filings",
+   "https://fccprod.servicenowservices.com/icfs?id=my_filings"
+  ],
+  [
+   "Start New Application",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "Satellite Earth Stations",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New License (Form 312/Schedule S & B)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=LIC"
+  ],
+  [
+   "Amendment of Pending Application (Form 312/Schedule S & B)",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_amd"
+  ],
+  [
+   "Modification of Existing License (Form 312/Schedule S & B)",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_mod"
+  ],
+  [
+   "Renewal of License (Form 312 R)",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_rwl"
+  ],
+  [
+   "Special Temporary Authorization (STA)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=STA"
+  ],
+  [
+   "Special Temporary Authority Renewal (STA)",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_sta"
+  ],
+  [
+   "License to Communicate with a Foreign Satellite (Market Acce",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=LFS"
+  ],
+  [
+   "Amendment for Foreign Satellite (Market Access)",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_afs"
+  ],
+  [
+   "Modification for Foreign Satellite (Market Access)",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_mfs"
+  ],
+  [
+   "Database Entry",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=DBE"
+  ],
+  [
+   "Amend Database Entry",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_ade"
+  ],
+  [
+   "Modify Database Entry",
+   "https://fccprod.servicenowservices.com/icfs?id=ses_mde"
+  ],
+  [
+   "Registration",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=REG"
+  ],
+  [
+   "Assignment of License (Form 312/Schedule S & B)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=ASG"
+  ],
+  [
+   "Transfer of Control (Form 312/Schedule S & B)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=T/C"
+  ],
+  [
+   "Petition for Declatory Ruling",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=PDR"
+  ],
+  [
+   "Construction Completion Certificate",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SES&type=CCC"
+  ],
+  [
+   "Satellite Space Stations",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New Authorization (Form 312/Schedule S & B)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SAT&type=LOA"
+  ],
+  [
+   "Amendment of Pending Application (Form 312/Schedule S&B)",
+   "https://fccprod.servicenowservices.com/icfs?id=sat_amd"
+  ],
+  [
+   "Modification of Existing License (Form 312/Schedule S&B)",
+   "https://fccprod.servicenowservices.com/icfs?id=sat_mod"
+  ],
+  [
+   "Special Temporary Authority (STA)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SAT&type=STA"
+  ],
+  [
+   "Special Temporary Authority Extension (STA)",
+   "https://fccprod.servicenowservices.com/icfs?id=sat_sta"
+  ],
+  [
+   "Assignment of License (Form 312/Schedule A)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SAT&type=ASG"
+  ],
+  [
+   "Transfer of Control (Form 312/Schedule A)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SAT&type=T/C"
+  ],
+  [
+   "Petition for Declaratory Ruling",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SAT&type=PDR"
+  ],
+  [
+   "International Telecommunications",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "Data Network Identification Code",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=DNC&type=NEW"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=dnc_amd"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=DNC&type=WAV"
+  ],
+  [
+   "International Route List",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=RTL&type=NEW"
+  ],
+  [
+   "Modification of Authorization",
+   "https://fccprod.servicenowservices.com/icfs?id=rtl_mod"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=RTL&type=WAV"
+  ],
+  [
+   "International Section 214",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New Authorization",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ITC&type=214"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=itc_amd"
+  ],
+  [
+   "Modification of Authorization",
+   "https://fccprod.servicenowservices.com/icfs?id=itc_mod"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ITC&type=WAV"
+  ],
+  [
+   "Request for Special Temporary Authority",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ITC&type=STA"
+  ],
+  [
+   "Foreign Carrier Notification",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ITC&type=FCN"
+  ],
+  [
+   "Dominant Carrier Quarterly Report",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ITC&type=RPT"
+  ],
+  [
+   "Transfer of Control/Assignment of Authorization",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_tc_asg&subsystem=ITC"
+  ],
+  [
+   "Discontinuance of Services",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ITC&type=DSC"
+  ],
+  [
+   "Section 310 Petitions for Declaratory Ruling",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "Petition for Declaratory Ruling",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ISP&type=PDR"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=isp_amd"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ISP&type=WAV"
+  ],
+  [
+   "Recognized Operating Agency",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ROA&type=NEW"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=roa_amd"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=ROA&type=WAV"
+  ],
+  [
+   "Signaling Point Code",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SPC&type=NEW"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=spc_amd"
+  ],
+  [
+   "Modification of Authorization",
+   "https://fccprod.servicenowservices.com/icfs?id=spc_mod"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SPC&type=WAV"
+  ],
+  [
+   "Transfer of Control",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_tc_asg&subsystem=SPC&type=TC"
+  ],
+  [
+   "Submarine Cable Landing",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "License Application",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SCL&type=LIC"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=scl_amd"
+  ],
+  [
+   "Modification of License",
+   "https://fccprod.servicenowservices.com/icfs?id=scl_mod"
+  ],
+  [
+   "Renewal",
+   "https://fccprod.servicenowservices.com/icfs?id=scl_rwl"
+  ],
+  [
+   "Request for Special Temporary Authority",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SCL&type=STA"
+  ],
+  [
+   "Transfer of Control/Assignment of License",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_tc_asg&subsystem=SCL"
+  ],
+  [
+   "Waiver",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SCL&type=WAV"
+  ],
+  [
+   "Landing Points Notification",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SCL&type=LPN"
+  ],
+  [
+   "Foreign Carrier Affiliation Notification",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SCL&type=FCN"
+  ],
+  [
+   "Quarterly Report",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=SCL&type=RPT"
+  ],
+  [
+   "Section 325(c)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New Authorization",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=325&type=NEW"
+  ],
+  [
+   "Amendment of Application",
+   "https://fccprod.servicenowservices.com/icfs?id=325_amd"
+  ],
+  [
+   "Modification of Authorization",
+   "https://fccprod.servicenowservices.com/icfs?id=325_mod"
+  ],
+  [
+   "Renewal",
+   "https://fccprod.servicenowservices.com/icfs?id=325_rwl"
+  ],
+  [
+   "Special Temporary Authority (STA)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=325&type=STA"
+  ],
+  [
+   "Special Temporary Authority Renewal (STA)",
+   "https://fccprod.servicenowservices.com/icfs?id=325_sta"
+  ],
+  [
+   "International High Frequency",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "Construction Permit (Form 309 -  ICFS)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New Station",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=C%2FP"
+  ],
+  [
+   "Amendment of Pending Application",
+   "https://fccprod.servicenowservices.com/icfs?id=ihf_amd"
+  ],
+  [
+   "Modification of Existing Construction Permit",
+   "https://fccprod.servicenowservices.com/icfs?id=ihf_mod"
+  ],
+  [
+   "License Application (Form  310 - ICFS)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=LIC"
+  ],
+  [
+   "Renewal (Form 311 - ICFS)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=RWL"
+  ],
+  [
+   "Consent to Assignment (Form  314 - ICFS)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=ASG314"
+  ],
+  [
+   "Amendment of Pending Application",
+   "https://fccprod.servicenowservices.com/icfs?id=ihf_314_amd"
+  ],
+  [
+   "Consent to Transfer (Form  315 - ICFS)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=T%2FC315"
+  ],
+  [
+   "Amendment of Pending Application",
+   "https://fccprod.servicenowservices.com/icfs?id=ihf_315_amd"
+  ],
+  [
+   "Consent to Assign (Form  316 - ICFS)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "New",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=T%2FCASG316"
+  ],
+  [
+   "Amendment of Pending Application",
+   "https://fccprod.servicenowservices.com/icfs?id=ihf_316_amd"
+  ],
+  [
+   "Program Test Authority (Form 427 - ICFS)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=PTA"
+  ],
+  [
+   "Frequency Coordination Request (Form 426 - ICFS)",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "Propose Frequency for the Upcoming Season",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=FCR"
+  ],
+  [
+   "Propose Frequency (Add/ Delete)",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&subsystem=IHF&type=MOD"
+  ],
+  [
+   "Actions",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "Register new FRN in CORES",
+   "https://apps.fcc.gov/cores/userLogin.do"
+  ],
+  [
+   "Pay Filing Fees",
+   "https://fccprod.servicenowservices.com/icfs?id=pending_payment"
+  ],
+  [
+   "Submit Annual Report",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&sys_id=630ab798db1a0810d02ffb0e0f9619ee&subsystem=PAC"
+  ],
+  [
+   "File Confidential Reports",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&sys_id=630ab798db1a0810d02ffb0e0f9619ee&subsystem=PAC"
+  ],
+  [
+   "Consummate",
+   "https://fccprod.servicenowservices.com/icfs?id=consummate"
+  ],
+  [
+   "Surrender",
+   "https://fccprod.servicenowservices.com/icfs?id=surrender"
+  ],
+  [
+   "Withdraw",
+   "https://fccprod.servicenowservices.com/icfs?id=withdrawal"
+  ],
+  [
+   "Discontinue",
+   "https://fccprod.servicenowservices.com/icfs?id=discontinue"
+  ],
+  [
+   "Delete",
+   "https://fccprod.servicenowservices.com/icfs?id=delete"
+  ],
+  [
+   "My Inbox",
+   "https://fccprod.servicenowservices.com/icfs?id=my_inbox"
+  ],
+  [
+   "Recents",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_home"
+  ],
+  [
+   "Pleadings and Comments",
+   "https://fccprod.servicenowservices.com/ibfs?id=app&sys_id=630ab798db1a0810d02ffb0e0f9619ee&subsystem=PAC"
+  ],
+  [
+   "Helpful Links",
+   "https://fccprod.servicenowservices.com/icfs#"
+  ],
+  [
+   "FAQ",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_faq"
+  ],
+  [
+   "Reports",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_reports"
+  ],
+  [
+   "RSS Feeds",
+   "https://fccprod.servicenowservices.com/icfs?id=rss_feeds"
+  ],
+  [
+   "About ICFS",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_home"
+  ],
+  [
+   "Home",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_home"
+  ],
+  [
+   "Quick Search",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_search"
+  ],
+  [
+   "SAT-LOA-20261119-00459",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url="
+  ],
+  [
+   "View Form",
+   "https://fccprod.servicenowservices.com/ibfs?id=icfs_form_view&sys_id=9fe12ad7cf2017105b2cf9642f851ce5&subsystem=SAT&filing_type=LOA"
+  ],
+  [
+   "S03249",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_callsign_summary&number=S03249"
+  ],
+  [
+   "",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_frn_summary&number="
+  ],
+  [
+   "0032990756",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_frn_summary&number=0032990756"
+  ],
+  [
+   "",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_frn_summary&number="
+  ],
+  [
+   "0032990756",
+   "https://fccprod.servicenowservices.com/icfs?id=ibfs_frn_summary&number=0032990756"
+  ],
+  [
+   "Attachments",
+   "https://fccprod.servicenowservices.com/icfs"
+  ],
+  [
+   "Pleadings & Comments",
+   "https://fccprod.servicenowservices.com/icfs"
+  ],
+  [
+   "Public Notices",
+   "https://fccprod.servicenowservices.com/icfs"
+  ],
+  [
+   "Related Filings",
+   "https://fccprod.servicenowservices.com/icfs"
+  ],
+  [
+   "HTML",
+   "https://fccprod.servicenowservices.com/ibfs?id=icfs_form_view&sys_id=9fe12ad7cf2017105b2cf9642f851ce5&subsystem=SAT&filing_type=LOA&schedule_s=07c36adbcf2017105b2cf9642f851c0f"
+  ],
+  [
+   "Download",
+   "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/27041c183bc55310b46cf98c24e45add"
+  ],
+  [
+   "Download",
+   "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/545f8c103bc55310b46cf98c24e45a5e"
+  ],
+  [
+   "Download",
+   "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/b91154143bc55310b46cf98c24e45ada"
+  ],
+  [
+   "Download",
+   "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/f1611c143bc55310b46cf98c24e45a32"
+  ],
+  [
+   "",
+   "javascript:void(0)"
+  ],
+  [
+   "",
+   "javascript:void(0)"
+  ],
+  [
+   "Export as Excel",
+   "https://fccprod.servicenowservices.com/x_fmc_ibfs_pleadings_and_comments_list.do?EXCEL&sysparm_query=file_number=9fe12ad7cf2017105b2cf9642f851ce5^ORfile_numbersLIKE9fe12ad7cf2017105b2cf9642f851ce5&sysparm_fields=number,pleading_type,sys_created_on,filer_name,extra_pac_descriptions_list,extra_exhibit_attachment_list"
+  ],
+  [
+   "Export as CSV",
+   "https://fccprod.servicenowservices.com/x_fmc_ibfs_pleadings_and_comments_list.do?CSV&sysparm_query=file_number=9fe12ad7cf2017105b2cf9642f851ce5^ORfile_numbersLIKE9fe12ad7cf2017105b2cf9642f851ce5&sysparm_fields=number,pleading_type,sys_created_on,filer_name,extra_pac_descriptions_list,extra_exhibit_attachment_list"
+  ],
+  [
+   "",
+   "javascript:void(0)"
+  ],
+  [
+   "",
+   "javascript:void(0)"
+  ],
+  [
+   "Phone: 1-888-225-5322",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=tel%3A%2B18882255322"
+  ],
+  [
+   "Videophone: 1-844-432-2275",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=tel%3A%2B18444322275"
+  ],
+  [
+   "Fax: 1-866-418-0232",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=tel%3A%2B18664180232"
+  ],
+  [
+   "ICFS Help Line: 1-202-418-2222",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=tel%3A%2B12024182222"
+  ],
+  [
+   "Contact Us",
+   "https://www.fcc.gov/about/contact"
+  ],
+  [
+   "Twitter",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=https%3A%2F%2Ftwitter.com%2Ffcc"
+  ],
+  [
+   "Facebook",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=https%3A%2F%2Fwww.facebook.com%2FFCC"
+  ],
+  [
+   "Youtube",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=https%3A%2F%2Fwww.youtube.com%2Fuser%2Ffccdotgovvideo"
+  ],
+  [
+   "Flickr",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=https%3A%2F%2Fwww.flickr.com%2Fphotos%2Ffccdotgov"
+  ],
+  [
+   "Instagram",
+   "https://fccprod.servicenowservices.com/ibfs?id=ibfs_external_url_filter&external_url=https%3A%2F%2Fwww.instagram.com%2Ffcc"
+  ],
+  [
+   "Website Policies & Notices",
+   "https://fcc.gov/general/website-notices"
+  ],
+  [
+   "FOIA",
+   "https://fcc.gov/general/foia-0"
+  ],
+  [
+   "No Fear Act Data",
+   "https://fcc.gov/general/no-fear-act-data"
+  ],
+  [
+   "FCC Digital Strategy",
+   "https://fcc.gov/digitalstrategy"
+  ],
+  [
+   "Open Government Directive",
+   "https://fcc.gov/general/open-government-fcc"
+  ],
+  [
+   "Plain Writing Act",
+   "https://fcc.gov/general/plain-writing-fcc"
+  ],
+  [
+   "RSS Feeds & Email Updates",
+   "https://fcc.gov/general/rss-feeds-and-email-updates-fcc"
+  ],
+  [
+   "Disability Rights",
+   "https://fcc.gov/general/disability-rights-office"
+  ],
+  [
+   "About the FCC",
+   "https://fcc.gov/about/overview"
+  ],
+  [
+   "Proceedings & Actions",
+   "https://fcc.gov/proceedings-actions"
+  ],
+  [
+   "Licensing & Databases",
+   "https://fcc.gov/licensing"
+  ],
+  [
+   "Reports & Research",
+   "https://fcc.gov/reports-research"
+  ],
+  [
+   "News & Events",
+   "https://fcc.gov/news-events"
+  ],
+  [
+   "For Consumers",
+   "https://fcc.gov/consumers"
+  ],
+  [
+   "Consumer",
+   "https://fcc.gov/consumer-and-governmental-affairs#block-menu-block-4"
+  ],
+  [
+   "Enforcement",
+   "https://fcc.gov/enforcement#block-menu-block-4"
+  ],
+  [
+   "Inspector General",
+   "https://fcc.gov/inspector-general"
+  ],
+  [
+   "International",
+   "https://fcc.gov/international#block-menu-block-4"
+  ],
+  [
+   "Media",
+   "https://fcc.gov/media#block-menu-block-4"
+  ],
+  [
+   "Public Safety",
+   "https://fcc.gov/public-safety-and-homeland-security#block-menu-block-4"
+  ],
+  [
+   "Wireless",
+   "https://fcc.gov/wireless-telecommunications#block-menu-block-4"
+  ],
+  [
+   "Wireline",
+   "https://fcc.gov/wireline-competition#block-menu-block-4"
+  ],
+  [
+   "Offices",
+   "https://fcc.gov/offices-bureaus#block-menu-block-4"
+  ]
+ ]
+}

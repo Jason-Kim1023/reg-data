@@ -1,0 +1,370 @@
+# Declarative source spec format v1.0 (JSON Schema draft 2020-12, written in YAML).
+# One spec per (source, scope). Reverse Engineering Agent writes it; templates execute it.
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "https://regintel.local/schemas/source_spec/1.0"
+title: SourceSpec
+type: object
+additionalProperties: false
+required: [spec_format_version, source, scope, access, fetch, update, records, mapping, provenance]
+properties:
+  spec_format_version: {const: "1.0"}
+  status:
+    enum: [active, draft, parked]
+    description: "parked = kept as a draft, excluded from the mock / current implementation slice (ELS as of 2026-12-05)."
+  source:
+    type: object
+    additionalProperties: false
+    required: [key, authority, jurisdiction]
+    properties:
+      key: {type: string, pattern: "^[a-z0-9]+(\\.[a-z0-9_]+)+$"}
+      authority: {type: string}
+      sub_authority: {type: string}
+      jurisdiction: {type: string, pattern: "^[A-Z]{2}(-[A-Z0-9]{1,3})?$"}
+  scope:
+    type: object
+    additionalProperties: false
+    required: [key, description]
+    properties:
+      key: {type: string}
+      description: {type: string}
+      filter: {type: object, description: "Scope predicate, e.g. radio_service_code in [...]"}
+  documentation:
+    type: array
+    items:
+      type: object
+      required: [title, url, kind]
+      properties:
+        title: {type: string}
+        url: {type: string, format: uri}
+        kind: {enum: [data_dictionary, api_docs, rule, terms_of_use, help_page, notice, other]}
+  access:
+    type: object
+    additionalProperties: false
+    required: [kind, base_url, is_official_feed, auth, allowed_methods]
+    properties:
+      kind: {enum: [bulk_file, rest_api, html_search, browser_portal, rss, document_repo]}
+      base_url: {type: string, format: uri}
+      is_official_feed: {type: boolean}
+      auth: {enum: [none, api_key, account]}
+      secret_ref: {type: string, pattern: "^secret://"}
+      allowed_methods:
+        type: array
+        items: {enum: [GET, HEAD]}
+        description: "Write methods are never allowed. ECFS POST would create an official filing."
+      egress_allowlist: {type: array, items: {type: string}, minItems: 1}
+      barrier_policy:
+        enum: [stop_and_flag]
+        description: "CAPTCHA / login wall / access-control response → BLOCKED_NEEDS_HUMAN. Never bypassed."
+      robots:
+        enum: [allow, partial, disallow_all, unreachable, unknown]
+        description: "Observed robots.txt stance. Default policy is respect. A disallow_all host is fetched only when access.robots_override is present and recorded in autonomy_policy.robots.override.approved."
+      robots_override:
+        type: object
+        additionalProperties: false
+        required: [approver, approved_at, reason]
+        description: "Explicit human approval to fetch despite a restrictive robots.txt. Must match an entry in autonomy_policy. Never implied."
+        properties:
+          approver: {type: string}
+          approved_at: {type: string}
+          reason: {type: string}
+          max_requests_per_min: {type: integer, minimum: 1}
+          max_concurrency: {type: integer, minimum: 1}
+          min_delay_ms: {type: integer, minimum: 0}
+          scope: {enum: [ui_equivalent_only]}
+      document_hosts:
+        type: array
+        description: "Per-host document harvest stance. access_pending = recorded gap; do not fetch until a VM egress re-test returns 200."
+        items:
+          type: object
+          required: [host, stance]
+          properties:
+            host: {type: string}
+            path_prefix: {type: string}
+            stance: {enum: [in_scope, access_pending, blocked, out_of_scope]}
+            note: {type: string}
+      observed_barriers:
+        type: array
+        description: "Phase 3: access results per host and egress, recorded and never evaded."
+        items:
+          type: object
+          required: [host, status, egress, observed_at]
+          properties:
+            host: {type: string}
+            status: {type: [integer, string]}
+            egress: {enum: [box, webfetch, vm, other]}
+            observed_at: {type: string}
+            note: {type: string}
+  fetch:
+    type: object
+    additionalProperties: false
+    required: [template, mode]
+    properties:
+      template: {enum: [bulk_file, rest_paged, html_table, document_harvest, custom_plugin]}
+      mode: {enum: [http, browser]}
+      files:
+        type: array
+        items:
+          type: object
+          required: [role, url]
+          properties:
+            role: {enum: [full, delta, dictionary, feed, export]}
+            url: {type: string}
+            day_tokens: {type: array, items: {type: string}}
+            archive: {enum: [zip, gzip, none]}
+            member_pattern: {type: string}
+      request:
+        type: object
+        properties:
+          path: {type: string}
+          params: {type: object}
+          headers: {type: object}
+          browser_steps:
+            type: array
+            items:
+              type: object
+              required: [action]
+              properties:
+                action: {enum: [goto, fill, select, click, wait_for, extract, capture_response]}
+                selector: {type: string}
+                value: {type: string}
+      pagination:
+        type: object
+        required: [style]
+        properties:
+          style: {enum: [none, offset_limit, page_number, cursor, date_window, next_link, click_next]}
+          page_size: {type: integer, minimum: 1}
+          params: {type: object}
+          stop_when: {type: string}
+      parse:
+        type: object
+        properties:
+          format: {enum: [pipe_delimited, csv, json, xml, html, pdf, docx]}
+          delimiter: {type: string}
+          encoding: {type: string}
+          record_type_from: {type: string, description: "e.g. field 1 or file member name"}
+          quote: {type: ["string", "null"]}
+          multiline:
+            enum: [none, join_until_field_count]
+            description: "Phase 3: ULS free-text members contain raw newlines; join physical lines until the record's field_count."
+      page_signature:
+        type: object
+        description: "HTML/browser only: selectors + structural hash watched for drift."
+        properties:
+          required_selectors: {type: array, items: {type: string}}
+          dom_shape_hash: {type: string}
+          header_texts: {type: array, items: {type: string}}
+      politeness:
+        type: object
+        properties:
+          max_requests_per_min: {type: integer, minimum: 1}
+          max_concurrency: {type: integer, minimum: 1}
+          min_delay_ms: {type: integer, minimum: 0}
+          cache_ttl_seconds: {type: integer, minimum: 0}
+          respect_robots: {type: boolean}
+          user_agent: {type: string}
+          backoff: {type: object}
+  update:
+    type: object
+    required: [style]
+    properties:
+      style: {enum: [full_snapshot, delta_files, cursor, date_window, snapshot_diff]}
+      cadence: {type: string}
+      upsert_key: {type: array, items: {type: string}}
+      delete_signal: {type: string}
+      reconcile_with_full: {type: string, description: "cron for periodic full reconcile"}
+      backfill:
+        type: object
+        description: "First-class onboarding stage: load history, then incremental. Mode comes from autonomy_policy history (mock: sample; production: full_history for official archives, reachable_plus_gap_report otherwise)."
+        properties:
+          order: {enum: [chronological, source_natural]}
+          sample_limit: {type: integer, minimum: 1}
+          cursor_key: {type: string}
+          historical_files: {type: array, items: {type: object}}
+          production_mode: {enum: [full_history, reachable_plus_gap_report]}
+          coverage_required: {type: boolean, description: "If true, backfill emits a CoverageReport of what could not be reached and why."}
+  records:
+    type: array
+    minItems: 1
+    items: {$ref: "#/$defs/record"}
+  joins:
+    type: array
+    items:
+      type: object
+      required: [from, to, "on", cardinality, basis]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        "on": {type: array, items: {type: array, items: {type: string}, minItems: 2, maxItems: 2}}
+        cardinality: {enum: [one_to_one, one_to_many, many_to_one, many_to_many]}
+        basis: {$ref: "#/$defs/basis"}
+  enumerations:
+    type: object
+    additionalProperties:
+      type: object
+      required: [values]
+      properties:
+        basis: {$ref: "#/$defs/basis"}
+        source_doc: {type: string}
+        values:
+          type: object
+          additionalProperties:
+            oneOf:
+              - {type: string}
+              - type: object
+                properties:
+                  label: {type: string}
+                  canonical: {type: string}
+  lifecycles:
+    type: array
+    items:
+      type: object
+      required: [record, field, states]
+      properties:
+        record: {type: string}
+        field: {type: string}
+        states:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              codes: {type: array, items: {type: string}}
+              terminal: {type: boolean}
+        transitions: {type: array, items: {type: array, items: {type: string}}}
+        basis: {$ref: "#/$defs/basis"}
+  mapping:
+    type: object
+    required: [ontology_version, entities]
+    properties:
+      ontology_version: {type: string}
+      entities:
+        type: array
+        items:
+          type: object
+          required: [from, concept, rules]
+          properties:
+            from: {type: string}
+            concept: {type: string}
+            subtype: {type: string}
+            extension: {type: string}
+            when: {type: string}
+            rules: {type: object, additionalProperties: {type: string}}
+            identifiers: {type: array, items: {type: object}}
+            valid_from: {type: string}
+            valid_to: {type: string}
+      relationships:
+        type: array
+        items:
+          type: object
+          required: [type, from, to]
+          properties:
+            type: {type: string}
+            from: {type: string}
+            to: {type: string}
+            via: {type: string}
+            when: {type: string}
+            valid_from: {type: string}
+      source_attributes: {type: array, items: {type: string}}
+      ignored:
+        type: array
+        items:
+          type: object
+          required: [field, reason]
+  provenance:
+    type: object
+    required: [locator, timestamps]
+    properties:
+      locator: {type: object, description: "How to point back at the exact source record"}
+      timestamps:
+        type: object
+        properties:
+          source_published_at: {type: string}
+          legal_effective_at: {type: ["string", "null"]}
+      document_capture: {enum: [none, metadata_only, full_text, full_text_with_spans]}
+      extract:
+        type: object
+        description: "document_extract step: native text, then OCR, then vision fallback; markdown stored in Postgres."
+        properties:
+          enabled: {type: boolean}
+          native: {type: array, items: {enum: [docling, pymupdf, pdfplumber]}}
+          ocr: {enum: [ocrmypdf_tesseract, docling_ocr, none]}
+          vision_fallback: {enum: [grok_vision, none]}
+          quality:
+            type: object
+            properties:
+              native_min: {type: number}
+              ocr_min: {type: number}
+              garbled_max_ratio: {type: number}
+          chunk:
+            type: object
+            properties:
+              target_chars: {type: integer}
+              overlap_chars: {type: integer}
+              split: {enum: [heading_then_size, page, fixed]}
+  pii:
+    type: object
+    properties:
+      default_tag: {enum: [none, personal_public, contact_public]}
+      fields: {type: array, items: {type: string}}
+      jurisdiction_flag: {type: string}
+  validation:
+    type: array
+    items:
+      type: object
+      required: [name, kind, target]
+      properties:
+        name: {type: string}
+        kind: {enum: [type, not_null, unique_key, fk, enum_domain, row_count_reconcile, range, regex, custom_sql]}
+        target: {type: string}
+        params: {type: object}
+        blocking: {type: boolean}
+  uncertainties:
+    type: array
+    items:
+      type: object
+      required: [statement, basis]
+      properties:
+        statement: {type: string}
+        basis: {$ref: "#/$defs/basis"}
+        confidence: {type: number, minimum: 0, maximum: 1}
+$defs:
+  basis: {enum: [documented, observed, inferred]}
+  field:
+    type: object
+    additionalProperties: false
+    required: [name, type]
+    properties:
+      name: {type: string, pattern: "^[a-z][a-z0-9_]*$"}
+      pos: {type: integer, minimum: 1}
+      path: {type: string}
+      selector: {type: string}
+      type: {enum: [string, integer, decimal, boolean, date, datetime, enum, json, text]}
+      format: {type: string}
+      enum: {type: string}
+      nullable: {type: boolean}
+      pii: {type: boolean}
+      basis: {$ref: "#/$defs/basis"}
+      note: {type: string}
+    oneOf:
+      - required: [pos]
+      - required: [path]
+      - required: [selector]
+  record:
+    type: object
+    additionalProperties: false
+    required: [name, grain, key, fields]
+    properties:
+      name: {type: string}
+      member: {type: string}
+      field_count: {type: integer, minimum: 1, description: "Expected number of delimited fields (observed); drives multiline join and drift checks"}
+      grain: {type: string}
+      key: {type: array, items: {type: string}, minItems: 1}
+      identifiers:
+        type: array
+        items:
+          type: object
+          required: [field, scheme]
+          properties:
+            field: {type: string}
+            scheme: {type: string}
+            scope: {enum: [record, source, authority, global]}
+      fields: {type: array, minItems: 1, items: {$ref: "#/$defs/field"}}
