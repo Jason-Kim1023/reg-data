@@ -21,14 +21,25 @@ from regintel.connectors.ecfs_paging import (
     decode_ecfs_response,
     parse_retry_after,
 )
-from regintel.connectors.icfs_page import looks_like_js_shell, parse_icfs_page
+from regintel.connectors.icfs_page import (
+    looks_like_js_shell,
+    parse_icfs_page,
+    received_from_file_number,
+    select_file_numbers,
+)
 from regintel.connectors.spec_loader import find_spec, load_specs
 from regintel.fetch.browser import BrowserBlocked, PublicUiBrowser, icfs_limiter
 from regintel.fetch.guard import VirtualClock
 from regintel.fetch.http import FetchResponse, payload_byte_count
 from regintel.fetch.store import ObjectStore
+from regintel.ingest.canonical import (
+    ensure_raw_object,
+    insert_provenance,
+    insert_source_record,
+    insert_source_record_ex,
+)
 from regintel.runtime.onboard import onboard_target
-from regintel.runtime.pipelines import ecfs_fetch_policy, ingest_ecfs_live
+from regintel.runtime.pipelines import _ingest_run, _proceeding, ecfs_fetch_policy, ingest_ecfs_live
 from regintel.runtime.platform import seed_platform
 from regintel.workflow.engine import create_request, create_run
 
@@ -416,3 +427,241 @@ def test_exhibit_download_logs_actual_byte_count(db):
         )
     ).scalar_one()
     assert detail["bytes"] == len(body)
+
+
+RENDERED_APPLICANT = """
+<dt>Applicant Info</dt>
+<dd>
+<div ng-repeat="info in c.data.summary.applicant_info track by $index" class="ng-binding">
+ Astranis Projects USA LLC<br>
+</div>
+<a href="?id=ibfs_frn_summary&amp;number=0032990756">0032990756</a>
+</dd>
+"""
+
+
+def test_icfs_sat_scope_legacy_numbers_and_rendered_applicant():
+    page = " ".join(
+        [
+            "SES-STA-20261130-03136",
+            "SAT-LOA-20261119-00459",
+            "ITC-STA-20260101-00011",
+            "SCL-STA-20260102-00003",
+            "SAT-STA-INTR2001-00695",
+        ]
+    )
+    numbers = parse_icfs_page(page)["file_numbers"]
+    sat, counts = select_file_numbers(numbers, "SAT")
+    assert counts == {"SES": 1, "SAT": 2, "ITC": 1, "SCL": 1}
+    assert sat == ["SAT-LOA-20261119-00459", "SAT-STA-INTR2001-00695"]
+    legacy = "SAT-STA-INTR2001-00695"
+    assert legacy in parse_icfs_page(legacy)["file_numbers"]
+    assert received_from_file_number(legacy) == datetime(2001, 1, 1, tzinfo=UTC)
+    assert received_from_file_number("SAT-LOA-20261119-00459") == datetime(2026, 11, 19, tzinfo=UTC)
+    parsed = parse_icfs_page(RENDERED_APPLICANT)
+    assert parsed["applicant_name"] == "Astranis Projects USA LLC"
+    assert parsed["frn"] == "0032990756"
+
+
+def test_live_icfs_stores_sat_only_and_leaves_a_blank_applicant_blank(db):
+    home = " ".join(
+        [
+            "SES-STA-20261130-03136",
+            "SAT-STA-INTR2001-00695",
+            "ITC-STA-20260101-00011",
+            "SCL-STA-20260102-00003",
+        ]
+    )
+    seen: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        seen.append(url)
+        if "ibfs_application_summary" in url:
+            return FetchResponse(200, {"content-type": "text/html"}, RENDERED_APPLICANT.encode(), url)
+        return FetchResponse(200, {"content-type": "text/html"}, home.encode(), url)
+
+    result = onboard_target(
+        db, "icfs.sat", settings=_live_settings(), confirm_sample_backfill=True, transport=transport
+    )
+    assert result.detail["applications"] == ["SAT-STA-INTR2001-00695"]
+    assert all("SES-" not in url and "ITC-" not in url and "SCL-" not in url for url in seen)
+    name = db.execute(
+        text("SELECT display_name FROM canonical.party_v WHERE superseded_at IS NULL")
+    ).scalar_one()
+    assert name == "Astranis Projects USA LLC"
+    gaps = db.execute(text("SELECT gaps::text FROM quality.coverage_report")).scalars().all()
+    assert any("SES 1" in gap and "ITC 1" in gap and "SCL 1" in gap for gap in gaps)
+
+    # A second scope run is a new live delta. This page has a file number and no applicant.
+    blank = "SAT-LOA-20261119-00459"
+
+    def blank_transport(url: str) -> FetchResponse:
+        if "ibfs_application_summary" in url:
+            return FetchResponse(200, {"content-type": "text/html"}, b"<html>SAT-LOA-20261119-00459</html>", url)
+        return FetchResponse(200, {"content-type": "text/html"}, blank.encode(), url)
+
+    second = onboard_target(
+        db, "icfs.sat", settings=_live_settings(), confirm_sample_backfill=True, transport=blank_transport
+    )
+    assert second.detail["applications"] == ["SAT-LOA-20261119-00459"]
+    unknown = db.execute(
+        text("SELECT count(*) FROM canonical.party_v WHERE display_name = 'unknown'")
+    ).scalar_one()
+    assert unknown == 0
+    notes = db.execute(text("SELECT gaps::text FROM quality.coverage_report")).scalars().all()
+    assert any("applicant name missing" in note for note in notes)
+
+
+def test_resume_provenance_uses_the_existing_source_record(db):
+    platform = seed_platform(db)
+    request_id = create_request(
+        db,
+        target_ref="fcc.ecfs/ecfs.docket.23-320",
+        idempotency_key="onboard:provenance",
+        history_mode="sample",
+        requested_by="test",
+    )
+    run_id = create_run(
+        db,
+        request_id=request_id,
+        source_id=platform.sources["fcc.ecfs"],
+        scope_key="ecfs.docket.23-320",
+        idempotency_key="run:provenance",
+    )
+    ingest_id = _ingest_run(db, platform.versions["ecfs.docket.23-320"], run_id)
+    raw = json.dumps({"name": "23-320"})
+    ensure_raw_object(db, "c" * 64, "memory://provenance", 2, "application/json")
+    record_id, created = insert_source_record_ex(
+        db,
+        source_id=platform.sources["fcc.ecfs"],
+        ingest_run_id=ingest_id,
+        raw_sha="c" * 64,
+        locator={"json_pointer": "/proceeding/23-320"},
+        record_type="proceeding",
+        natural_key="docket:23-320",
+        raw=raw,
+    )
+    assert created is True
+    again, created_again = insert_source_record_ex(
+        db,
+        source_id=platform.sources["fcc.ecfs"],
+        ingest_run_id=ingest_id,
+        raw_sha="c" * 64,
+        locator={"json_pointer": "/proceeding/23-320"},
+        record_type="proceeding",
+        natural_key="docket:23-320",
+        raw=raw,
+    )
+    assert created_again is False
+    assert again == record_id
+    assert (
+        insert_source_record(
+            db,
+            source_id=platform.sources["fcc.ecfs"],
+            ingest_run_id=ingest_id,
+            raw_sha="c" * 64,
+            locator={"json_pointer": "/proceeding/23-320"},
+            record_type="proceeding",
+            natural_key="docket:23-320",
+            raw=raw,
+        )
+        is None
+    )
+    # The source row exists and the canonical proceeding does not. Provenance must
+    # reuse that id instead of writing NULL.
+    _proceeding(
+        db,
+        platform,
+        {"name": "23-320", "id_proceeding": 1, "description": "Open Internet"},
+        "c" * 64,
+        ingest_id,
+    )
+    stored = db.execute(
+        text(
+            """
+            SELECT source_record_id FROM evidence.provenance
+             WHERE source_identifier = 'docket:23-320'
+            """
+        )
+    ).scalar_one()
+    assert stored == record_id
+    insert_provenance(
+        db,
+        source_id=platform.sources["fcc.ecfs"],
+        source_record_id=again,
+        method="template_rest",
+        source_identifier="ecfs:resume-check",
+        integration_version_id=platform.versions["ecfs.docket.23-320"],
+    )
+
+
+def test_ecfs_commit_every_keeps_rows_written_before_a_crash(db, monkeypatch):
+    monkeypatch.setenv("FCC_API_DATA_GOV_KEY", "test-key-not-demo")
+    assert load_settings().ecfs_commit_every == 2000
+
+    def transport(url: str) -> FetchResponse:
+        query = _query(url)
+        if query.get("limit") == "1":
+            return FetchResponse(200, {"total": "2"}, b'{"filing":[]}', url)
+        body = json.dumps(
+            {
+                "filing": [
+                    _filing("kept-1"),
+                    {
+                        "express_comment": 0,
+                        "proceedings": [{"name": "23-320", "id_proceeding": 1, "description": "Open Internet"}],
+                    },
+                ]
+            }
+        ).encode()
+        return FetchResponse(200, {"total": "2", "content-type": "application/json"}, body, url)
+
+    settings = _live_settings(ecfs_commit_every=1)
+    specs = load_specs(settings.specs_dir)
+    spec = find_spec("ecfs.docket.23-320", specs)
+    platform = seed_platform(db, specs)
+    request_id = create_request(
+        db,
+        target_ref="fcc.ecfs/ecfs.docket.23-320",
+        idempotency_key="onboard:commit-every",
+        history_mode="sample",
+        requested_by="test",
+    )
+    run_id = create_run(
+        db,
+        request_id=request_id,
+        source_id=platform.sources["fcc.ecfs"],
+        scope_key="ecfs.docket.23-320",
+        idempotency_key="run:commit-every",
+    )
+    with pytest.raises(KeyError):
+        ingest_ecfs_live(
+            db,
+            settings,
+            platform,
+            spec,
+            ObjectStore("file:///tmp/regintel-objects"),
+            run_id,
+            ecfs_fetch_policy(spec),
+            transport,
+            now=lambda: datetime(2024, 6, 1, tzinfo=UTC),
+        )
+    from sqlalchemy.orm import Session
+
+    other = Session(db.get_bind())
+    try:
+        kept = other.execute(
+            text("SELECT count(*) FROM canonical.identifier WHERE value = 'kept-1'")
+        ).scalar_one()
+    finally:
+        other.close()
+    assert kept == 1
+
+
+def test_admin_dsn_defaults_to_port_5432_and_reads_env(monkeypatch):
+    import conftest
+
+    monkeypatch.delenv("REGINTEL_ADMIN_DSN", raising=False)
+    assert conftest.admin_dsn() == "postgresql://regintel:regintel@127.0.0.1:5432/regintel"
+    monkeypatch.setenv("REGINTEL_ADMIN_DSN", "postgresql://regintel:regintel@127.0.0.1:5433/regintel")
+    assert conftest.admin_dsn() == "postgresql://regintel:regintel@127.0.0.1:5433/regintel"

@@ -20,7 +20,13 @@ from regintel.connectors.ecfs import (
     reconcile_docket_aggregations,
     require_filter_echo,
 )
-from regintel.connectors.icfs_page import looks_like_js_shell, parse_icfs_page
+from regintel.connectors.icfs_page import (
+    file_number_service,
+    looks_like_js_shell,
+    parse_icfs_page,
+    received_from_file_number,
+    select_file_numbers,
+)
 from regintel.connectors.parties import classify_party
 from regintel.connectors.templates.bulk_file import field_count_for, parse_member, read_text
 from regintel.db import exec_, first, scalar
@@ -46,6 +52,7 @@ from regintel.ingest.canonical import (
     find_by_identifier,
     insert_provenance,
     insert_source_record,
+    insert_source_record_ex,
     license_valid_to,
     link_relationship,
     normalize_name,
@@ -709,6 +716,7 @@ def ingest_ecfs_live(
     docket = spec["scope"]["key"].split(".")[-1]
     scope_key = spec["scope"]["key"]
     interval = float(settings.ecfs_min_interval_s)
+    commit_every = max(1, int(settings.ecfs_commit_every))
     mode = _ecfs_history_mode(settings)
     checkpoint_id = ensure_checkpoint(
         session,
@@ -860,6 +868,7 @@ def ingest_ecfs_live(
     proceedings: dict[str, UUID] = {}
     windows = cursor["windows"]
     window_index = int(cursor.get("window_index") or 0)
+    pending = 0
     for index in range(window_index, len(windows)):
         window = windows[index]
         total = int(window["total"])
@@ -921,6 +930,9 @@ def ingest_ecfs_live(
             require_filter_echo(page.filings, {"proceedings.name": docket})
             raw = json.dumps({"filing": page.filings}).encode()
             raw_sha = _store_bytes(session, store, raw, "application/json")
+            # Stay on this page offset until every filing in it is stored, so a
+            # mid-page commit resumes by re-reading the page and skipping rows.
+            window["next_offset"] = offset
             for filing_index, filing in enumerate(page.filings):
                 _one_filing(
                     session,
@@ -932,8 +944,22 @@ def ingest_ecfs_live(
                     filer_gaps,
                     filing_index,
                 )
+                records_done += 1
+                pending += 1
+                if pending >= commit_every:
+                    cursor["window_index"] = index
+                    cursor["windows"] = windows
+                    save_checkpoint(
+                        session,
+                        checkpoint_id,
+                        cursor=cursor,
+                        records_done=records_done,
+                        status="running",
+                        last_natural_key=f"{window['start']}:{offset}:{filing_index}",
+                    )
+                    session.commit()
+                    pending = 0
             window["next_offset"] = offset + ECFS_PAGE_LIMIT
-            records_done += len(page.filings)
             cursor["window_index"] = index
             cursor["windows"] = windows
             save_checkpoint(
@@ -945,6 +971,7 @@ def ingest_ecfs_live(
                 last_natural_key=f"{window['start']}:{offset}",
             )
             session.commit()
+            pending = 0
         cursor["window_index"] = index + 1
         save_checkpoint(
             session,
@@ -1098,7 +1125,7 @@ def ingest_ecfs(
 def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID) -> UUID:
     source_id = platform.sources["fcc.ecfs"]
     name = str(proc["name"])
-    record_id = insert_source_record(
+    record_id, created = insert_source_record_ex(
         session,
         source_id=source_id,
         ingest_run_id=ingest_id,
@@ -1108,7 +1135,7 @@ def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID) ->
         natural_key=f"docket:{name}",
         raw=json.dumps({"name": name}),
     )
-    if record_id is None:
+    if not created:
         existing = find_by_identifier(session, "fcc.docket", name)
         if existing is not None:
             return existing
@@ -1165,7 +1192,7 @@ def _one_filing(
 ) -> None:
     source_id = platform.sources["fcc.ecfs"]
     sid = str(filing["id_submission"])
-    record_id = insert_source_record(
+    record_id, created = insert_source_record_ex(
         session,
         source_id=source_id,
         ingest_run_id=ingest_id,
@@ -1175,7 +1202,7 @@ def _one_filing(
         natural_key=f"ecfs:{sid}",
         raw=sid,
     )
-    if record_id is None and parties_only_names is None:
+    if not created and parties_only_names is None:
         return
     prov = insert_provenance(
         session,
@@ -1330,8 +1357,13 @@ def ingest_icfs_live(session, settings, platform, store, run_id, policy, transpo
     browser = PublicUiBrowser(render=renderer, limiter=limiter, log=_log)
     gaps = [
         {
-            "what": "SAT history the public UI does not list",
-            "why": "No public bulk archive. Only file numbers linked from the rendered public UI were fetched.",
+            "what": "SAT history the rendered home lists do not show",
+            "why": (
+                "icfs.sat opens SAT file numbers on the rendered public home lists "
+                "(Recent Filings, Recent Actions, Recent Public Notices) and downloads "
+                "their exhibits. It does not run an Advanced Search history crawl and "
+                "does not ingest SES, ITC, or SCL numbers shown beside them."
+            ),
             "host": "fccprod.servicenowservices.com",
         }
     ]
@@ -1389,18 +1421,37 @@ def ingest_icfs_live(session, settings, platform, store, run_id, policy, transpo
         return _finish(shell=True)
 
     numbers = parse_icfs_page(home_text, home_url)["file_numbers"]
+    sat_numbers, service_counts = select_file_numbers(numbers, "SAT")
+    others = {service: count for service, count in service_counts.items() if service != "SAT"}
+    if others:
+        gaps.append(
+            {
+                "what": "non-SAT file numbers on the ICFS home lists",
+                "why": (
+                    "icfs.sat stores SAT filings only. Left on the page: "
+                    + ", ".join(f"{service} {count}" for service, count in sorted(others.items()))
+                ),
+                "host": "fccprod.servicenowservices.com",
+            }
+        )
     cap = 20 if settings.history_mode != "full_history" else 500
     try:
-        for number in numbers[:cap]:
+        for number in sat_numbers[:cap]:
             url = f"{base}?id=ibfs_application_summary&number={number}"
             check_request(policy, "GET", url)
             page = browser.open(url)
             text = page.body.decode("utf-8", "replace")
             parsed = parse_icfs_page(text, url)
-            parsed["file_number"] = parsed["file_number"] or number
-            if not parsed["applicant_name"]:
-                parsed["applicant_name"] = "unknown"
-            _persist_icfs(session, platform, ingest_id, parsed, page.body)
+            parsed["file_number"] = number
+            missing = _persist_icfs(session, platform, ingest_id, parsed, page.body)
+            if missing:
+                gaps.append(
+                    {
+                        "what": f"applicant name missing for {number}",
+                        "why": "The rendered summary had no applicant. No placeholder name was stored.",
+                        "host": "fccprod.servicenowservices.com",
+                    }
+                )
             for exhibit in parsed["exhibits"]:
                 check_request(policy, "GET", exhibit)
                 limiter.acquire()
@@ -1456,13 +1507,13 @@ def ingest_icfs_live(session, settings, platform, store, run_id, policy, transpo
     return _finish()
 
 
-def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> None:
+def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> str | None:
     source_id = platform.sources["fcc.icfs"]
     version_id = platform.versions["icfs.sat"]
     file_number = parsed["file_number"]
     raw_sha = sha256_text(raw.decode("utf-8", "replace"))
     ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(raw), "text/html")
-    record_id = insert_source_record(
+    record_id, created = insert_source_record_ex(
         session,
         source_id=source_id,
         ingest_run_id=ingest_id,
@@ -1472,8 +1523,8 @@ def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> Non
         natural_key=f"icfs:{file_number}",
         raw=file_number,
     )
-    if record_id is None:
-        return
+    if not created:
+        return None
     prov = insert_provenance(
         session,
         source_id=source_id,
@@ -1483,12 +1534,12 @@ def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> Non
         integration_version_id=version_id,
     )
     filing_type = file_number.split("-")[1] if "-" in file_number else "LOA"
-    stamp = file_number.split("-")[2] if file_number.count("-") >= 2 else "19700101"
-    received = datetime.strptime(stamp, "%Y%m%d").replace(tzinfo=UTC)
+    received = received_from_file_number(file_number)
     filing_entity = find_by_identifier(session, "fcc.icfs_file_number", file_number)
     if filing_entity is None:
         filing_entity = ensure_entity(session, "Filing", authority_id=platform.authority_id)
     add_identifier(session, filing_entity, "fcc.icfs_file_number", file_number, prov, received)
+    applicant = (parsed.get("applicant_name") or "").strip()
     write_filing(
         session,
         entity_id=filing_entity,
@@ -1498,9 +1549,15 @@ def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> Non
         valid_from=received,
         received_at=received,
         status="pending",
-        icfs={"file_number": file_number, "subsystem": "SAT", "filing_type": filing_type, "extra": {}},
+        icfs={
+            "file_number": file_number,
+            "subsystem": file_number_service(file_number),
+            "filing_type": filing_type,
+            "extra": {"applicant_name": applicant or None},
+        },
     )
-    applicant = parsed["applicant_name"]
+    if not applicant:
+        return "applicant_missing"
     frn = parsed.get("frn") or ""
     party = find_by_identifier(session, "fcc.frn", frn) if frn else None
     if party is None:
@@ -1527,6 +1584,7 @@ def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> Non
         provenance_id=prov,
         valid_from=received,
     )
+    return None
 
 
 def ingest_icfs(
@@ -1578,10 +1636,9 @@ def ingest_icfs(
     if not file_number or not applicant:
         raise RuntimeError("ICFS page did not yield a file number and applicant")
     filing_type = file_number.split("-")[1] if "-" in file_number else "LOA"
-    received_raw = file_number.split("-")[2] if file_number.count("-") >= 2 else "19700101"
-    received = datetime.strptime(received_raw, "%Y%m%d").replace(tzinfo=UTC)
+    received = received_from_file_number(file_number)
     raw_sha = _store_bytes(session, store, network_path.read_bytes(), "application/json")
-    record_id = insert_source_record(
+    record_id, _created = insert_source_record_ex(
         session,
         source_id=source_id,
         ingest_run_id=ingest_id,
@@ -1690,7 +1747,11 @@ def ingest_icfs(
         gaps=[
             {
                 "what": "SAT history the public UI does not list",
-                "why": "No public bulk archive. Recent Filings / Recent Actions cover about 7 days. The 2017 IBFS open data is stale. Reachable mode loads UI-visible file numbers and exhibit downloads only.",
+                "why": (
+                    "No public bulk archive. icfs.sat loads SAT file numbers visible on the "
+                    "rendered public home lists and their exhibit downloads. It does not crawl "
+                    "Advanced Search history. The 2017 IBFS open data is stale."
+                ),
                 "host": "fccprod.servicenowservices.com",
             },
             {

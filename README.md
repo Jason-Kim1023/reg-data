@@ -49,9 +49,9 @@ regintel onboard uls.microwave --approve-backfill 'Jane=start full history'
 regintel onboard icfs.sat --approve-backfill 'Jane=UI-equivalent crawl'
 ```
 
-ICFS live render needs a browser: `pip install -e ".[browser]" && python -m playwright install chromium`. The connector opens the public UI and downloads exhibits with plain GETs, at most 6 requests a minute. It does not build ServiceNow queries, and it stops on a CAPTCHA, a login wall, or HTTP 403.
+ICFS live render needs a browser: `pip install -e ".[browser]" && python -m playwright install chromium`. The connector opens the public home lists and SAT summary pages, then downloads exhibits with plain GETs, at most 6 requests a minute. SES, ITC, and SCL numbers on those lists are left as a coverage gap. It does not build ServiceNow queries or an Advanced Search crawl, and it stops on a CAPTCHA, a login wall, or HTTP 403.
 
-ECFS sends `date_disseminated=[gte]2023-09-01T00:00:00.000Z[lt]...000Z` and pages each window under the 10,000 offset cap. Each page is written to raw storage and committed before the next one. A 429 waits for `Retry-After` or backs off exponentially, and every wait is an `audit.event` with action `fetch.backoff`. HTTP 400 `Failed to get filing` is a format bug and is not retried. Other non-JSON bodies stay retryable. Exhibit downloads log `raw.fetch.response_headers.byte_size` from the bytes received, not from a zero `Content-Length`.
+ECFS sends `date_disseminated=[gte]2023-09-01T00:00:00.000Z[lt]...000Z` and pages each window under the 10,000 offset cap. Filings commit every `REGINTEL_ECFS_COMMIT_EVERY` rows (default 2000) and again at the end of each page. A 429 waits for `Retry-After` or backs off exponentially, and every wait is an `audit.event` with action `fetch.backoff`. HTTP 400 `Failed to get filing` is a format bug and is not retried. Other non-JSON bodies stay retryable. Exhibit downloads log `raw.fetch.response_headers.byte_size` from the bytes received, not from a zero `Content-Length`.
 
 To point object storage at the compose MinIO instead of the filesystem:
 
@@ -133,6 +133,6 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 - Register `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` stays mock-only.
 - Confirm headless Grok CLI flags, then implement `GrokCLIRunner` behind the same port.
 - Full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging, with `backfill_start` still human.
-- ICFS history the public UI does not list (no bulk archive; recent-filings window; stale 2017 IBFS open data) is a coverage gap, not a crawl.
+- ICFS history the rendered home lists do not show (no bulk archive, no Advanced Search crawl, stale 2017 IBFS open data) is a coverage gap. Only SAT file numbers from those lists are stored under `icfs.sat`.
 - Embedding model bake-off (`vector(1024)` is a placeholder).
 - Promote gates only with the policy's measured thresholds. `shadow_to_production` is still human.
