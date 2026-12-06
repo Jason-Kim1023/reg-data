@@ -98,25 +98,33 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 
 ## Worker
 
-Production onboarding is a queue, not an interactive session.
+Production onboarding is a queue, not an interactive session. The first deploy is the existing Linux box: Postgres listens on port 5433, the venv and a headed desktop browser are already there, and durable files live under `/workspace`. The box can sleep. A replacement image keeps `/workspace` and drops everything else, so the pidfile, the log, and the object files are under `/workspace/regintel` and `/workspace/.data`, not under `dist`, `build`, `out`, `target`, or `.cache`.
+
+Copy `deploy/box-worker.env.example` to `/workspace/regintel/worker.env` and set `FCC_API_DATA_GOV_KEY`. Then, from `/workspace`:
 
 ```bash
-export DATABASE_URL=postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel
-export OBJECT_STORE_URL=s3://regintel:regintelregintel@127.0.0.1:9000/regintel
-export REGINTEL_LIVE_HTTP=1
-export REGINTEL_HISTORY_MODE=full_history
-export REGINTEL_BROWSER_MODE=headed
-export FCC_API_DATA_GOV_KEY=...
-regintel enqueue ecfs.docket.23-320
-xvfb-run -a regintel worker
-regintel status
+set -a
+. /workspace/regintel/worker.env
+set +a
+/workspace/.venv/bin/alembic upgrade head
+/workspace/.venv/bin/regintel enqueue ecfs.docket.23-320
+/workspace/.venv/bin/regintel worker --ensure
+/workspace/.venv/bin/regintel status
 ```
 
-`status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records. A capped run is `regintel enqueue ecfs.docket.23-320 --max-filings 200 --max-documents 20`.
+`regintel worker --ensure` starts one background process when `/workspace/regintel/worker.pid` is missing or the pid is not a live worker, then exits. Calling it again while that process is alive does not start a second one, so a keep-alive can run it every 15 minutes:
 
-Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. A 429 uses Retry-After. Document jobs GET first and, on a refusal, open the public page in Playwright and use its Download link. `REGINTEL_BROWSER_MODE=headed` (the default) is a normal headed browser under Xvfb. `headless` is the other mode. Neither sets a custom user agent or hides automation. A CAPTCHA, a login wall, or a 403 from that browser parks the document job and the rest of the onboard continues. Vision fallback parks the same way because it spends money. A large ontology change parks. `REGINTEL_NOTIFY_URL`, when set, receives one POST of the completion record; the audit event `onboard.complete` is always written.
+```bash
+*/15 * * * * set -a; . /workspace/regintel/worker.env; set +a; cd /workspace && /workspace/.venv/bin/regintel worker --ensure
+```
 
-The image and the unit file are `Dockerfile` and `deploy/regintel-worker.service`. Compose starts Postgres, MinIO, and the worker. On a single VM the unit expects `/etc/regintel/worker.env` and a venv at `/opt/regintel/.venv`. Jason provides the VM, `FCC_API_DATA_GOV_KEY`, the database password, and the object-store credentials. A browser block is a coverage gap, not something the worker routes around.
+`regintel worker` without `--ensure` runs in the foreground and uses the same pidfile. A second foreground start exits when the pidfile already names a live worker.
+
+Queue state is in Postgres. Bytes are in `OBJECT_STORE_URL` (`file:///workspace/.data/objects`). After the box sleeps, the same process keeps going; a dead database socket is dropped and the loop tries again. If the process dies, the job lease expires and the next `--ensure` claims it from `workflow.backfill_checkpoint` with no duplicate filings. `status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records.
+
+Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. A 429 uses Retry-After. Document jobs GET first and, on a refusal, open the public page in the headed desktop browser and use its Download link. `REGINTEL_BROWSER_MODE=headed` is the default and uses `DISPLAY` (no Xvfb on this box). `headless` is the other mode. Neither sets a custom user agent or hides automation. A CAPTCHA, a login wall, or a 403 from the browser parks the document job and the rest of the onboard continues. Vision fallback parks the same way because it spends money. A large ontology change parks. `REGINTEL_NOTIFY_URL`, when set, receives one POST of the completion record; the audit event `onboard.complete` is always written.
+
+`Dockerfile`, Compose, and `deploy/regintel-worker.service` are the later production option (Xvfb in the image, Postgres in Compose or on the unit's host). They are not required on the current box.
 
 ## Acceptance tests
 

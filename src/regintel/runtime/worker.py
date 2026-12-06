@@ -23,6 +23,7 @@ from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
 
+from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
 from regintel.config import Settings, load_settings
@@ -143,10 +144,23 @@ class Worker:
         return download_public_document(url, headless=headless)
 
     def run(self, *, once: bool = False) -> str:
+        """Claim until stopped. A dropped database connection does not exit.
+
+        The box sleeps and wakes with dead sockets. The pool pings on checkout,
+        and a failed loop waits and tries again. A dead process leaves its
+        lease to expire; the next `regintel worker --ensure` reclaims the job.
+        """
         last = "idle"
         while True:
-            with session_scope(self.engine) as session:
-                last = self.run_once(session)
+            try:
+                with session_scope(self.engine) as session:
+                    last = self.run_once(session)
+            except (OperationalError, InterfaceError):
+                self.engine.dispose()
+                time.sleep(self.poll_s)
+                if once:
+                    return "db_unavailable"
+                continue
             if once or last == "idle":
                 if once:
                     return last

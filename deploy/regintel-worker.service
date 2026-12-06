@@ -1,3 +1,5 @@
+# Later production option. The current box does not use this unit.
+# There, call `regintel worker --ensure` (see deploy/box-worker.env.example).
 [Unit]
 Description=RegIntel onboarding worker
 After=network-online.target postgresql.service

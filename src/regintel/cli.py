@@ -61,12 +61,47 @@ def main(argv: list[str] | None = None) -> int:
     worker = sub.add_parser("worker", help="claim queued jobs until stopped")
     worker.add_argument("--once", action="store_true", help="claim and finish a single job, then exit")
     worker.add_argument("--id", default=None, help="worker id recorded on the lease")
+    worker.add_argument(
+        "--ensure",
+        action="store_true",
+        help="start the background worker when the pidfile is not a live process; exit either way",
+    )
+    worker.add_argument(
+        "--pidfile",
+        default=None,
+        help="pidfile path (default /workspace/regintel/worker.pid)",
+    )
 
     sub.add_parser("status", help="queue depth, running jobs, progress, and gaps")
 
     args = parser.parse_args(argv)
     settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
     if args.cmd == "worker":
+        from pathlib import Path
+
+        from regintel.runtime.supervise import (
+            adopt_pidfile,
+            default_log,
+            default_pidfile,
+            ensure_worker,
+            pid_is_worker,
+            read_pid,
+        )
+
+        pidfile = Path(args.pidfile) if args.pidfile else default_pidfile()
+        if args.ensure:
+            print(
+                json.dumps(
+                    ensure_worker(pidfile=pidfile, log_path=default_log(), worker_id=args.id)
+                )
+            )
+            return 0
+        if not args.once:
+            current = read_pid(pidfile)
+            if current is not None and pid_is_worker(current) and current != os.getpid():
+                print(json.dumps({"status": "running", "pid": current}))
+                return 0
+            adopt_pidfile(pidfile)
         from regintel.runtime.worker import Worker
 
         Worker(settings, worker_id=args.id).run(once=args.once)
