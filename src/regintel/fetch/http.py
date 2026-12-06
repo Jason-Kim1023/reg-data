@@ -30,6 +30,15 @@ class HttpStats:
     retries: int = 0
 
 
+def payload_byte_count(body: bytes, headers: dict | None = None) -> int:
+    """Bytes actually received.
+
+    Exhibit responses are often chunked. A missing or zero Content-Length is
+    not an empty file, so the logger must use the body length.
+    """
+    return len(body)
+
+
 def httpx_transport(url: str) -> FetchResponse:
     import httpx
 
@@ -52,30 +61,36 @@ def get_ok(
     backoff_s: float = 0.0,
     stats: HttpStats | None = None,
     sleep=time.sleep,
+    log=None,
 ) -> FetchResponse:
-    """GET under the fetch policy. Honor 429. Retry non-success and empty error bodies."""
+    """GET under the fetch policy. Honor Retry-After, otherwise back off exponentially."""
+    from regintel.connectors.ecfs_paging import (
+        DEFAULT_ECFS_MIN_INTERVAL_S,
+        backoff_seconds,
+        parse_retry_after,
+    )
+
     check_request(policy, "GET", url)
     last: FetchResponse | None = None
+    base = backoff_s if backoff_s > 0 else DEFAULT_ECFS_MIN_INTERVAL_S
     for attempt in range(attempts):
         if stats is not None:
             stats.gets.append(url)
         response = transport(url)
         last = response
-        if response.status == 429 or response.status >= 500:
-            if stats is not None:
-                stats.retries += 1
-            if attempt + 1 == attempts:
-                break
-            sleep(backoff_s * (attempt + 1))
-            continue
-        if response.status == 200 and not response.body:
-            if stats is not None:
-                stats.retries += 1
-            if attempt + 1 == attempts:
-                break
-            sleep(backoff_s * (attempt + 1))
-            continue
-        return response
+        retry = response.status == 429 or response.status >= 500 or (response.status == 200 and not response.body)
+        if not retry:
+            return response
+        if stats is not None:
+            stats.retries += 1
+        if attempt + 1 == attempts:
+            break
+        retry_after = parse_retry_after(response.headers) if response.status == 429 else None
+        wait = backoff_seconds(attempt, retry_after, base=base)
+        if log is not None:
+            log({"url": url, "status": response.status, "attempt": attempt, "seconds": wait})
+        if wait > 0:
+            sleep(wait)
     raise RetryableFetchError(
         f"GET {url} failed after {attempts} attempts (last {last.status if last else 'none'})"
     )

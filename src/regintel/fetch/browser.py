@@ -1,0 +1,153 @@
+"""Playwright transport for the ICFS public UI.
+
+Opens the same pages a person opens. It does not build ServiceNow table queries,
+widget filters, or list.do exports. A CAPTCHA, a login wall, or HTTP 403 stops
+the crawl. Exhibit bytes are downloaded separately with plain GETs.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+from regintel.fetch.guard import RateLimiter, VirtualClock
+from regintel.fetch.http import FetchResponse
+
+
+class BrowserBlocked(Exception):
+    """The public page asked for something we will not get around."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def assert_public_ui_url(url: str) -> None:
+    """Refuse URLs that would be a crafted ServiceNow query."""
+    lowered = url.lower()
+    if "/api/now/table" in lowered or "list.do" in lowered or "sysparm_query=" in lowered:
+        raise BrowserBlocked("crafted_query")
+
+
+def block_reason(status: int, body: bytes, url: str = "") -> str | None:
+    """CAPTCHA, login, or 403. The word 'captcha' inside a script bundle is not enough."""
+    if status == 403:
+        return "403"
+    lowered_url = url.lower()
+    if "login.do" in lowered_url or "id=login" in lowered_url:
+        return "login"
+    text = body.decode("utf-8", "replace").lower()
+    if "g-recaptcha" in text or "h-captcha" in text or "cf-challenge" in text:
+        return "captcha"
+    if 'name="user_password"' in text and 'name="user_name"' in text:
+        return "login"
+    return None
+
+
+class WallClock:
+    """Rate-limit clock that actually waits."""
+
+    def now(self) -> float:
+        return time.monotonic()
+
+    def sleep(self, seconds: float) -> None:
+        if seconds > 0:
+            time.sleep(seconds)
+
+
+@dataclass
+class PublicUiBrowser:
+    """One navigation at a time, at most 6 a minute, every request logged.
+
+    `render(url)` returns `(status, body, subrequests)`. Subrequests are what
+    the page itself loaded. This class does not add any.
+    """
+
+    render: object
+    limiter: RateLimiter
+    log: object
+    navigations: list[str] = field(default_factory=list)
+
+    def open(self, url: str) -> FetchResponse:
+        assert_public_ui_url(url)
+        self.limiter.acquire()
+        status, body, subrequests = self.render(url)
+        if not isinstance(body, (bytes, bytearray)):
+            body = str(body).encode("utf-8")
+        body = bytes(body)
+        self.navigations.append(url)
+        self.log({"url": url, "method": "GET", "status": status, "byte_size": len(body)})
+        for req in subrequests or []:
+            req_url = str(req.get("url") or "")
+            if not req_url or req_url == url:
+                continue
+            self.log(
+                {
+                    "url": req_url,
+                    "method": req.get("method") or "GET",
+                    "status": req.get("status") or 0,
+                    "byte_size": req.get("byte_size"),
+                }
+            )
+        reason = block_reason(int(status), body, url)
+        if reason:
+            raise BrowserBlocked(reason)
+        return FetchResponse(status=int(status), headers={}, body=body, url=url)
+
+
+def icfs_limiter(clock: VirtualClock | WallClock | None) -> RateLimiter:
+    """Spec politeness: at most 6 requests a minute and at least 10 seconds apart."""
+    return RateLimiter(6, 10_000, clock)
+
+
+def playwright_render(url: str):
+    """Render one public page in headless Chromium.
+
+    The browser loads whatever the page loads. This function does not call
+    the ServiceNow Table API or type a query.
+    """
+    assert_public_ui_url(url)
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise RuntimeError(
+            "ICFS rendering needs the browser extra: "
+            "pip install -e '.[browser]' && python -m playwright install chromium"
+        ) from exc
+
+    subrequests: list[dict] = []
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        try:
+            page = browser.new_page()
+
+            def _on_response(response) -> None:
+                size = None
+                try:
+                    size = len(response.body())
+                except Exception:
+                    size = None
+                subrequests.append(
+                    {
+                        "url": response.url,
+                        "method": response.request.method,
+                        "status": response.status,
+                        "byte_size": size,
+                    }
+                )
+
+            page.on("response", _on_response)
+            response = page.goto(url, wait_until="domcontentloaded", timeout=90_000)
+            status = response.status if response is not None else 0
+            if status != 403:
+                try:
+                    page.wait_for_selector(
+                        "text=/[A-Z]{3}-[A-Z0-9]{2,4}-\\d{8}-\\d{5}/",
+                        timeout=15_000,
+                    )
+                except Exception:
+                    pass
+            html = page.content().encode("utf-8")
+        finally:
+            browser.close()
+    return status, html, subrequests

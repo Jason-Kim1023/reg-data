@@ -30,18 +30,28 @@ regintel onboard --fixtures --confirm-sample-backfill
 
 `--fixtures` reads `samples/`, allows `DEMO_KEY` for the mock ECFS request builder, and does not open a socket to the FCC. `--confirm-sample-backfill` is the operator confirmation for the pilot `backfill_start` gate in sample mode. Omit it and the run stops in `waiting_approval` before any fetch. A later call to the same target resumes after a human writes `workflow.gate_decision` (approver, comment, time) or after a recorded `audit.event` `gate.approve`.
 
-Live load (no fixture shim). `full_history` stays gated until a recorded approval exists:
+Live load (no fixture shim). `full_history` stays gated until a recorded approval exists. The same command resumes after a crash and, once that run has completed, starts a delta from the frozen window end:
 
 ```bash
+export DATABASE_URL=postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel
+export OBJECT_STORE_URL="file://$PWD/.data/objects"
 export REGINTEL_LIVE_HTTP=1
 export REGINTEL_HISTORY_MODE=full_history
-export FCC_API_DATA_GOV_KEY=...          # not DEMO_KEY
-regintel onboard uls.microwave --approve-backfill 'Jane=start full history'
+export FCC_API_DATA_GOV_KEY=...          # registered api.data.gov key, not DEMO_KEY
+export REGINTEL_ECFS_MIN_INTERVAL_S=8.5  # optional; 8.5 is the default (~500 requests/hour)
 regintel onboard ecfs.docket.23-320 --approve-backfill 'Jane=start full history'
+```
+
+Run that command again to resume. The planned `date_disseminated` windows, their frozen end, and the next page offset are in `workflow.backfill_checkpoint`. A completed run does not exit early: the next live onboard opens a delta from that frozen end through a new frozen end. ULS and ICFS use the same flag:
+
+```bash
+regintel onboard uls.microwave --approve-backfill 'Jane=start full history'
 regintel onboard icfs.sat --approve-backfill 'Jane=UI-equivalent crawl'
 ```
 
-ECFS pages by `date_disseminated=[gte]T0[lt]T1` windows under the 10,000 offset cap. ULS downloads the spec zip (complete file for full history, a daily zip for sample). ICFS GETs the public summary pages and exhibit URLs only. A 429 is retried; a non-JSON body is a retryable error, not a crash.
+ICFS live render needs a browser: `pip install -e ".[browser]" && python -m playwright install chromium`. The connector opens the public UI and downloads exhibits with plain GETs, at most 6 requests a minute. It does not build ServiceNow queries, and it stops on a CAPTCHA, a login wall, or HTTP 403.
+
+ECFS sends `date_disseminated=[gte]2023-09-01T00:00:00.000Z[lt]...000Z` and pages each window under the 10,000 offset cap. Each page is written to raw storage and committed before the next one. A 429 waits for `Retry-After` or backs off exponentially, and every wait is an `audit.event` with action `fetch.backoff`. HTTP 400 `Failed to get filing` is a format bug and is not retried. Other non-JSON bodies stay retryable. Exhibit downloads log `raw.fetch.response_headers.byte_size` from the bytes received, not from a zero `Content-Length`.
 
 To point object storage at the compose MinIO instead of the filesystem:
 

@@ -17,6 +17,20 @@ def _clean(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip(" \t\r\n,")
 
 
+def looks_like_js_shell(text: str) -> bool:
+    """True when the document is the unrendered ServiceNow shell.
+
+    A plain GET of the ICFS home page is that shell: about 187 KB of script and
+    no SAT file numbers. File numbers appear only after the public UI renders.
+    """
+    if FILE_NUMBER_RE.search(text):
+        return False
+    lowered = text.lower()
+    if "<script" not in lowered:
+        return False
+    return "servicenow" in lowered or "webpack" in lowered or "ng-app" in lowered or len(text) > 50_000
+
+
 def parse_icfs_page(text: str, url: str = "") -> dict:
     blob = f"{url}\n{text}"
     numbers = []

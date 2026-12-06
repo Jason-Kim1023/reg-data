@@ -1,0 +1,10 @@
+{
+  "status": 429,
+  "headers": {
+    "retry-after": "12",
+    "x-ratelimit-limit": "500",
+    "x-ratelimit-remaining": "0",
+    "content-type": "text/html; charset=utf-8"
+  },
+  "note": "Header names match a live publicapi.fcc.gov response (x-ratelimit-limit, content-type). DEMO_KEY is capped at 10/hour and was not driven to 429; Retry-After is the header the client must honor when the registered key returns 429."
+}
