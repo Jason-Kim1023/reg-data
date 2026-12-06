@@ -15,6 +15,7 @@ EnvironmentFile=/etc/regintel/worker.env
 Environment=AGENT_RUNTIME=grok_cli
 Environment=REGINTEL_BROWSER_MODE=headless_then_headed
 Environment=REGINTEL_NOTIFY_SINK=log
+Environment=REGINTEL_EGRESS=vm
 ExecStart=/opt/regintel/.venv/bin/regintel worker
 Restart=always
 RestartSec=3

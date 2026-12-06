@@ -52,6 +52,7 @@ def _settings(**overrides):
         ecfs_min_interval_s=0,
         worker_retry_s=0,
         browser_mode="headed",
+        egress="box",
     )
     base.update(overrides)
     return replace(load_settings(), **base)
@@ -143,8 +144,8 @@ def test_ladder_stores_after_scripted_403_and_parks_on_browser_403():
     def browser_blocked(url: str):
         return 403, b"access denied", None
 
-    parked = harvest_one("https://www.fcc.gov/ecfs/document/100/1", forbidden, browser_blocked)
-    assert parked.action == "park"
+    blocked = harvest_one("https://www.fcc.gov/ecfs/document/100/1", forbidden, browser_blocked)
+    assert blocked.action == "gap"
 
 
 def test_worker_fans_out_pages_resumes_and_does_not_duplicate(db, monkeypatch):
@@ -213,8 +214,8 @@ def test_worker_fans_out_pages_resumes_and_does_not_duplicate(db, monkeypatch):
         row[0]
         for row in db.execute(text("SELECT note FROM registry.access_observation")).all()
     }
-    assert "mode=get" in modes
-    assert "mode=headed" in modes
+    assert "network=box; mode=get; client=automated; spoof=no" in modes
+    assert "network=box; mode=headed; client=automated; spoof=no" in modes
     report = status_report(db)
     assert report["completions"]
     assert report["queue"].get("ready", 0) == 0
@@ -308,3 +309,57 @@ def test_gates_park_without_stopping_the_sibling(db, monkeypatch):
     assert jobs["document:good"] == "succeeded"
     assert jobs["document:empty"] == "waiting"
     assert jobs["gate:schema_change"] == "waiting"
+
+
+def test_vm_browser_403_is_a_gap_and_one_allowlist_gate(db, monkeypatch):
+    monkeypatch.setenv("FCC_API_DATA_GOV_KEY", "test-key-not-demo")
+    settings = _settings(egress="vm")
+    specs = load_specs(settings.specs_dir)
+    platform = seed_platform(db, specs)
+    request_id = create_request(
+        db,
+        target_ref="fcc.ecfs/ecfs.docket.23-320",
+        idempotency_key="worker-vm-403",
+        history_mode="full_history",
+        requested_by="test",
+    )
+    run_id = create_run(
+        db,
+        request_id=request_id,
+        source_id=platform.sources["fcc.ecfs"],
+        scope_key="ecfs.docket.23-320",
+        idempotency_key="worker-vm-403-run",
+    )
+    url = "https://www.fcc.gov/ecfs/document/100/1"
+    enqueue_step(
+        db,
+        run_id=run_id,
+        step_name="document:blocked",
+        queue="browser",
+        idempotency_key=f"{run_id}:document:blocked",
+        priority=50,
+        payload={"url": url, "scope_key": "ecfs.docket.23-320", "host": "www.fcc.gov", "min_interval_ms": 0},
+    )
+
+    def forbidden(target: str) -> FetchResponse:
+        return FetchResponse(403, {}, b"access denied", target)
+
+    def browser(target: str):
+        return 403, b"access denied", None
+
+    worker = Worker(settings, document_get=forbidden, browser=browser, ocr=lambda path: None)
+    worker.run_until_idle(db, limit=10)
+    rows = {
+        row["step_name"]: row["status"]
+        for row in db.execute(
+            text("SELECT step_name, status FROM workflow.workflow_step WHERE run_id = :run"),
+            {"run": run_id},
+        ).mappings()
+    }
+    assert rows["document:blocked"] == "succeeded"
+    assert rows["gate:fcc_access_request"] == "waiting_approval"
+    note = db.execute(
+        text("SELECT egress, note FROM registry.access_observation WHERE url = :url AND egress = 'vm'"),
+        {"url": url},
+    ).mappings().all()
+    assert any(row["note"] == "network=vm; mode=headed; client=automated; spoof=no" for row in note)

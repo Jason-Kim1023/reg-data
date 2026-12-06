@@ -75,5 +75,6 @@ def harvest_one(url: str, get, browser) -> HarvestResult:
         return HarvestResult("retry", None, decision.reason, notes)
     if decision.action == "store":
         return HarvestResult("store", body, decision.reason, notes)
-    hard = browser_challenge in {"captcha", "login", "challenge"} or int(status) in (401, 403)
-    return HarvestResult("park" if hard else "gap", None, decision.reason, notes)
+    if browser_challenge in {"captcha", "login", "challenge"}:
+        return HarvestResult("park", None, decision.reason, notes)
+    return HarvestResult("gap", None, decision.reason, notes)

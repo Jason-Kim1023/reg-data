@@ -30,6 +30,7 @@ from regintel.agents.notify import deliver_notice
 from regintel.agents.runtime import AgentTask, runtime_for
 from regintel.config import Settings, load_settings
 from regintel.connectors.document_fetch import harvest_one
+from regintel.connectors.document_harvest import observation_egress, observation_note, vm_needs_allowlist
 from regintel.connectors.ecfs_paging import ECFS_PAGE_LIMIT, offsets_for_total
 from regintel.connectors.spec_loader import find_spec, is_parked, load_specs
 from regintel.db import all_, exec_, first, scalar, session_scope, settings_engine
@@ -252,6 +253,8 @@ class Worker:
             return self.handle_complete(session, job)
         if name == "gate:schema_change":
             return self.handle_schema_gate(session, job)
+        if name == "gate:fcc_access_request":
+            return self.handle_fcc_access_request(session, job)
         raise RuntimeError(f"no handler for {name}")
 
     def _apply(self, session: Session, job: dict, outcome: Outcome) -> None:
@@ -486,6 +489,8 @@ class Worker:
             detail["outcome"] = "gap"
             if harvested.action == "store":
                 detail["reason"] = "attachment was not a PDF"
+            if vm_needs_allowlist(self.settings.egress, harvested.notes, stored=False):
+                self._enqueue_fcc_access_request(session, job["run_id"])
             return Outcome("done", detail=detail)
         version_id, method = self._store_attachment(session, run, url, body)
         if version_id is None:
@@ -774,6 +779,36 @@ class Worker:
             return Outcome("park", reason=gate.reason, policy_key=gate.policy_key, detail=detail)
         return Outcome("done", detail=detail)
 
+    def handle_fcc_access_request(self, _session: Session, job: dict) -> Outcome:
+        """Park one request for an FCC allowlist. Do not change the client."""
+        return Outcome(
+            "park",
+            reason=(
+                "Automated browser got HTTP 403 for www.fcc.gov/ecfs/document on the "
+                "production VM network. The remedy is an access request to the FCC "
+                "for an allowlist of a declared bot user-agent and IP. Do not imitate "
+                "a human or hide automation."
+            ),
+            policy_key="human.fcc_allowlist_request",
+            detail={
+                "outcome": "parked",
+                "network": self.settings.egress,
+                "host": "www.fcc.gov",
+                "step": job.get("step_name"),
+            },
+        )
+
+    def _enqueue_fcc_access_request(self, session, run_id: UUID) -> None:
+        self._enqueue(
+            session,
+            run_id,
+            "gate:fcc_access_request",
+            "onboard",
+            {"host": "www.fcc.gov", "path_prefix": "/ecfs/document", "network": "vm"},
+            priority=90,
+            idempotency_key=f"{run_id}:gate:fcc_access_request",
+        )
+
     def _deliver(self, session: Session, scope: str, notice: dict) -> None:
         if self.notify is not None:
             self.notify(notice)
@@ -798,7 +833,7 @@ class Worker:
             outcome = "ok"
         else:
             outcome = "error"
-        egress = "browser" if mode in {"headed", "headless"} else "box"
+        network = self.settings.egress or "box"
         exec_(
             session,
             """
@@ -808,10 +843,10 @@ class Worker:
             source=source_id,
             host=host_of(url),
             url=url,
-            egress=egress,
+            egress=observation_egress(network),
             status=status,
             outcome=outcome,
-            note=f"mode={mode}",
+            note=observation_note(network, mode),
         )
 
     def _enqueue_documents(self, session, run_id: UUID, urls: list[str], payload: dict) -> None:
