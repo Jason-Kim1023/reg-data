@@ -24,7 +24,6 @@ from regintel.runtime.pipelines import (
     ingest_els_name_mentions,
     ingest_icfs,
     recorded_from_fixture,
-    uls_items,
 )
 from regintel.runtime.platform import PlatformIds, seed_platform
 from regintel.workflow.engine import (
@@ -49,6 +48,143 @@ class OnboardResult:
     run_id: str | None = None
     fetch_count: int = 0
     detail: dict[str, Any] = field(default_factory=dict)
+
+
+def _existing_step(session: Session, run_id: UUID, name: str):
+    return first(
+        session,
+        """
+        SELECT s.step_id, s.status, j.job_id
+          FROM workflow.workflow_step s
+          JOIN workflow.job j ON j.step_id = s.step_id
+         WHERE s.run_id = :run AND s.step_name = :name
+         ORDER BY s.attempt DESC
+         LIMIT 1
+        """,
+        run=run_id,
+        name=name,
+    )
+
+
+def _is_human_approval(who, reason, when) -> bool:
+    if not who or str(who).startswith("policy:"):
+        return False
+    if reason is None or not str(reason).strip():
+        return False
+    return when is not None
+
+
+def _step_approval(session: Session, step_id: UUID):
+    row = first(
+        session,
+        """
+        SELECT decided_by, comment, decided_at
+          FROM workflow.gate_decision
+         WHERE step_id = :id AND decision = 'approve'
+        """,
+        id=step_id,
+    )
+    if row and _is_human_approval(row["decided_by"], row["comment"], row["decided_at"]):
+        return row
+    return None
+
+
+def recorded_backfill_approval(session: Session, scope_key: str, step_id: UUID | None = None):
+    """A human approval with approver, time, and reason. Reads the step decision or a prior audit row."""
+    if step_id is not None:
+        found = _step_approval(session, step_id)
+        if found:
+            return found
+    row = first(
+        session,
+        """
+        SELECT actor, detail, occurred_at FROM audit.event
+         WHERE action = 'gate.approve' AND subject = :subject
+         ORDER BY audit_id DESC
+         LIMIT 1
+        """,
+        subject=f"backfill_start:{scope_key}",
+    )
+    if not row:
+        return None
+    detail = row["detail"]
+    if isinstance(detail, str):
+        import json
+
+        detail = json.loads(detail)
+    approver = (detail or {}).get("approver") or row["actor"]
+    reason = (detail or {}).get("reason")
+    when = (detail or {}).get("approved_at") or row["occurred_at"]
+    if _is_human_approval(approver, reason, when):
+        return {"decided_by": approver, "comment": reason, "decided_at": when}
+    return None
+
+
+def _mark_succeeded(session: Session, step_id: UUID) -> None:
+    exec_(
+        session,
+        """
+        UPDATE workflow.workflow_step
+           SET status = 'succeeded', finished_at = now()
+         WHERE step_id = :id
+        """,
+        id=step_id,
+    )
+
+
+def _advance_gate(
+    session: Session,
+    run_id: UUID,
+    name: str,
+    *,
+    scope_key: str,
+    should_pass: bool,
+    policy_key: str,
+    decider: str,
+    comment: str,
+    allow_recorded: bool = False,
+) -> str:
+    """Pass, wait, or resume. Never re-claims a job that already finished."""
+    existing = _existing_step(session, run_id, name)
+    if existing and existing["status"] == "succeeded":
+        return "passed"
+    if existing and existing["status"] == "waiting_approval":
+        approval = (
+            recorded_backfill_approval(session, scope_key, existing["step_id"])
+            if allow_recorded
+            else _step_approval(session, existing["step_id"])
+        )
+        if approval:
+            _mark_succeeded(session, existing["step_id"])
+            return "passed"
+        return "waiting"
+    if allow_recorded:
+        prior = recorded_backfill_approval(session, scope_key, None)
+        if prior:
+            should_pass = True
+            decider = str(prior["decided_by"])
+            comment = str(prior["comment"])
+    step_id, job_id = _run_step(session, run_id, name, "agents")
+    if should_pass:
+        record_gate_decision(session, step_id, "approve", decider, comment)
+        finish_step(
+            session,
+            job_id=job_id,
+            step_id=step_id,
+            status="succeeded",
+            decision="human_required" if not decider.startswith("policy:") else "auto",
+            gate_policy_key=policy_key,
+        )
+        return "passed"
+    finish_step(
+        session,
+        job_id=job_id,
+        step_id=step_id,
+        status="waiting_approval",
+        decision="human_required",
+        gate_policy_key=policy_key,
+    )
+    return "waiting"
 
 
 def _run_step(session: Session, run_id: UUID, name: str, queue: str = "ingest") -> tuple[Any, Any]:
@@ -109,6 +245,7 @@ def onboard_target(
     confirm_sample_backfill: bool = False,
     stop_after: int | None = None,
     platform: PlatformIds | None = None,
+    transport=None,
 ) -> OnboardResult:
     settings = settings or load_settings()
     policy = load_policy(settings.policy_path)
@@ -163,7 +300,9 @@ def onboard_target(
             id=run_id,
         )
         if paused:
-            detail = _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after)
+            detail = _continue_uls(
+                session, settings, platform, spec, run_id, source_id, stop_after, transport
+            )
             if detail["checkpoint"] == "paused":
                 return OnboardResult(target, "paused", str(run_id), fetch_count(session, source_id), detail)
             set_run(session, run_id, state="COMPLETED", status="completed")
@@ -201,117 +340,73 @@ def onboard_target(
         )
 
     access = evaluate_gate(policy, "access_policy", _ctx(spec))
-    step_id, job_id = _run_step(session, run_id, "gate:access_policy", "agents")
-    if access.decision == "human_required":
-        approved = any(item.source_key == source_key for item in policy.robots.override.approved)
-        if spec["fetch"]["mode"] == "browser" and approved:
-            record_gate_decision(session, step_id, "approve", "Jason", "recorded robots override 2026-12-05")
-            finish_step(
-                session,
-                job_id=job_id,
-                step_id=step_id,
-                status="succeeded",
-                decision="human_required",
-                gate_policy_key=access.policy_key,
-            )
-            _record_override(session, source_id, policy)
-        else:
-            finish_step(
-                session,
-                job_id=job_id,
-                step_id=step_id,
-                status="waiting_approval",
-                decision="human_required",
-                gate_policy_key=access.policy_key,
-            )
-            set_run(session, run_id, state="ACCESS_POLICY", status="waiting")
-            return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "access_policy"})
-    else:
-        finish_step(
-            session,
-            job_id=job_id,
-            step_id=step_id,
-            status="succeeded",
-            decision="auto",
-            gate_policy_key=access.policy_key,
-        )
+    browser_override = spec["fetch"]["mode"] == "browser" and any(
+        item.source_key == source_key for item in policy.robots.override.approved
+    )
+    access_pass = access.decision == "auto" or browser_override
+    access_result = _advance_gate(
+        session,
+        run_id,
+        "gate:access_policy",
+        scope_key=scope_key,
+        should_pass=access_pass,
+        policy_key=access.policy_key,
+        decider="Jason" if browser_override else "policy:auto",
+        comment="recorded robots override 2026-12-05" if browser_override else "access policy auto",
+    )
+    if access_result == "waiting":
+        set_run(session, run_id, state="ACCESS_POLICY", status="waiting")
+        return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "access_policy"})
+    if browser_override:
+        _record_override(session, source_id, policy)
 
     spec_gate = evaluate_gate(policy, "spec_acceptance", _ctx(spec))
-    step_id, job_id = _run_step(session, run_id, "gate:spec_acceptance", "agents")
-    if spec.get("status") == "active":
-        who = "policy:auto" if spec_gate.decision == "auto" else "Jason"
-        comment = "checked-in spec status active (Phase 3 approval)"
-        record_gate_decision(session, step_id, "approve", who, comment)
-        finish_step(
-            session,
-            job_id=job_id,
-            step_id=step_id,
-            status="succeeded",
-            decision="auto" if spec_gate.decision == "auto" else "human_required",
-            gate_policy_key=spec_gate.policy_key,
-        )
-    else:
-        finish_step(
-            session,
-            job_id=job_id,
-            step_id=step_id,
-            status="waiting_approval",
-            decision="human_required",
-            gate_policy_key=spec_gate.policy_key,
-        )
+    spec_pass = spec.get("status") == "active"
+    spec_result = _advance_gate(
+        session,
+        run_id,
+        "gate:spec_acceptance",
+        scope_key=scope_key,
+        should_pass=spec_pass,
+        policy_key=spec_gate.policy_key,
+        decider="policy:auto" if spec_gate.decision == "auto" else "Jason",
+        comment="checked-in spec status active (Phase 3 approval)",
+    )
+    if spec_result == "waiting":
         set_run(session, run_id, state="SPEC_ACCEPTED", status="waiting")
         return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "spec_acceptance"})
 
     backfill_gate = evaluate_gate(policy, "backfill_start", _ctx(spec))
-    step_id, job_id = _run_step(session, run_id, "gate:backfill_start", "agents")
-    sample = settings.history_mode == "sample"
-    if sample and confirm_sample_backfill:
-        record_gate_decision(session, step_id, "approve", settings.operator, "CLI --confirm-sample-backfill")
-        finish_step(
-            session,
-            job_id=job_id,
-            step_id=step_id,
-            status="succeeded",
-            decision="human_required",
-            gate_policy_key=backfill_gate.policy_key,
-        )
-    elif backfill_gate.decision == "auto":
-        finish_step(
-            session,
-            job_id=job_id,
-            step_id=step_id,
-            status="succeeded",
-            decision="auto",
-            gate_policy_key=backfill_gate.policy_key,
-        )
-    else:
-        finish_step(
-            session,
-            job_id=job_id,
-            step_id=step_id,
-            status="waiting_approval",
-            decision="human_required",
-            gate_policy_key=backfill_gate.policy_key,
-        )
+    sample_confirmed = settings.history_mode == "sample" and confirm_sample_backfill
+    backfill_result = _advance_gate(
+        session,
+        run_id,
+        "gate:backfill_start",
+        scope_key=scope_key,
+        should_pass=sample_confirmed or backfill_gate.decision == "auto",
+        policy_key=backfill_gate.policy_key,
+        decider=settings.operator if sample_confirmed else "policy:auto",
+        comment="CLI --confirm-sample-backfill" if sample_confirmed else "backfill_start auto",
+        allow_recorded=True,
+    )
+    if backfill_result == "waiting":
         set_run(session, run_id, state="BACKFILLING", status="waiting")
         return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "backfill_start"})
-
-    if settings.live_http:
-        raise RuntimeError(
-            "live HTTP is off in this slice unless a test opts in; fixture path does not call it"
-        )
 
     store = store_for(settings)
     detail: dict[str, Any] = {}
     set_run(session, run_id, state="BACKFILLING", status="running")
     if scope_key == "uls.microwave":
-        detail = _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after)
+        detail = _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after, transport)
         if detail["checkpoint"] == "paused":
             set_run(session, run_id, state="BACKFILLING", status="waiting")
             return OnboardResult(target, "paused", str(run_id), fetch_count(session, source_id), detail)
     elif scope_key == "ecfs.docket.23-320":
-        detail = ingest_ecfs(session, settings, platform, spec, store, run_id, ecfs_fetch_policy(spec))
-        detail["documents"] = harvest_official_pdfs(session, settings, platform, store)
+        detail = ingest_ecfs(
+            session, settings, platform, spec, store, run_id, ecfs_fetch_policy(spec), transport
+        )
+        if not settings.live_http:
+            detail["documents"] = harvest_official_pdfs(session, settings, platform, store)
     elif scope_key == "icfs.sat":
         recorded = recorded_from_fixture(settings)
         detail = ingest_icfs(
@@ -321,6 +416,7 @@ def onboard_target(
             store,
             run_id,
             icfs_fetch_policy(spec, recorded, approved=True),
+            transport,
         )
     else:
         raise KeyError(scope_key)
@@ -334,16 +430,25 @@ def onboard_target(
     return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
 
 
-def _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after) -> dict[str, Any]:
+def _continue_uls(
+    session, settings, platform, spec, run_id, source_id, stop_after, transport=None
+) -> dict[str, Any]:
+    from regintel.runtime.pipelines import load_uls_items
+
     store = store_for(settings)
-    items = uls_items(settings, spec)
+    items = load_uls_items(session, settings, spec, platform, transport)
     writer = UlsWriter(session, platform, store, run_id)
+    mode = (
+        settings.history_mode
+        if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
+        else "sample"
+    )
     checkpoint = ensure_checkpoint(
         session,
         run_id=run_id,
         source_id=source_id,
         scope_key="uls.microwave",
-        mode="sample",
+        mode=mode,
         sample_limit=(spec.get("update") or {}).get("backfill", {}).get("sample_limit"),
     )
     status = run_batched(

@@ -28,7 +28,20 @@ alembic upgrade head
 regintel onboard --fixtures --confirm-sample-backfill
 ```
 
-`--fixtures` reads `samples/`, allows `DEMO_KEY` for the mock ECFS request builder, and does not open a socket to the FCC. `--confirm-sample-backfill` is the operator confirmation for the pilot `backfill_start` gate. Omit it and the run stops in `waiting_approval` before any fetch.
+`--fixtures` reads `samples/`, allows `DEMO_KEY` for the mock ECFS request builder, and does not open a socket to the FCC. `--confirm-sample-backfill` is the operator confirmation for the pilot `backfill_start` gate in sample mode. Omit it and the run stops in `waiting_approval` before any fetch. A later call to the same target resumes after a human writes `workflow.gate_decision` (approver, comment, time) or after a recorded `audit.event` `gate.approve`.
+
+Live load (no fixture shim). `full_history` stays gated until a recorded approval exists:
+
+```bash
+export REGINTEL_LIVE_HTTP=1
+export REGINTEL_HISTORY_MODE=full_history
+export FCC_API_DATA_GOV_KEY=...          # not DEMO_KEY
+regintel onboard uls.microwave --approve-backfill 'Jane=start full history'
+regintel onboard ecfs.docket.23-320 --approve-backfill 'Jane=start full history'
+regintel onboard icfs.sat --approve-backfill 'Jane=UI-equivalent crawl'
+```
+
+ECFS pages by `date_disseminated=[gte]T0[lt]T1` windows under the 10,000 offset cap. ULS downloads the spec zip (complete file for full history, a daily zip for sample). ICFS GETs the public summary pages and exhibit URLs only. A 429 is retried; a non-JSON body is a retryable error, not a crash.
 
 To point object storage at the compose MinIO instead of the filesystem:
 

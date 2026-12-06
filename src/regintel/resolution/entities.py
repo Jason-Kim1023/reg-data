@@ -63,7 +63,7 @@ def load_parties(session: Session) -> list[dict]:
     rows = all_(
         session,
         """
-        SELECT p.entity_id, p.display_name, p.normalized_name, p.provenance_id, p.attrs,
+        SELECT p.entity_id, p.display_name, p.normalized_name, p.provenance_id, p.attrs, p.address,
                (SELECT i.value FROM canonical.identifier i
                  WHERE i.entity_id = p.entity_id AND i.scheme = 'fcc.frn' AND i.superseded_at IS NULL
                  LIMIT 1) AS frn
@@ -84,85 +84,130 @@ def _names(row: dict) -> list[str]:
     return names
 
 
-def _is_spacex_family(name: str) -> bool:
-    normalized = normalize_name(name)
-    low = name.lower()
-    if "spacex" in low:
-        return True
-    return normalized.startswith("space exploration")
+def name_tokens(name: str) -> set[str]:
+    return {tok for tok in normalize_name(name).split() if tok}
+
+
+def name_similarity(left: str, right: str) -> float:
+    a, b = name_tokens(left), name_tokens(right)
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def _address_text(row: dict) -> str:
+    raw = row.get("address")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return raw
+    if isinstance(raw, dict):
+        return " ".join(str(raw.get(k) or "") for k in ("street", "city", "region", "postal_code"))
+    attrs = row.get("attrs") or {}
+    if isinstance(attrs, str):
+        attrs = json.loads(attrs)
+    addr = attrs.get("address")
+    if isinstance(addr, dict):
+        return " ".join(str(addr.get(k) or "") for k in ("street", "city", "region", "postal_code"))
+    return ""
+
+
+def address_similarity(left: dict, right: dict) -> float:
+    return name_similarity(_address_text(left), _address_text(right))
+
+
+# Spec icfs.sat: FRN 0032990756 (Astranis Projects USA LLC) is affiliated with,
+# never the same party as, ECFS filer Astranis Space Technologies Corp.
+AFFILIATE_FRN = "0032990756"
+AFFILIATE_OTHER = "astranis space technologies"
+
+
+def _is_spec_affiliate(left: dict, right: dict) -> bool:
+    frns = {left.get("frn"), right.get("frn")}
+    if AFFILIATE_FRN not in frns:
+        return False
+    other = right if left.get("frn") == AFFILIATE_FRN else left
+    blob = " ".join(normalize_name(n) for n in _names(other))
+    return AFFILIATE_OTHER in blob
 
 
 def resolve_parties(session: Session) -> dict[str, int]:
-    """Queue name-only SpaceX matches. Link Astranis names as affiliated_with, never same_as."""
+    """Exact FRN is a merge (already one entity). Name, address, and FRN-less pairs are queued.
+
+    Affiliates are linked with affiliated_with and are never same_as.
+    """
     parties = load_parties(session)
-    spacex = [
-        p for p in parties if p.get("frn") == "0025897208" or any(_is_spacex_family(n) for n in _names(p))
-    ]
-    frn_entity = next((p for p in parties if p.get("frn") == "0025897208"), None)
     queued = 0
-    if frn_entity is not None:
-        for other in parties:
-            if other["entity_id"] == frn_entity["entity_id"] or other.get("frn"):
-                continue
-            if not any(_is_spacex_family(n) for n in _names(other)):
-                continue
-            _assert(
-                session,
-                entity_a=frn_entity["entity_id"],
-                entity_b=other["entity_id"],
-                decision="unresolved",
-                score=0.86,
-                features={"name_sim": 0.86, "frn_exact": 0.0},
-                decided_by="queue:human",
-            )
-            queued += 1
     affiliates = 0
-    astranis = [p for p in parties if any("astranis" in n.lower() for n in _names(p))]
-    for i, left in enumerate(astranis):
-        for right in astranis[i + 1 :]:
+    seen: set[tuple[UUID, UUID]] = set()
+    for i, left in enumerate(parties):
+        for right in parties[i + 1 :]:
             if left["entity_id"] == right["entity_id"]:
                 continue
-            left_norm = {normalize_name(n) for n in _names(left)}
-            right_norm = {normalize_name(n) for n in _names(right)}
-            if left_norm & right_norm:
-                # Identical normalized name is a review item, not an affiliate collapse.
+            pair = tuple(sorted((left["entity_id"], right["entity_id"]), key=lambda u: u.int))
+            if pair in seen:
+                continue
+            left_names = _names(left)
+            right_names = _names(right)
+            sim = max(name_similarity(a, b) for a in left_names for b in right_names)
+            addr = address_similarity(left, right)
+            same_frn = bool(left.get("frn") and left.get("frn") == right.get("frn"))
+            if same_frn:
+                # Ingest should already have collapsed these. If two rows remain, merge.
+                _assert(
+                    session,
+                    entity_a=left["entity_id"],
+                    entity_b=right["entity_id"],
+                    decision="same_as",
+                    score=1.0,
+                    features={"frn_exact": 1.0, "name_sim": sim, "address_sim": addr},
+                    decided_by="policy:auto_exact_frn",
+                )
+                seen.add(pair)
+                continue
+            if _is_spec_affiliate(left, right):
+                _assert(
+                    session,
+                    entity_a=left["entity_id"],
+                    entity_b=right["entity_id"],
+                    decision="related",
+                    score=0.8,
+                    features={"affiliate_family": 1.0, "frn_exact": 0.0, "name_sim": sim},
+                    decided_by="policy:affiliated_with",
+                )
+                link_relationship(
+                    session,
+                    rel_type="affiliated_with",
+                    from_id=left["entity_id"],
+                    to_id=right["entity_id"],
+                    provenance_id=left["provenance_id"],
+                    valid_from=datetime.now(UTC),
+                    basis="inferred",
+                    confidence=0.8,
+                    supporting=[right["provenance_id"]],
+                )
+                affiliates += 1
+                seen.add(pair)
+                continue
+            # A missing FRN, or only a name/address resemblance, is a review item. Never a merge.
+            if sim >= 0.66 or (addr >= 0.8 and sim >= 0.3):
+                score = max(sim, addr * 0.9)
                 _assert(
                     session,
                     entity_a=left["entity_id"],
                     entity_b=right["entity_id"],
                     decision="unresolved",
-                    score=0.9,
-                    features={"name_sim": 1.0, "frn_exact": 0.0},
+                    score=round(min(score, 0.99), 4),
+                    features={"name_sim": round(sim, 4), "address_sim": round(addr, 4), "frn_exact": 0.0},
                     decided_by="queue:human",
                 )
                 queued += 1
-                continue
-            _assert(
-                session,
-                entity_a=left["entity_id"],
-                entity_b=right["entity_id"],
-                decision="related",
-                score=0.8,
-                features={"affiliate_family": 1.0, "frn_exact": 0.0, "name_sim": 0.4},
-                decided_by="policy:affiliated_with",
-            )
-            when = datetime.now(UTC)
-            link_relationship(
-                session,
-                rel_type="affiliated_with",
-                from_id=left["entity_id"],
-                to_id=right["entity_id"],
-                provenance_id=left["provenance_id"],
-                valid_from=when,
-                basis="inferred",
-                confidence=0.8,
-                supporting=[right["provenance_id"]],
-            )
-            affiliates += 1
+                seen.add(pair)
     same_as = int(
         scalar(
             session,
             "SELECT count(*) FROM resolution.assertion WHERE decision = 'same_as' AND superseded_at IS NULL",
         )
     )
-    return {"queued": queued, "affiliates": affiliates, "same_as": same_as, "spacex_rows": len(spacex)}
+    return {"queued": queued, "affiliates": affiliates, "same_as": same_as}

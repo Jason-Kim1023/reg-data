@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -12,6 +13,46 @@ from regintel.db import exec_, first
 from regintel.extract.pdf import Extraction, extract_pdf
 from regintel.fetch.store import ObjectStore
 from regintel.ingest.canonical import ensure_raw_object
+
+
+def classify_bytes(data: bytes) -> str:
+    """Magic-byte type. Access .mdb files are not PDFs and must not be opened as one."""
+    if data.startswith(b"%PDF"):
+        return "pdf"
+    if b"Standard Jet" in data[:256] or data.startswith(b"\x00\x01\x00\x00"):
+        return "mdb"
+    return "unknown"
+
+
+def strip_nuls(text: str) -> str:
+    """PostgreSQL text columns reject NUL."""
+    return text.replace("\x00", "")
+
+
+def _gap(session, source_id, scope_key, run_id, filename, kind, url) -> None:
+    exec_(
+        session,
+        """
+        INSERT INTO quality.coverage_report (
+            run_id, source_id, scope_key, history_mode, reachable_summary, gaps
+        ) VALUES (
+            :run, :source, :scope, 'sample', CAST(:summary AS jsonb), CAST(:gaps AS jsonb)
+        )
+        """,
+        run=run_id,
+        source=source_id,
+        scope=scope_key,
+        summary=json.dumps({"skipped": filename}),
+        gaps=json.dumps(
+            [
+                {
+                    "what": f"unsupported exhibit {filename}",
+                    "why": f"content type {kind} is not a PDF; not extracted",
+                    "host": url,
+                }
+            ]
+        ),
+    )
 
 
 def canonical_document_ref(filename: str) -> tuple[str, bool]:
@@ -32,8 +73,14 @@ def store_pdf(
     title: str | None = None,
     doc_kind: str = "order",
     retrieved_at: datetime | None = None,
-) -> UUID:
+    scope_key: str = "documents",
+    run_id: UUID | None = None,
+) -> UUID | None:
     data = path.read_bytes()
+    kind = classify_bytes(data)
+    if kind != "pdf":
+        _gap(session, source_id, scope_key, run_id, path.name, kind, source_url)
+        return None
     sha, uri = store.put(data, "application/pdf")
     ensure_raw_object(session, sha, uri, len(data), "application/pdf")
     ref, rendition = canonical_document_ref(path.name)
@@ -75,6 +122,9 @@ def store_pdf(
         return already["document_version_id"]
     version_id = uuid4()
     extracted = extract_pdf(path)
+    extracted.markdown = strip_nuls(extracted.markdown)
+    for chunk in extracted.chunks:
+        chunk.markdown = strip_nuls(chunk.markdown) or " "
     exec_(
         session,
         """

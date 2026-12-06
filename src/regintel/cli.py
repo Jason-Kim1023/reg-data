@@ -44,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
         help="operator confirmation for the pilot backfill_start gate in sample mode",
     )
     onboard.add_argument("--stop-after", type=int, default=None, help="pause ULS backfill after N records")
+    onboard.add_argument(
+        "--approve-backfill",
+        default=None,
+        help="recorded human approval approver=reason that unblocks full_history",
+    )
 
     qa = sub.add_parser("qa", help="answer from document_text_chunk via FixtureRunner")
     qa.add_argument("question")
@@ -53,6 +58,29 @@ def main(argv: list[str] | None = None) -> int:
     engine = settings_engine(settings)
     with session_scope(engine) as session:
         if args.cmd == "onboard":
+            if args.approve_backfill:
+                approver, _, reason = args.approve_backfill.partition("=")
+                if not approver or not reason:
+                    raise SystemExit("--approve-backfill must be approver=reason")
+                from sqlalchemy import text
+
+                scopes = [args.target] if args.target else ["uls.microwave", "ecfs.docket.23-320", "icfs.sat"]
+                for scope in scopes:
+                    session.execute(
+                        text(
+                            """
+                            INSERT INTO audit.event (actor, action, subject, detail)
+                            VALUES (:actor, 'gate.approve', :subject, CAST(:detail AS jsonb))
+                            """
+                        ),
+                        {
+                            "actor": f"human:{approver}",
+                            "subject": f"backfill_start:{scope}",
+                            "detail": __import__("json").dumps(
+                                {"approver": approver, "reason": reason, "approved_at": "cli"}
+                            ),
+                        },
+                    )
             if args.target:
                 result = onboard_target(
                     session,

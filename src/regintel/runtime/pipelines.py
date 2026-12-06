@@ -1,4 +1,4 @@
-"""Fixture ingest for the three active sources. Live HTTP is not used here."""
+"""Ingest for ULS, ECFS, and ICFS. Fixture files by default; live HTTP when configured."""
 
 from __future__ import annotations
 
@@ -20,6 +20,8 @@ from regintel.connectors.ecfs import (
     reconcile_docket_aggregations,
     require_filter_echo,
 )
+from regintel.connectors.icfs_page import parse_icfs_page
+from regintel.connectors.parties import classify_party
 from regintel.connectors.templates.bulk_file import field_count_for, parse_member, read_text
 from regintel.db import exec_, scalar
 from regintel.extract.persist import store_pdf
@@ -49,10 +51,14 @@ from regintel.ingest.canonical import (
     normalize_name,
     parse_mdy,
     sha256_text,
+    write_asset,
     write_authorization,
+    write_event,
+    write_extracted,
     write_filing,
     write_party,
     write_proceeding,
+    write_spectrum,
 )
 from regintel.runtime.platform import PlatformIds
 from regintel.workflow.engine import audit
@@ -176,11 +182,33 @@ class UlsWriter:
         self.by_usi: dict[str, UUID] = {}
         self.written = 0
 
+    def spec_artifact(self) -> UUID:
+        if getattr(self, "_spec_artifact", None) is None:
+            self._spec_artifact = scalar(
+                self.session,
+                "SELECT spec_artifact_id FROM registry.integration_version WHERE integration_version_id = :id",
+                id=self.version_id,
+            )
+        return self._spec_artifact
+
     def __call__(self, item: dict) -> None:
-        if item["kind"] == "HD":
+        kind = item["kind"]
+        if kind == "HD":
             self._hd(item)
-        else:
+        elif kind == "EN":
             self._en(item)
+        elif kind == "HS":
+            self._hs(item)
+        elif kind == "LO":
+            self._lo(item)
+        elif kind == "AN":
+            self._an(item)
+        elif kind == "FR":
+            self._fr(item)
+        elif kind == "PA":
+            self._pa(item)
+        else:
+            raise KeyError(kind)
         self.written += 1
 
     def _prov(self, record_id: int | None, ident: str) -> UUID:
@@ -288,14 +316,188 @@ class UlsWriter:
                 valid_from=valid_from,
             )
 
+    def _license_entity(self, usi: str) -> UUID | None:
+        return self.by_usi.get(usi) or find_by_identifier(self.session, "fcc.uls_usi", usi)
 
-def uls_items(settings: Settings, spec: dict) -> list[dict]:
+    def _source(self, item: dict, record_type: str, key: str) -> int | None:
+        return insert_source_record(
+            self.session,
+            source_id=self.source_id,
+            ingest_run_id=self.ingest_id,
+            raw_sha=self.raw_sha,
+            locator={"member": f"{record_type}.dat", "line": item["line"]},
+            record_type=record_type,
+            natural_key=key,
+            raw=item["raw"],
+        )
+
+    def _hs(self, item: dict) -> None:
+        key = item["key"]
+        record_id = self._source(item, "HS", key)
+        if record_id is None:
+            return
+        prov = self._prov(record_id, key)
+        entity = self._license_entity(item["usi"])
+        if entity is None:
+            entity = ensure_entity(self.session, "Event", authority_id=self.platform.authority_id)
+        occurred = as_ts(item["log_date"])
+        write_event(
+            self.session,
+            entity_id=entity,
+            event_kind=item["code"] or "history",
+            occurred_at=occurred,
+            provenance_id=prov,
+            description=f"ULS history {item['code']} {item['call_sign']}",
+            attrs={"usi": item["usi"], "call_sign": item["call_sign"], "code": item["code"]},
+        )
+
+    def _lo(self, item: dict) -> None:
+        key = item["key"]
+        record_id = self._source(item, "LO", key)
+        if record_id is None:
+            return
+        prov = self._prov(record_id, key)
+        entity = find_by_identifier(self.session, "fcc.uls_location", key)
+        if entity is None:
+            entity = ensure_entity(self.session, "Asset", authority_id=self.platform.authority_id)
+            add_identifier(
+                self.session, entity, "fcc.uls_location", key, prov, datetime(1970, 1, 1, tzinfo=UTC)
+            )
+        write_asset(
+            self.session,
+            entity_id=entity,
+            asset_kind="radio_station",
+            name=f"{item['call_sign']}#{item['location_number']}",
+            provenance_id=prov,
+            valid_from=datetime(1970, 1, 1, tzinfo=UTC),
+            location={"lat": item.get("lat"), "lon": item.get("lon"), "state": item.get("state")},
+            attrs={"usi": item["usi"], "location_number": item["location_number"]},
+        )
+        holder = self._license_entity(item["usi"])
+        if holder:
+            link_relationship(
+                self.session,
+                rel_type="authorizes_operation_at",
+                from_id=holder,
+                to_id=entity,
+                provenance_id=prov,
+                valid_from=datetime(1970, 1, 1, tzinfo=UTC),
+            )
+
+    def _an(self, item: dict) -> None:
+        record_id = self._source(item, "AN", item["key"])
+        if record_id is None:
+            return
+        write_extracted(
+            self.session,
+            source_record_id=record_id,
+            spec_artifact_id=self.spec_artifact(),
+            entity="AN",
+            fields={
+                "usi": item["usi"],
+                "location_number": item["location_number"],
+                "antenna_number": item["antenna_number"],
+                "antenna_make": item.get("make"),
+                "antenna_model": item.get("model"),
+            },
+        )
+
+    def _fr(self, item: dict) -> None:
+        record_id = self._source(item, "FR", item["key"])
+        if record_id is None:
+            return
+        prov = self._prov(record_id, item["key"])
+        entity = find_by_identifier(self.session, "fcc.uls_frequency", item["key"])
+        if entity is None:
+            entity = ensure_entity(
+                self.session, "SpectrumAssignment", authority_id=self.platform.authority_id
+            )
+            add_identifier(
+                self.session,
+                entity,
+                "fcc.uls_frequency",
+                item["key"],
+                prov,
+                datetime(1970, 1, 1, tzinfo=UTC),
+            )
+        mhz = item.get("mhz")
+        try:
+            hz = float(mhz) * 1_000_000 if mhz not in (None, "") else None
+        except (TypeError, ValueError):
+            hz = None
+        write_spectrum(
+            self.session,
+            entity_id=entity,
+            provenance_id=prov,
+            valid_from=datetime(1970, 1, 1, tzinfo=UTC),
+            freq_low_hz=hz,
+            freq_high_hz=hz,
+            attrs={"usi": item["usi"], "mhz": mhz},
+        )
+        holder = self._license_entity(item["usi"])
+        if holder:
+            link_relationship(
+                self.session,
+                rel_type="assigned_spectrum",
+                from_id=holder,
+                to_id=entity,
+                provenance_id=prov,
+                valid_from=datetime(1970, 1, 1, tzinfo=UTC),
+            )
+
+    def _pa(self, item: dict) -> None:
+        record_id = self._source(item, "PA", item["key"])
+        if record_id is None:
+            return
+        prov = self._prov(record_id, item["key"])
+        entity = find_by_identifier(self.session, "fcc.uls_path", item["key"])
+        if entity is None:
+            entity = ensure_entity(self.session, "Asset", authority_id=self.platform.authority_id)
+            add_identifier(
+                self.session, entity, "fcc.uls_path", item["key"], prov, datetime(1970, 1, 1, tzinfo=UTC)
+            )
+        write_asset(
+            self.session,
+            entity_id=entity,
+            asset_kind="fixed_link",
+            name=f"{item['usi']}#{item['path_number']}",
+            provenance_id=prov,
+            valid_from=datetime(1970, 1, 1, tzinfo=UTC),
+            attrs={
+                "usi": item["usi"],
+                "path_number": item["path_number"],
+                "rx_call_sign": item.get("rx_call_sign"),
+            },
+        )
+
+
+def _dms(deg: str, minute: str, sec: str, direction: str) -> float | None:
+    if not deg:
+        return None
+    try:
+        value = float(deg) + float(minute or 0) / 60 + float(sec or 0) / 3600
+    except ValueError:
+        return None
+    if direction in {"S", "W"}:
+        value = -value
+    return value
+
+
+# History rows are not in the microwave spec's mapped records. The daily file is 6 fields:
+# record type, USI, file number, call sign, log date, code.
+HS_FIELD_COUNT = 6
+FIXTURE_EXTRA_CAP = 20
+
+
+def uls_items(settings: Settings, spec: dict, *, include_golden: bool | None = None) -> list[dict]:
     allowed = set(spec["scope"]["filter"]["in"])
     daily = settings.fixtures_dir / "uls" / "l_mw_fri"
     hd_width = field_count_for(spec, "HD") or 59
     en_width = field_count_for(spec, "EN") or 30
     items: list[dict] = []
-    for rec in parse_member(read_text(daily / "HD.dat"), "HD", hd_width).records:
+    hd_path = daily / "HD.dat"
+    hd_records = parse_member(read_text(hd_path), "HD", hd_width).records if hd_path.exists() else []
+    for rec in hd_records:
         code = rec.get(7)
         if code not in allowed:
             continue
@@ -321,7 +523,12 @@ def uls_items(settings: Settings, spec: dict) -> list[dict]:
                 "key": f"usi:{rec.get(2)}",
             }
         )
-    en_paths = [daily / "EN.dat", repo_root() / "tests" / "golden" / "spacex_en.dat"]
+    en_paths = [path for path in [daily / "EN.dat"] if path.exists()]
+    # Synthetic SpaceX rows exist only for the offline acceptance fixture. Live runs must not see them.
+    if include_golden is None:
+        include_golden = not settings.live_http
+    if include_golden:
+        en_paths.append(repo_root() / "tests" / "golden" / "spacex_en.dat")
     for path in en_paths:
         for rec in parse_member(read_text(path), "EN", en_width).records:
             if rec.get(6) not in {"L", "CL"}:
@@ -336,10 +543,223 @@ def uls_items(settings: Settings, spec: dict) -> list[dict]:
                     "applicant_type": rec.get(24),
                     "line": rec.start_line,
                     "raw": rec.raw,
-                    "key": f"en:{rec.get(2)}:{rec.get(6)}:{rec.get(8)}",
+                    "key": f"en:{path.name}:{rec.get(2)}:{rec.get(6)}:{rec.get(8)}",
                 }
             )
+    cap = None if settings.history_mode == "full_history" else FIXTURE_EXTRA_CAP
+    items.extend(_member_items(daily / "HS.dat", "HS", HS_FIELD_COUNT, _hs_item, cap))
+    items.extend(_member_items(daily / "LO.dat", "LO", field_count_for(spec, "LO") or 51, _lo_item, cap))
+    items.extend(_member_items(daily / "AN.dat", "AN", field_count_for(spec, "AN") or 38, _an_item, cap))
+    items.extend(_member_items(daily / "FR.dat", "FR", field_count_for(spec, "FR") or 30, _fr_item, cap))
+    items.extend(_member_items(daily / "PA.dat", "PA", field_count_for(spec, "PA") or 24, _pa_item, cap))
     return items
+
+
+def _member_items(path: Path, record_type: str, width: int, builder, cap: int | None) -> list[dict]:
+    if not path.exists():
+        return []
+    records = parse_member(read_text(path), record_type, width).records
+    if cap is not None:
+        records = records[:cap]
+    return [builder(rec) for rec in records]
+
+
+def _hs_item(rec) -> dict:
+    logged, _ = parse_mdy(rec.get(5))
+    return {
+        "kind": "HS",
+        "usi": rec.get(2),
+        "call_sign": rec.get(4),
+        "log_date": logged,
+        "code": rec.get(6),
+        "line": rec.start_line,
+        "raw": rec.raw,
+        "key": f"hs:{rec.get(2)}:{rec.start_line}:{rec.get(6)}",
+    }
+
+
+def _lo_item(rec) -> dict:
+    return {
+        "kind": "LO",
+        "usi": rec.get(2),
+        "call_sign": rec.get(5),
+        "location_number": rec.get(9),
+        "state": rec.get(15),
+        "lat": _dms(rec.get(20), rec.get(21), rec.get(22), rec.get(23)),
+        "lon": _dms(rec.get(24), rec.get(25), rec.get(26), rec.get(27)),
+        "line": rec.start_line,
+        "raw": rec.raw,
+        "key": f"lo:{rec.get(2)}:{rec.get(9)}",
+    }
+
+
+def _an_item(rec) -> dict:
+    return {
+        "kind": "AN",
+        "usi": rec.get(2),
+        "antenna_number": rec.get(7),
+        "location_number": rec.get(8),
+        "make": rec.get(13),
+        "model": rec.get(14),
+        "line": rec.start_line,
+        "raw": rec.raw,
+        "key": f"an:{rec.get(2)}:{rec.get(8)}:{rec.get(7)}",
+    }
+
+
+def _fr_item(rec) -> dict:
+    return {
+        "kind": "FR",
+        "usi": rec.get(2),
+        "location_number": rec.get(7),
+        "antenna_number": rec.get(8),
+        "mhz": rec.get(11),
+        "line": rec.start_line,
+        "raw": rec.raw,
+        "key": f"fr:{rec.get(2)}:{rec.get(7)}:{rec.get(8)}:{rec.get(11)}:{rec.start_line}",
+    }
+
+
+def _pa_item(rec) -> dict:
+    return {
+        "kind": "PA",
+        "usi": rec.get(2),
+        "path_number": rec.get(7),
+        "rx_call_sign": rec.get(17),
+        "line": rec.start_line,
+        "raw": rec.raw,
+        "key": f"pa:{rec.get(2)}:{rec.get(7)}:{rec.start_line}",
+    }
+
+
+def _ecfs_url(docket: str, api_key: str, window: str, offset: int, limit: int) -> str:
+    from urllib.parse import urlencode
+
+    params = {
+        "proceedings.name": docket,
+        "sort": "date_disseminated,ASC",
+        "api_key": api_key,
+        "date_disseminated": window,
+        "offset": str(offset),
+        "limit": str(limit),
+    }
+    return "https://publicapi.fcc.gov/ecfs/filings?" + urlencode(params)
+
+
+def ingest_ecfs_live(session, settings, platform, spec, store, run_id, policy, transport) -> dict:
+    """Page ECFS by date_disseminated windows so offset+limit never crosses 10,000."""
+    from datetime import datetime
+
+    from regintel.connectors.ecfs_paging import (
+        ECFS_PAGE_LIMIT,
+        date_window_param,
+        decode_ecfs_response,
+        offsets_for_total,
+        split_windows,
+    )
+    from regintel.fetch.http import httpx_transport
+
+    transport = transport or httpx_transport
+    source_id = platform.sources["fcc.ecfs"]
+    version_id = platform.versions["ecfs.docket.23-320"]
+    ingest_id = _ingest_run(session, version_id, run_id)
+    api_key = ecfs_api_key(settings)
+    docket = spec["scope"]["key"].split(".")[-1]
+    start = datetime(2023, 9, 1, tzinfo=UTC)
+    end = datetime.now(UTC)
+
+    def _get(url):
+        from regintel.connectors.ecfs_paging import EcfsPageError
+
+        last_error: EcfsPageError | None = None
+        for attempt in range(4):
+            check_request(policy, "GET", url)
+            response = transport(url)
+            log_fetch(
+                session,
+                source_id=source_id,
+                url=url.split("api_key=")[0] + "api_key=REDACTED",
+                method="GET",
+                fetch_mode="http",
+                fetched_at=datetime.now(UTC),
+                http_status=response.status,
+                from_cache=False,
+            )
+            if response.status == 429:
+                last_error = EcfsPageError("429", retryable=True)
+                continue
+            try:
+                return decode_ecfs_response(response.status, response.headers, response.body)
+            except EcfsPageError as exc:
+                last_error = exc
+                if exc.parameter_error:
+                    raise
+                continue
+        raise last_error or EcfsPageError("ECFS request failed", retryable=True)
+
+    def total_of(t0, t1) -> int:
+        url = _ecfs_url(docket, api_key, date_window_param(t0, t1), 0, 1)
+        return _get(url).total
+
+    windows = split_windows(start, end, total_of)
+    gaps = []
+    filings: list[dict] = []
+    for t0, t1, total in windows:
+        if total > 10_000:
+            gaps.append(
+                {
+                    "what": f"ECFS window {t0.isoformat()}..{t1.isoformat()} still over the 10000 cap",
+                    "why": "date window could not be split under the API cap",
+                    "host": "publicapi.fcc.gov",
+                }
+            )
+            continue
+        for offset in offsets_for_total(total, limit=ECFS_PAGE_LIMIT):
+            url = _ecfs_url(docket, api_key, date_window_param(t0, t1), offset, ECFS_PAGE_LIMIT)
+            try:
+                page = _get(url)
+            except Exception as exc:
+                from regintel.connectors.ecfs_paging import EcfsPageError
+
+                if isinstance(exc, EcfsPageError) and exc.parameter_error:
+                    gaps.append(
+                        {
+                            "what": f"ECFS parameter error at offset {offset}",
+                            "why": str(exc),
+                            "host": "publicapi.fcc.gov",
+                            "http_status": 200,
+                        }
+                    )
+                    break
+                raise
+            require_filter_echo(page.filings, {"proceedings.name": docket})
+            filings.extend(page.filings)
+    raw_sha = _store_bytes(session, store, json.dumps({"filing": filings}).encode(), "application/json")
+    proceedings: dict[str, UUID] = {}
+    filer_gaps: list[dict] = []
+    for index, filing in enumerate(filings):
+        _one_filing(session, platform, filing, raw_sha, ingest_id, proceedings, filer_gaps, index)
+    if filer_gaps:
+        gaps.append(
+            {
+                "what": "filer-uploaded PDFs at www.fcc.gov/ecfs/document",
+                "why": "access_pending: not fetched",
+                "host": "www.fcc.gov",
+                "http_status": 403,
+                "count": len(filer_gaps),
+            }
+        )
+    _finish_ingest(session, ingest_id, {"filings": len(filings), "windows": len(windows), "live": True})
+    write_coverage(
+        session,
+        run_id=run_id,
+        source_id=source_id,
+        scope_key=spec["scope"]["key"],
+        history_mode=settings.history_mode if settings.history_mode != "from_environment" else "full_history",
+        summary={"filings_loaded": len(filings), "windows": len(windows)},
+        gaps=gaps,
+    )
+    return {"filings": len(filings), "windows": len(windows), "live": True}
 
 
 def ingest_ecfs(
@@ -350,7 +770,10 @@ def ingest_ecfs(
     store: ObjectStore,
     run_id: UUID,
     policy: FetchPolicy,
+    transport=None,
 ) -> dict:
+    if settings.live_http:
+        return ingest_ecfs_live(session, settings, platform, spec, store, run_id, policy, transport)
     source_id = platform.sources["fcc.ecfs"]
     version_id = platform.versions["ecfs.docket.23-320"]
     ingest_id = _ingest_run(session, version_id, run_id)
@@ -403,6 +826,12 @@ def ingest_ecfs(
             0,
             parties_only_names=named,
         )
+    express_path = repo_root() / "tests" / "golden" / "ecfs_express.json"
+    if express_path.exists():
+        express_payload = _load_json(express_path)
+        for filing in express_payload.get("filing") or []:
+            _one_filing(session, platform, filing, raw_sha, ingest_id, proceedings, filer_gaps, 0)
+            filing_count += 1
     _finish_ingest(
         session,
         ingest_id,
@@ -526,6 +955,7 @@ def _one_filing(
     names = [f.get("name") for f in filing.get("filers") or [] if isinstance(f, dict) and f.get("name")]
     if parties_only_names is not None:
         names = [n for n in names if n in parties_only_names]
+    express = int(filing.get("express_comment") or 0) == 1
     write_filing(
         session,
         entity_id=entity,
@@ -535,10 +965,11 @@ def _one_filing(
         received_at=received,
         disseminated_at=disseminated,
         status="disseminated",
+        is_mass_duplicate=express,
         ecfs={
             "id_submission": sid,
             "submission_type": short,
-            "express_comment": int(filing.get("express_comment") or 0) == 1,
+            "express_comment": express,
             "filer_names": names,
         },
     )
@@ -578,6 +1009,7 @@ def _one_filing(
 
 def _ecfs_party(session, platform, name: str, prov: UUID, valid_from: datetime) -> UUID:
     norm = normalize_name(name)
+    kind, is_pii = classify_party(name)
     entity = find_by_identifier(session, "fcc.ecfs_filer_name", norm)
     if entity is None:
         entity = ensure_entity(session, "Party", authority_id=platform.authority_id)
@@ -585,14 +1017,162 @@ def _ecfs_party(session, platform, name: str, prov: UUID, valid_from: datetime) 
     write_party(
         session,
         entity_id=entity,
-        party_kind="organization",
+        party_kind=kind,
         display_name=name,
         normalized_name=norm,
         provenance_id=prov,
         valid_from=valid_from,
-        attrs={"source": "fcc.ecfs"},
+        is_pii=is_pii,
+        attrs={"source": "fcc.ecfs", "party_kind": kind},
     )
     return entity
+
+
+def ingest_icfs_live(session, settings, platform, store, run_id, policy, transport) -> dict:
+    """UI-equivalent GETs: home page, each summary page, exhibit downloads. No crafted widget calls."""
+    from regintel.fetch.http import httpx_transport
+
+    transport = transport or httpx_transport
+    base = "https://fccprod.servicenowservices.com/icfs"
+    home_url = base + "?id=ibfs_home"
+    check_request(policy, "GET", home_url)
+    home = transport(home_url)
+    source_id = platform.sources["fcc.icfs"]
+    version_id = platform.versions["icfs.sat"]
+    ingest_id = _ingest_run(session, version_id, run_id)
+    log_fetch(
+        session,
+        source_id=source_id,
+        url=home_url,
+        method="GET",
+        fetch_mode="browser",
+        fetched_at=datetime.now(UTC),
+        http_status=home.status,
+        from_cache=False,
+    )
+    home_text = home.body.decode("utf-8", "replace")
+    numbers = parse_icfs_page(home_text, home_url)["file_numbers"]
+    cap = 20 if settings.history_mode != "full_history" else 500
+    written = []
+    for number in numbers[:cap]:
+        url = f"{base}?id=ibfs_application_summary&number={number}"
+        check_request(policy, "GET", url)
+        page = transport(url)
+        text = page.body.decode("utf-8", "replace")
+        parsed = parse_icfs_page(text, url)
+        parsed["file_number"] = parsed["file_number"] or number
+        if not parsed["applicant_name"]:
+            parsed["applicant_name"] = "unknown"
+        _persist_icfs(session, platform, ingest_id, parsed, page.body)
+        for exhibit in parsed["exhibits"]:
+            check_request(policy, "GET", exhibit)
+            blob = transport(exhibit)
+            name = exhibit.rsplit("/", 1)[-1] + ".bin"
+            path = repo_root() / ".data" / "tmp" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(blob.body)
+            store_pdf(
+                session,
+                store,
+                source_id=source_id,
+                path=path,
+                source_url=exhibit,
+                title=name,
+                doc_kind="exhibit",
+                scope_key="icfs.sat",
+                run_id=run_id,
+            )
+        written.append(parsed["file_number"])
+    _finish_ingest(session, ingest_id, {"applications": written, "live": True})
+    write_coverage(
+        session,
+        run_id=run_id,
+        source_id=source_id,
+        scope_key="icfs.sat",
+        history_mode="reachable_plus_gap_report" if settings.history_mode != "sample" else "sample",
+        summary={"applications": len(written)},
+        gaps=[
+            {
+                "what": "SAT history the public UI does not list",
+                "why": "No public bulk archive. Only file numbers linked from the public UI were fetched.",
+                "host": "fccprod.servicenowservices.com",
+            }
+        ],
+    )
+    return {"applications": written, "live": True, "file_number": written[0] if written else ""}
+
+
+def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> None:
+    source_id = platform.sources["fcc.icfs"]
+    version_id = platform.versions["icfs.sat"]
+    file_number = parsed["file_number"]
+    raw_sha = sha256_text(raw.decode("utf-8", "replace"))
+    ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(raw), "text/html")
+    record_id = insert_source_record(
+        session,
+        source_id=source_id,
+        ingest_run_id=ingest_id,
+        raw_sha=raw_sha,
+        locator={"url": parsed.get("url")},
+        record_type="application",
+        natural_key=f"icfs:{file_number}",
+        raw=file_number,
+    )
+    if record_id is None:
+        return
+    prov = insert_provenance(
+        session,
+        source_id=source_id,
+        source_record_id=record_id,
+        method="template_browser",
+        source_identifier=f"icfs:{file_number}",
+        integration_version_id=version_id,
+    )
+    filing_type = file_number.split("-")[1] if "-" in file_number else "LOA"
+    stamp = file_number.split("-")[2] if file_number.count("-") >= 2 else "19700101"
+    received = datetime.strptime(stamp, "%Y%m%d").replace(tzinfo=UTC)
+    filing_entity = find_by_identifier(session, "fcc.icfs_file_number", file_number)
+    if filing_entity is None:
+        filing_entity = ensure_entity(session, "Filing", authority_id=platform.authority_id)
+    add_identifier(session, filing_entity, "fcc.icfs_file_number", file_number, prov, received)
+    write_filing(
+        session,
+        entity_id=filing_entity,
+        filing_kind="application",
+        application_action="new",
+        provenance_id=prov,
+        valid_from=received,
+        received_at=received,
+        status="pending",
+        icfs={"file_number": file_number, "subsystem": "SAT", "filing_type": filing_type, "extra": {}},
+    )
+    applicant = parsed["applicant_name"]
+    frn = parsed.get("frn") or ""
+    party = find_by_identifier(session, "fcc.frn", frn) if frn else None
+    if party is None:
+        party = ensure_entity(session, "Party", authority_id=platform.authority_id)
+    if frn:
+        add_identifier(session, party, "fcc.frn", frn, prov, received)
+    kind, is_pii = classify_party(applicant)
+    write_party(
+        session,
+        entity_id=party,
+        party_kind=kind,
+        display_name=applicant,
+        normalized_name=normalize_name(applicant),
+        provenance_id=prov,
+        valid_from=received,
+        is_pii=is_pii,
+        attrs={"source": "fcc.icfs", "frn": frn},
+    )
+    link_relationship(
+        session,
+        rel_type="applied_by",
+        from_id=filing_entity,
+        to_id=party,
+        provenance_id=prov,
+        valid_from=received,
+    )
 
 
 def ingest_icfs(
@@ -602,7 +1182,10 @@ def ingest_icfs(
     store: ObjectStore,
     run_id: UUID,
     policy: FetchPolicy,
+    transport=None,
 ) -> dict:
+    if settings.live_http:
+        return ingest_icfs_live(session, settings, platform, store, run_id, policy, transport)
     source_id = platform.sources["fcc.icfs"]
     version_id = platform.versions["icfs.sat"]
     ingest_id = _ingest_run(session, version_id, run_id)
@@ -613,10 +1196,7 @@ def ingest_icfs(
     page_url = network["url"]
     _cached_get(session, policy, limiter, source_id, page_url, "browser")
     links = network.get("links") or []
-    file_number = "SAT-LOA-20261119-00459"
-    frn = ""
-    call_sign = ""
-    sys_id = ""
+    link_blob = []
     for label, href in links:
         if "list.do" in href or "/api/now/table" in href:
             try:
@@ -624,25 +1204,28 @@ def ingest_icfs(
             except EgressDenied as denied:
                 audit(session, "policy:no_crafted_internal_rpc", "fetch.blocked", href, {"rule": denied.rule})
             continue
-        if "ibfs_frn_summary" in href and label and label.isdigit():
-            frn = label
-        if "ibfs_callsign_summary" in href and label:
-            call_sign = label
-        if "icfs_form_view" in href and "sys_id=" in href:
-            sys_id = href.split("sys_id=", 1)[1].split("&", 1)[0]
-    narrative = settings.fixtures_dir / "icfs" / "SAT-LOA-20261119-00459_System_Narrative.pdf"
-    import pymupdf
+        link_blob.append(f"{label} {href}")
+    narrative = next(settings.fixtures_dir.glob("icfs/*Narrative*.pdf"), None)
+    narrative_text = ""
+    if narrative is not None:
+        import pymupdf
 
-    doc = pymupdf.open(narrative)
-    try:
-        first_page = doc[0].get_text("text")
-    finally:
-        doc.close()
-    match = re.search(r"Astranis Projects USA LLC", first_page)
-    if not match:
-        raise RuntimeError("ICFS exhibit did not contain the applicant name")
-    applicant = match.group(0)
-    received = datetime(2026, 11, 19, tzinfo=UTC)
+        doc = pymupdf.open(narrative)
+        try:
+            narrative_text = doc[0].get_text("text")
+        finally:
+            doc.close()
+    parsed = parse_icfs_page(page_url + "\n" + "\n".join(link_blob) + "\n" + narrative_text, page_url)
+    file_number = parsed["file_number"]
+    frn = parsed["frn"]
+    call_sign = parsed["call_sign"]
+    sys_id = parsed["sys_id"]
+    applicant = parsed["applicant_name"]
+    if not file_number or not applicant:
+        raise RuntimeError("ICFS page did not yield a file number and applicant")
+    filing_type = file_number.split("-")[1] if "-" in file_number else "LOA"
+    received_raw = file_number.split("-")[2] if file_number.count("-") >= 2 else "19700101"
+    received = datetime.strptime(received_raw, "%Y%m%d").replace(tzinfo=UTC)
     raw_sha = _store_bytes(session, store, network_path.read_bytes(), "application/json")
     record_id = insert_source_record(
         session,
@@ -678,7 +1261,7 @@ def ingest_icfs(
         icfs={
             "file_number": file_number,
             "subsystem": "SAT",
-            "filing_type": "LOA",
+            "filing_type": filing_type,
             "extra": {"sys_id": sys_id},
         },
     )
@@ -881,3 +1464,54 @@ def fetch_count(session: Session, source_id: UUID) -> int:
 
 def sha256_of(text: str) -> str:
     return sha256_text(text)
+
+
+def load_uls_items(
+    session, settings: Settings, spec: dict, platform: PlatformIds, transport=None
+) -> list[dict]:
+    """Fixture directory, or a live zip download. Golden rows are never mixed into a live download."""
+    if not settings.live_http:
+        return uls_items(settings, spec, include_golden=True)
+    import io
+    import zipfile
+    from dataclasses import replace
+
+    from regintel.fetch.http import httpx_transport
+
+    policy = FetchPolicy(
+        source_key="fcc.uls",
+        allowed_methods=tuple(spec["access"]["allowed_methods"]),
+        egress_allowlist=tuple(spec["access"]["egress_allowlist"]),
+        robots=spec["access"].get("robots") or "allow",
+        override_approved=False,
+        max_requests_per_min=int(spec["fetch"]["politeness"]["max_requests_per_min"]),
+        min_delay_ms=int(spec["fetch"]["politeness"]["min_delay_ms"]),
+    )
+    base = spec["access"]["base_url"].rstrip("/") + "/"
+    relative = "complete/l_micro.zip" if settings.history_mode == "full_history" else "daily/l_mw_fri.zip"
+    url = base + relative
+    check_request(policy, "GET", url)
+    client = transport or httpx_transport
+    response = client(url)
+    log_fetch(
+        session,
+        source_id=platform.sources["fcc.uls"],
+        url=url,
+        method="GET",
+        fetch_mode="http",
+        fetched_at=datetime.now(UTC),
+        http_status=getattr(response, "status", 200),
+        from_cache=False,
+    )
+    root = repo_root() / ".data" / "uls-live"
+    member_dir = root / "uls" / "l_mw_fri"
+    member_dir.mkdir(parents=True, exist_ok=True)
+    for old in member_dir.glob("*.dat"):
+        old.unlink()
+    with zipfile.ZipFile(io.BytesIO(response.body)) as archive:
+        for info in archive.infolist():
+            name = Path(info.filename).name
+            if name.lower().endswith(".dat"):
+                (member_dir / name).write_bytes(archive.read(info))
+    local = replace(settings, fixtures_dir=root, live_http=False)
+    return uls_items(local, spec, include_golden=False)

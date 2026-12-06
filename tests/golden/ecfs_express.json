@@ -1,0 +1,20 @@
+{
+  "filing": [
+    {
+      "id_submission": "express-jane-1",
+      "express_comment": 1,
+      "submissiontype": {"short": "COMMENT", "description": "COMMENT"},
+      "date_disseminated": "2024-06-01T00:00:00Z",
+      "date_received": "2024-06-01T00:00:00Z",
+      "filers": [{"name": "Jane Q. Public"}],
+      "proceedings": [
+        {
+          "name": "23-320",
+          "id_proceeding": 1695995125404,
+          "description": "Safeguarding and Securing the Open Internet"
+        }
+      ],
+      "documents": []
+    }
+  ]
+}

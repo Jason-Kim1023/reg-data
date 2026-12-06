@@ -217,6 +217,37 @@ def current_authorization(session: Session, entity_id: UUID):
     )
 
 
+def clamp_valid_to(
+    valid_from: datetime,
+    valid_to: datetime | None,
+    attrs: dict | None,
+) -> tuple[datetime | None, dict, bool]:
+    """A cancellation before the grant date is a source anomaly, not a crash.
+
+    PostgreSQL rejects tstzrange when the upper bound is below the lower bound.
+    The stored interval is clamped and the authority's original date is kept.
+    """
+    merged = dict(attrs or {})
+    if valid_to is not None and valid_to < valid_from:
+        merged["date_anomaly"] = True
+        merged["date_anomaly_reason"] = "valid_to_before_valid_from"
+        merged["date_anomaly_source_valid_to"] = valid_to.isoformat()
+        return valid_from, merged, True
+    return valid_to, merged, False
+
+
+def log_date_anomaly(session: Session, subject: str, detail: dict) -> None:
+    exec_(
+        session,
+        """
+        INSERT INTO audit.event (actor, action, subject, detail)
+        VALUES ('system:ingest', 'data_quality.date_anomaly', :subject, CAST(:detail AS jsonb))
+        """,
+        subject=subject,
+        detail=json.dumps(detail),
+    )
+
+
 def write_authorization(
     session: Session,
     *,
@@ -234,6 +265,17 @@ def write_authorization(
 ) -> UUID:
     """Close the current belief when the payload changes. recorded_at of the old row stays."""
     recorded = recorded_at or _now()
+    valid_to, attrs, anomaly = clamp_valid_to(valid_from, valid_to, attrs)
+    if anomaly:
+        log_date_anomaly(
+            session,
+            f"authorization:{entity_id}",
+            {
+                "valid_from": valid_from.isoformat(),
+                "clamped_valid_to": valid_to.isoformat() if valid_to else None,
+                "source_valid_to": (attrs or {}).get("date_anomaly_source_valid_to"),
+            },
+        )
     current = current_authorization(session, entity_id)
     if current and current["status"] == status and current["source_status"] == source_status:
         if (current["valid_to"] is None and valid_to is None) or (
@@ -376,6 +418,7 @@ def write_filing(
     received_at: datetime | None = None,
     disseminated_at: datetime | None = None,
     status: str | None = None,
+    is_mass_duplicate: bool = False,
     attrs: dict | None = None,
     ecfs: dict | None = None,
     icfs: dict | None = None,
@@ -393,10 +436,10 @@ def write_filing(
         """
         INSERT INTO canonical.filing_v (
             version_id, entity_id, filing_kind, application_action, received_at, disseminated_at,
-            status, attrs, valid_from, recorded_at, provenance_id
+            status, is_mass_duplicate, attrs, valid_from, recorded_at, provenance_id
         ) VALUES (
             :version, :entity, :kind, :action, :received, :disseminated,
-            :status, CAST(:attrs AS jsonb), :valid_from, :recorded, :prov
+            :status, :mass, CAST(:attrs AS jsonb), :valid_from, :recorded, :prov
         )
         """,
         version=version_id,
@@ -406,6 +449,7 @@ def write_filing(
         received=received_at,
         disseminated=disseminated_at,
         status=status,
+        mass=is_mass_duplicate,
         attrs=json.dumps(attrs or {}),
         valid_from=valid_from,
         recorded=_now(),
@@ -603,6 +647,155 @@ def license_valid_to(status: str, cancellation: date | None, expired: date | Non
     if status == "E":
         return expired
     return None
+
+
+def write_event(
+    session: Session,
+    *,
+    entity_id: UUID,
+    event_kind: str,
+    occurred_at: datetime,
+    provenance_id: UUID,
+    description: str | None = None,
+    attrs: dict | None = None,
+) -> UUID:
+    version_id = uuid4()
+    exec_(
+        session,
+        """
+        INSERT INTO canonical.event_v (
+            version_id, entity_id, event_kind, occurred_at, description, attrs,
+            valid_from, recorded_at, provenance_id
+        ) VALUES (
+            :version, :entity, :kind, :occurred, :description, CAST(:attrs AS jsonb),
+            :valid_from, :recorded, :prov
+        )
+        """,
+        version=version_id,
+        entity=entity_id,
+        kind=event_kind,
+        occurred=occurred_at,
+        description=description,
+        attrs=json.dumps(attrs or {}),
+        valid_from=occurred_at,
+        recorded=_now(),
+        prov=provenance_id,
+    )
+    link_evidence(session, "canonical.event_v", version_id, provenance_id)
+    return version_id
+
+
+def write_asset(
+    session: Session,
+    *,
+    entity_id: UUID,
+    asset_kind: str,
+    name: str | None,
+    provenance_id: UUID,
+    valid_from: datetime,
+    location: dict | None = None,
+    attrs: dict | None = None,
+) -> UUID:
+    current = first(
+        session,
+        "SELECT version_id FROM canonical.asset_v WHERE entity_id = :entity AND superseded_at IS NULL",
+        entity=entity_id,
+    )
+    if current:
+        return current["version_id"]
+    version_id = uuid4()
+    exec_(
+        session,
+        """
+        INSERT INTO canonical.asset_v (
+            version_id, entity_id, asset_kind, name, location, attrs, valid_from, recorded_at, provenance_id
+        ) VALUES (
+            :version, :entity, :kind, :name, CAST(:location AS jsonb), CAST(:attrs AS jsonb),
+            :valid_from, :recorded, :prov
+        )
+        """,
+        version=version_id,
+        entity=entity_id,
+        kind=asset_kind,
+        name=name,
+        location=json.dumps(location) if location is not None else None,
+        attrs=json.dumps(attrs or {}),
+        valid_from=valid_from,
+        recorded=_now(),
+        prov=provenance_id,
+    )
+    link_evidence(session, "canonical.asset_v", version_id, provenance_id)
+    return version_id
+
+
+def write_spectrum(
+    session: Session,
+    *,
+    entity_id: UUID,
+    provenance_id: UUID,
+    valid_from: datetime,
+    freq_low_hz: float | None,
+    freq_high_hz: float | None,
+    attrs: dict | None = None,
+) -> UUID:
+    current = first(
+        session,
+        """
+        SELECT version_id FROM canonical.spectrum_assignment_v
+         WHERE entity_id = :entity AND superseded_at IS NULL
+        """,
+        entity=entity_id,
+    )
+    if current:
+        return current["version_id"]
+    version_id = uuid4()
+    exec_(
+        session,
+        """
+        INSERT INTO canonical.spectrum_assignment_v (
+            version_id, entity_id, freq_low_hz, freq_high_hz, attrs, valid_from, recorded_at, provenance_id
+        ) VALUES (
+            :version, :entity, :low, :high, CAST(:attrs AS jsonb), :valid_from, :recorded, :prov
+        )
+        """,
+        version=version_id,
+        entity=entity_id,
+        low=freq_low_hz,
+        high=freq_high_hz,
+        attrs=json.dumps(attrs or {}),
+        valid_from=valid_from,
+        recorded=_now(),
+        prov=provenance_id,
+    )
+    link_evidence(session, "canonical.spectrum_assignment_v", version_id, provenance_id)
+    return version_id
+
+
+def write_extracted(
+    session: Session,
+    *,
+    source_record_id: int,
+    spec_artifact_id: UUID,
+    entity: str,
+    fields: dict,
+    pii_fields: list[str] | None = None,
+) -> None:
+    exec_(
+        session,
+        """
+        INSERT INTO extracted.extracted_record (
+            source_record_id, spec_artifact_id, entity, fields, pii_fields, parse_status
+        ) VALUES (
+            :record, :spec, :entity, CAST(:fields AS jsonb), :pii, 'ok'
+        )
+        ON CONFLICT (source_record_id, spec_artifact_id) DO NOTHING
+        """,
+        record=source_record_id,
+        spec=spec_artifact_id,
+        entity=entity,
+        fields=json.dumps(fields),
+        pii=pii_fields or [],
+    )
 
 
 ECFS_FILING_KIND = {
