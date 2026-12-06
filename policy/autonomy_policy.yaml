@@ -123,8 +123,10 @@ definition_of_done:
   completion_report: one
   intermediate_human_check_ins: none
 
-worker:                # follow-up. Not built in this change.
-  status: planned
+worker:                # regintel worker. Headed browser under Xvfb. No stealth.
+  status: built
+  command: regintel worker
+  browser_mode: headed
   shape: always_on_worker
   queue: postgres_skip_locked
   runs: whole_onboard_including_browser_harvest

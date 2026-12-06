@@ -31,6 +31,6 @@ Encoded in `policy/autonomy_policy.yaml` (and `design/autonomy_policy.yaml`).
 - Retries, timeouts, restarts, resume, and pacing are automatic.
 - A human is required for a hard access block, spend, or a large ontology change. A medium extension gets one pilot sign-off. Small source-specific attributes proceed.
 - Done means: records versus the source total, attachment coverage, a coverage report, and one completion report. No intermediate check-in.
-- Follow-up: an always-on worker on the Postgres `SKIP LOCKED` queue, browser harvest included, with no interactive session.
+- The always-on worker is `regintel worker` (Postgres `SKIP LOCKED`, headed browser under Xvfb, one `workflow.completion` row). Deploy notes are in the README.
 
 Deviations and open items are in the README and the pull request.

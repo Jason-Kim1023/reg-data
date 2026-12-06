@@ -26,6 +26,10 @@ class Settings:
     policy_path: Path
     ecfs_min_interval_s: float
     ecfs_commit_every: int
+    browser_mode: str
+    worker_lease_s: int
+    worker_retry_s: float
+    notify_url: str
 
     @property
     def fixture_mode(self) -> bool:
@@ -56,4 +60,8 @@ def load_settings() -> Settings:
         policy_path=Path(os.environ.get("REGINTEL_POLICY", str(root / "policy" / "autonomy_policy.yaml"))),
         ecfs_min_interval_s=float(os.environ.get("REGINTEL_ECFS_MIN_INTERVAL_S", "7.2")),
         ecfs_commit_every=max(1, int(os.environ.get("REGINTEL_ECFS_COMMIT_EVERY", "2000"))),
+        browser_mode=os.environ.get("REGINTEL_BROWSER_MODE", "headed"),
+        worker_lease_s=max(5, int(os.environ.get("REGINTEL_WORKER_LEASE_S", "300"))),
+        worker_retry_s=float(os.environ.get("REGINTEL_WORKER_RETRY_S", "1")),
+        notify_url=os.environ.get("REGINTEL_NOTIFY_URL", ""),
     )

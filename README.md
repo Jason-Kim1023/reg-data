@@ -94,7 +94,29 @@ onboard(target)
 
 State machine for an active spec: `ACCEPTED` → access-policy gate → spec-acceptance gate → backfill-start gate → `BACKFILLING` (checkpointed) → `COMPLETED`. A `status: parked` spec stops in `PARKED` and writes no `raw.fetch` row. A breaking drift opens a `drift_repair` run in `waiting_approval` and does not add an integration version.
 
-Postgres is the only stateful service besides object storage. There is no Redis, Celery, or Temporal.
+Postgres is the only stateful service besides object storage. There is no Redis, Celery, or Temporal. `regintel worker` claims `workflow.job` with `FOR UPDATE SKIP LOCKED`, heartbeats a lease, and runs an onboard through records, per-page and per-document jobs, coverage, and one `workflow.completion` row.
+
+## Worker
+
+Production onboarding is a queue, not an interactive session.
+
+```bash
+export DATABASE_URL=postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel
+export OBJECT_STORE_URL=s3://regintel:regintelregintel@127.0.0.1:9000/regintel
+export REGINTEL_LIVE_HTTP=1
+export REGINTEL_HISTORY_MODE=full_history
+export REGINTEL_BROWSER_MODE=headed
+export FCC_API_DATA_GOV_KEY=...
+regintel enqueue ecfs.docket.23-320
+xvfb-run -a regintel worker
+regintel status
+```
+
+`status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records. A capped run is `regintel enqueue ecfs.docket.23-320 --max-filings 200 --max-documents 20`.
+
+Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. A 429 uses Retry-After. Document jobs GET first and, on a refusal, open the public page in Playwright and use its Download link. `REGINTEL_BROWSER_MODE=headed` (the default) is a normal headed browser under Xvfb. `headless` is the other mode. Neither sets a custom user agent or hides automation. A CAPTCHA, a login wall, or a 403 from that browser parks the document job and the rest of the onboard continues. Vision fallback parks the same way because it spends money. A large ontology change parks. `REGINTEL_NOTIFY_URL`, when set, receives one POST of the completion record; the audit event `onboard.complete` is always written.
+
+The image and the unit file are `Dockerfile` and `deploy/regintel-worker.service`. Compose starts Postgres, MinIO, and the worker. On a single VM the unit expects `/etc/regintel/worker.env` and a venv at `/opt/regintel/.venv`. Jason provides the VM, `FCC_API_DATA_GOV_KEY`, the database password, and the object-store credentials. A browser block is a coverage gap, not something the worker routes around.
 
 ## Acceptance tests
 
@@ -128,10 +150,10 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 
 ## Open items
 
-- Implement the ECFS `browser_download` harvest (open the public filing page and use its Download link). Until that lands, filer uploads are a planned coverage gap, not a decision to skip them. A browser 403, challenge, CAPTCHA, or login wall stays a coverage gap and is not evaded. ELS stays parked; scripted GET and headless Chrome were both 403 there.
+- The synchronous `regintel onboard` path still records a planned gap for filer uploads. The worker's document jobs run the browser download. A browser 403, challenge, CAPTCHA, or login wall parks that job and is not evaded. ELS stays parked; scripted GET and headless Chrome were both 403 there.
 - Register `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` stays mock-only.
 - Confirm headless Grok CLI flags, then implement `GrokCLIRunner` behind the same port.
 - Run the full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging loads. The policy already starts them without a prompt.
 - ICFS history the rendered home lists do not show (no bulk archive, no Advanced Search crawl, stale 2017 IBFS open data) is a coverage gap. Only SAT file numbers from those lists are stored under `icfs.sat`.
 - Embedding model bake-off (`vector(1024)` is a placeholder).
-- Follow-up: an always-on worker and a Postgres `SKIP LOCKED` queue that runs the whole onboard, including the browser harvest, with no interactive session. The completion report (records versus the source total, attachment coverage, one coverage report) is the definition of done and is not built as a separate document yet.
+- Run the live capped onboard once a registered `FCC_API_DATA_GOV_KEY` is in the environment: `regintel enqueue ecfs.docket.23-320 --max-filings 200 --max-documents 20`, kill the worker after the first checkpoint, start it again, and read `regintel status`. A browser block stays a gap.

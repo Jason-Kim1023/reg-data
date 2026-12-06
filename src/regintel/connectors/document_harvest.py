@@ -11,8 +11,8 @@ stored as versioned markdown with page locators. The access ladder is:
    stop and record a coverage gap.
 
 The client's own requests stay GET/HEAD. Never rotate IPs, spoof the client,
-or reuse someone else's cookies. The ECFS browser_download harvest is specified
-and not yet executed; fixture and live ingest record that as a planned gap.
+or reuse someone else's cookies. `regintel worker` runs this ladder. The
+synchronous ingest path still records a planned gap until a document job does.
 """
 
 from __future__ import annotations

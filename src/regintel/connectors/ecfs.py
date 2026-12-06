@@ -118,5 +118,17 @@ def is_filer_upload(url: str) -> bool:
     return (parsed.hostname or "").lower() == "www.fcc.gov" and parsed.path.startswith("/ecfs/document")
 
 
+def attachment_srcs(filing: dict[str, Any]) -> list[str]:
+    """HTTP document URLs on one filing, in the order the API listed them."""
+    found: list[str] = []
+    for doc in filing.get("documents") or []:
+        if not isinstance(doc, dict):
+            continue
+        src = str(doc.get("src") or "")
+        if src.startswith("http://") or src.startswith("https://"):
+            found.append(src)
+    return found
+
+
 def is_fcc_issued(url: str) -> bool:
     return document_host(url) == "docs.fcc.gov"

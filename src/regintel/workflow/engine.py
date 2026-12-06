@@ -117,6 +117,9 @@ def enqueue_step(
     queue: str,
     idempotency_key: str,
     agent: str | None = None,
+    priority: int = 0,
+    max_attempts: int = 5,
+    payload: dict | None = None,
 ) -> tuple[UUID, int]:
     existing = first(
         session,
@@ -141,13 +144,16 @@ def enqueue_step(
         scalar(
             session,
             """
-            INSERT INTO workflow.job (step_id, queue, idempotency_key, status)
-            VALUES (:step, :queue, :key, 'ready')
+            INSERT INTO workflow.job (step_id, queue, idempotency_key, status, priority, max_attempts, payload)
+            VALUES (:step, :queue, :key, 'ready', :priority, :max_attempts, CAST(:payload AS jsonb))
             RETURNING job_id
             """,
             step=step_id,
             queue=queue,
             key=idempotency_key,
+            priority=priority,
+            max_attempts=max_attempts,
+            payload=json.dumps(payload or {}),
         )
     )
     return step_id, job_id

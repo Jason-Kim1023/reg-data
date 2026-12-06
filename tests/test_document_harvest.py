@@ -78,7 +78,7 @@ def test_standing_policy_onboards_without_asking():
     assert policy.operations["human_check_ins"] == "none"
     assert policy.definition_of_done["completion_report"] == "one"
     assert policy.worker["queue"] == "postgres_skip_locked"
-    assert policy.worker["status"] == "planned"
+    assert policy.worker["status"] == "built"
 
     assert evaluate_gate(policy, "backfill_start", {}).decision == "auto"
     assert evaluate_gate(policy, "access_policy", {"fetch_mode": "browser"}).decision == "auto"

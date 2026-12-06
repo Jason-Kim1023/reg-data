@@ -1,0 +1,17 @@
+[Unit]
+Description=RegIntel onboarding worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=regintel
+Group=regintel
+WorkingDirectory=/opt/regintel
+EnvironmentFile=/etc/regintel/worker.env
+ExecStart=/usr/bin/xvfb-run -a /opt/regintel/.venv/bin/regintel worker
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

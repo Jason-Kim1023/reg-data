@@ -29,6 +29,23 @@ services:
     volumes:
       - minio:/data
 
+  worker:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql+psycopg://regintel:regintel@postgres:5432/regintel
+      OBJECT_STORE_URL: s3://regintel:regintelregintel@minio:9000/regintel
+      REGINTEL_LIVE_HTTP: "1"
+      REGINTEL_HISTORY_MODE: full_history
+      REGINTEL_BROWSER_MODE: headed
+      FCC_API_DATA_GOV_KEY: ${FCC_API_DATA_GOV_KEY:-}
+      REGINTEL_NOTIFY_URL: ${REGINTEL_NOTIFY_URL:-}
+    restart: unless-stopped
+
 volumes:
   pgdata:
   minio:

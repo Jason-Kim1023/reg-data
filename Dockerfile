@@ -1,7 +1,7 @@
-# Worker image. OCR packages are installed even though the current fixtures are born-digital.
 FROM python:3.12-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        xvfb \
         tesseract-ocr \
         ocrmypdf \
         ghostscript \
@@ -11,19 +11,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
-COPY src ./src
-COPY policy ./policy
-COPY specs ./specs
-COPY migrations ./migrations
-COPY alembic.ini ./
-RUN pip install --no-cache-dir .
+COPY . /app
+RUN pip install --no-cache-dir -e ".[browser]" boto3 \
+    && python -m playwright install --with-deps chromium
 
-# Fixtures are mounted at runtime; live FCC access stays off unless REGINTEL_LIVE_HTTP=1.
-ENV AGENT_RUNTIME=fixture \
-    REGINTEL_HISTORY_MODE=sample \
-    REGINTEL_LIVE_HTTP=0 \
+ENV REGINTEL_BROWSER_MODE=headed \
+    REGINTEL_LIVE_HTTP=1 \
+    REGINTEL_HISTORY_MODE=full_history \
     PYTHONUNBUFFERED=1
 
-ENTRYPOINT ["regintel"]
-CMD ["onboard", "--fixtures", "--confirm-sample-backfill"]
+# Headed Chromium needs a display. Xvfb supplies one. No stealth flags are set.
+CMD ["xvfb-run", "-a", "regintel", "worker"]
