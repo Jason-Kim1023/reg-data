@@ -128,7 +128,7 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 
 ## Open items
 
-- Implement the ECFS `browser_download` harvest (open the public filing page and use its Download link). Until that lands, filer uploads are a planned coverage gap, not a decision to skip them. A browser 403, challenge, CAPTCHA, or login wall stays a coverage gap and is not evaded. ELS stays parked; scripted GET and headless Chrome were both 403 there.
+- `www.fcc.gov/ecfs/document` stays `browser_download`, pending a re-test from the production VM network. On the box network (2026-12-06) plain GET, headless Playwright, and headed Playwright under Xvfb all got Akamai 403. Record a coverage gap per network. A hand-driven desktop Chrome session is not a harvest mode. If the VM is also 403, the remedy is an FCC allowlist request for a declared bot UA and IP, a human gate. Do not imitate a human or hide automation. ELS stays parked.
 - Register `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` stays mock-only.
 - Confirm headless Grok CLI flags, then implement `GrokCLIRunner` behind the same port.
 - Run the full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging loads. The policy already starts them without a prompt.

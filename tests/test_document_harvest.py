@@ -75,6 +75,12 @@ def test_standing_policy_onboards_without_asking():
     assert policy.pace["no_self_imposed_cap"] is True
     assert policy.pace["extra_keys_or_accounts"] == "forbidden"
     assert policy.access_ladder["evade"] == "never"
+    assert policy.access_ladder["observations"] == "per_network"
+    ecfs_document = policy.access_ladder["ecfs_document"]
+    assert ecfs_document["stance"] == "browser_download"
+    assert ecfs_document["vm_network"] == "pending_retest"
+    assert ecfs_document["imitate_human"] == "never"
+    assert ecfs_document["hide_automation"] == "never"
     assert policy.operations["human_check_ins"] == "none"
     assert policy.definition_of_done["completion_report"] == "one"
     assert policy.worker["queue"] == "postgres_skip_locked"

@@ -28,6 +28,7 @@ Encoded in `policy/autonomy_policy.yaml` (and `design/autonomy_policy.yaml`).
 - Production onboarding is `full_history` for every source, with full-text attachments. `sample` is CI only.
 - Pace at the published or legal limit. No courtesy cap where no limit is published. Back off on 429. Do not add keys to go faster.
 - The access ladder runs without a prompt. Stop only on a CAPTCHA, a login wall, or a 403/challenge to the browser.
+- `www.fcc.gov/ecfs/document` stays `browser_download`, pending a re-test from the production VM network. On the box network (2026-12-06) plain GET, headless Playwright Chrome, and headed Playwright Chrome under Xvfb all got Akamai 403. A hand-driven desktop Chrome session is served and is not a harvest mode. A browser 403 is a coverage gap. If the VM network is also 403, the remedy is an FCC allowlist request for a declared bot UA and IP, tracked as a human gate. Observations are recorded per network. Do not imitate a human or hide automation.
 - Retries, timeouts, restarts, resume, and pacing are automatic.
 - A human is required for a hard access block, spend, or a large ontology change. A medium extension gets one pilot sign-off. Small source-specific attributes proceed.
 - Done means: records versus the source total, attachment coverage, a coverage report, and one completion report. No intermediate check-in.

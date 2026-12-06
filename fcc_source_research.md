@@ -90,14 +90,16 @@ Rule followed: GET only, polite single requests, blocks recorded and never evade
 | data.fcc.gov (ULS bulk) | 200 | complete/l_micro.zip 211,011,428 B (counts dated Sun Nov 29 09:37 EST 2026); complete/a_micro.zip 448,240,353 B (Last-Modified Sat 5 Dec 2026 08:47 ET). robots.txt only blocks PiplBot |
 | publicapi.fcc.gov (ECFS API) | 200 | DEMO_KEY: x-ratelimit-limit 10, remaining stayed 9 across calls. **Unknown query params are silently ignored** (submissiontype.description=ORDER returned all types). `q=` is full-text and matches mentions |
 | docs.fcc.gov (FCC-issued docs) | 200 | HEAD → 405, GET works; robots.txt → 403 |
-| www.fcc.gov/ecfs/document/... (filer uploads) | 403 to a scripted GET | Akamai. See the 2026-12-06 update: a normal browser session downloads the PDF |
+| www.fcc.gov/ecfs/document/... (filer uploads) | 403 to every automated client on the box network | Akamai. See the 2026-12-06 update |
 | apps.fcc.gov, fjallfoss.fcc.gov, apps2.fcc.gov (ELS) | 403 | Akamai (all ELS). Public pages readable via WebFetch (different network); apps.fcc.gov/robots.txt also refuses WebFetch |
 | fccprod.servicenowservices.com (ICFS portal) | 200 pages; 401 Table API and CSV/Excel list.do exports | robots.txt `Disallow: /` |
 | api-prod.fcc.gov (ICFS attachments) | 200 | `/icfs-attachment/exp/api/v1/<sys_id>` returns the PDF anonymously; robots.txt 403 |
 
-### Update 2026-12-06 — filer-upload harvest
+### Update 2026-12-06 — filer-upload harvest on the box network
 
-A scripted GET of `https://www.fcc.gov/ecfs/document/<id>/<n>` is still HTTP 403. A normal browser session opens the same public page and downloads the PDF via the page's Download link, with no challenge or CAPTCHA. The harvest mode is `browser_download`: try the GET, then that UI download, sequential and paced, honoring 429 and Retry-After. If the browser itself returns 403, a challenge, a CAPTCHA, or a login wall, stop and record a coverage gap. Do not rotate IPs, spoof the client, or reuse someone else's cookies. Loading a docket without those attachment texts is not done. The browser download is specified and not yet implemented.
+`www.fcc.gov/ecfs/document` is `browser_download`, pending a re-test from the production VM network. On the box network, Akamai returned 403 to every automated client tried: a plain GET, headless Playwright Chrome, and headed Playwright Chrome under Xvfb with a persistent profile. None of those attempts spoofed a client. Only a hand-driven desktop Chrome session was served. There, docx and txt auto-download, and PDFs open in the viewer, whose Download control saves them. That desktop session is not a harvest mode. Do not imitate it or hide automation.
+
+A browser 403 on a network is a coverage gap for that network. Record each result in `registry.access_observation` with the network in `egress` (`box`, `vm`, and so on). If the production VM network is also 403 to the automated browser, the remedy is an access request to the FCC for an allowlist of a declared bot user-agent and IP, tracked as a human gate. Loading a docket without those attachment texts is not done.
 
 ### ULS microwave
 - LO has **51 fields on every row** and AN has **38**. Meanings come from FCC dictionary excerpts (read through a search index, because the PDFs are 403 from the box) and match the value shapes in the data:

@@ -75,13 +75,16 @@ properties:
         type: array
         description: >
           Per-host harvest mode. Try a plain GET first. If the host refuses
-          scripted access but the public UI serves the file, use browser_download:
-          a real page view plus the page's Download control, one file at a time,
-          paced, honoring 429 and Retry-After. If the browser itself gets a 403,
-          a challenge, a CAPTCHA, or a login wall, stop and record a coverage gap.
-          Never evade (no IP rotation, client spoofing, or borrowed cookies).
-          access_pending means the host is not yet classified. It is not a
-          decision to skip attachments. blocked means the ladder already stopped.
+          scripted access but an automated browser on that network is served the
+          file, use browser_download: a real page view plus the page's Download
+          control, one file at a time, paced, honoring 429 and Retry-After.
+          Record each result in registry.access_observation for that network.
+          If the browser itself gets a 403, a challenge, a CAPTCHA, or a login
+          wall, stop and record a coverage gap. Never evade, imitate a human,
+          or hide automation. www.fcc.gov/ecfs/document is browser_download
+          pending a re-test from the production VM network. access_pending
+          means the host is not yet classified. It is not a decision to skip
+          attachments. blocked means the ladder already stopped.
         items:
           type: object
           required: [host, stance]
@@ -98,7 +101,7 @@ properties:
             note: {type: string}
       observed_barriers:
         type: array
-        description: "Phase 3: access results per host and egress, recorded and never evaded."
+        description: "Access results per host and network (egress: box, vm, and so on). Recorded and never evaded."
         items:
           type: object
           required: [host, status, egress, observed_at]

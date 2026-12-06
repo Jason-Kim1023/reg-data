@@ -1,7 +1,9 @@
 # ECFS docket: declarative source spec (pilot source 2). Template: rest_paged + document_harvest.
 # Decided: docket 23-320 (52,679 filings; 577 non-express). GET-only. ECFS API also accepts filings via POST, which policy and the egress proxy deny.
 # Phase 3 (5 Dec 2026): proceeding JSON paths verified on samples/ecfs/proceedings_23-320.json; submission type codes verified on aggregations;
-# document hosts: docs.fcc.gov GET 200; www.fcc.gov/ecfs/document scripted GET 403, public UI browser_download (Jason, 2026-12-06).
+# document hosts: docs.fcc.gov GET 200. www.fcc.gov/ecfs/document is browser_download pending a
+# re-test from the production VM network. On the box network (2026-12-06) every automated
+# client tried got Akamai 403. A hand-driven desktop session is not a harvest mode.
 spec_format_version: "1.0"
 status: active
 source: {key: fcc.ecfs, authority: FCC, sub_authority: OS, jurisdiction: US}
@@ -25,11 +27,12 @@ access:
   observed_barriers:
     - {host: publicapi.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:39-05:00", note: "DEMO_KEY: x-ratelimit-limit 10 reported; remaining stayed 9 across calls. Use a registered api.data.gov key in production"}
     - {host: docs.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:44-05:00", note: "FCC-issued documents (orders) download fine; HEAD returns 405 so use GET with Range or plain GET; robots.txt itself returns 403"}
-    - {host: www.fcc.gov, status: 403, egress: box, observed_at: "2026-12-05", note: "Scripted GET of /ecfs/document/<id>/<n> is Akamai 403. Recorded, not evaded."}
-    - {host: www.fcc.gov, status: 200, egress: browser, observed_at: "2026-12-06", note: "A normal browser session opens the same public page and downloads the PDF via the page Download link, with no challenge or CAPTCHA. Harvest mode is browser_download. If that browser session itself returns 403, a challenge, a CAPTCHA, or a login wall, stop and record a coverage gap. Never evade."}
+    - {host: www.fcc.gov, status: 403, egress: box, observed_at: "2026-12-06", note: "On the box network, /ecfs/document returns Akamai 403 to every automated client tried: plain GET, headless Playwright Chrome, and headed Playwright Chrome under Xvfb with a persistent profile. No spoofing. browser_download is blocked from this network. Record a coverage gap. Do not imitate a human or hide automation."}
+    - {host: www.fcc.gov, status: 200, egress: other, observed_at: "2026-12-06", note: "A hand-driven desktop Chrome session on the same network is served. docx and txt auto-download; PDFs open in the viewer and the viewer Download control saves them. That session is not a worker mode."}
+    - {host: www.fcc.gov, status: pending, egress: vm, observed_at: "2026-12-06", note: "browser_download is pending a re-test from the production VM network. If the automated browser is still 403 there, the remedy is an access request to the FCC for an allowlist of a declared bot UA and IP, tracked as a human gate. Record the result in registry.access_observation for that network."}
   document_hosts:
     - {host: docs.fcc.gov, stance: in_scope, note: "FCC-issued orders and notices; plain GET, then native text, OCR, vision"}
-    - {host: www.fcc.gov, path_prefix: /ecfs/document, stance: browser_download, note: "Filer uploads. Try GET. Scripted GET is 403; the public UI serves the file. Download by opening the page and using its Download link. Sequential, paced, honor 429/Retry-After. Browser 403, challenge, CAPTCHA, or login stops the crawl."}
+    - {host: www.fcc.gov, path_prefix: /ecfs/document, stance: browser_download, note: "Filer uploads. Stance stays browser_download pending a re-test from the production VM network. On the box network (2026-12-06) plain GET, headless Playwright, and headed Playwright under Xvfb all got Akamai 403, so record a coverage gap and do not evade. A hand-driven desktop Chrome session is served and is not a harvest mode. If the VM browser is still 403, open a human gate for an FCC allowlist of a declared bot UA and IP. Observations are per network in registry.access_observation. Do not imitate a human or hide automation."}
 fetch:
   template: rest_paged
   mode: http
@@ -166,7 +169,7 @@ validation:
   - {name: disseminated_after_received, kind: custom_sql, target: filing, params: {sql: "date_disseminated >= date_received"}, blocking: false}
   - {name: type_domain, kind: enum_domain, target: filing.submission_type, blocking: false}
 uncertainties:
-  - {statement: "Filer-uploaded attachments (www.fcc.gov/ecfs/document) are HTTP 403 to a scripted GET (Akamai, 2026-12-05). A normal browser session on 2026-12-06 opens the public page and downloads the PDF via the Download link, with no CAPTCHA. Harvest mode is browser_download. If the browser itself is blocked, write a CoverageReport gap and do not evade. FCC-issued docs on docs.fcc.gov are plain GETs. The browser_download harvest is specified and not yet executed.", basis: observed, confidence: 0.9}
+  - {statement: "www.fcc.gov/ecfs/document is browser_download pending a re-test from the production VM network. On the box network (2026-12-06) Akamai returned 403 to plain GET, headless Playwright Chrome, and headed Playwright Chrome under Xvfb with a persistent profile, with no spoofing. Only a hand-driven desktop Chrome session was served (docx and txt auto-download, PDFs in the viewer). That session is not a worker mode. A browser 403 is a coverage gap. If the production VM network is also 403, the remedy is an FCC allowlist request for a declared bot UA and IP, tracked as a human gate. Record observations per network in registry.access_observation. Do not imitate a human or hide automation. docs.fcc.gov stays a plain GET.", basis: observed, confidence: 0.9}
   - {statement: "Unknown query parameters are silently ignored (submissiontype.description=ORDER returned all types). Every filter must be verified against the response, not assumed", basis: observed, confidence: 0.9}
   - {statement: "q= full-text search matches mentions in any filing (q=Astranis returned Kayhan, SIA, T-Mobile filings): never treat q= hits as 'filed by'", basis: observed, confidence: 0.95}
   - {statement: "23-320 has 52,102 express comments of 52,679; dedup by text hash before any LLM/vision step", basis: observed, confidence: 0.95}

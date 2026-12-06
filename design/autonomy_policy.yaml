@@ -107,6 +107,18 @@ access_ladder:         # automatic. No human prompt between the steps.
   steps: [get, browser_download]
   stop_on: [captcha, login_wall, browser_403, browser_challenge]
   evade: never
+  observations: per_network   # registry.access_observation.egress is the network (box, vm, ...)
+  ecfs_document:
+    host: www.fcc.gov
+    path_prefix: /ecfs/document
+    stance: browser_download
+    box_network_2026_12_06: blocked_automated_browser_403
+    hand_driven_desktop: served_not_a_harvest_mode
+    vm_network: pending_retest
+    if_vm_browser_still_403: human_gate_fcc_allowlist
+    allowlist: declared_bot_ua_and_ip
+    imitate_human: never
+    hide_automation: never
 
 operations:            # retries, timeouts, restarts, resume, and pacing are automatic
   retries: auto

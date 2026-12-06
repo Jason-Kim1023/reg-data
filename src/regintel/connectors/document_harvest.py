@@ -11,8 +11,12 @@ stored as versioned markdown with page locators. The access ladder is:
    stop and record a coverage gap.
 
 The client's own requests stay GET/HEAD. Never rotate IPs, spoof the client,
-or reuse someone else's cookies. The ECFS browser_download harvest is specified
-and not yet executed; fixture and live ingest record that as a planned gap.
+imitate a human, hide automation, or reuse someone else's cookies. On the box
+network (2026-12-06) www.fcc.gov/ecfs/document returned Akamai 403 to plain GET,
+headless Playwright, and headed Playwright under Xvfb. That host stays
+browser_download pending a re-test from the production VM network. A browser
+403 is a coverage gap. The ECFS harvest is specified and not yet executed;
+fixture and live ingest record that as a planned gap.
 """
 
 from __future__ import annotations
@@ -26,11 +30,13 @@ EVASION_ACTIONS = frozenset({"rotate_ip", "spoof_client", "borrowed_cookie", "bo
 CHALLENGES = frozenset({"captcha", "login", "challenge"})
 
 BROWSER_DOWNLOAD_PLANNED_WHY = (
-    "stance browser_download: try a plain GET, then a UI-equivalent browser download "
-    "(open the public page and use its Download link), sequential and paced, "
-    "honoring 429 and Retry-After. Scripted GET of www.fcc.gov/ecfs/document is HTTP 403. "
-    "This harvest is planned and was not executed. "
-    "A browser 403, challenge, CAPTCHA, or login wall is a coverage gap. Never evade."
+    "stance browser_download, pending a re-test from the production VM network. "
+    "On the box network (2026-12-06) plain GET, headless Playwright Chrome, and "
+    "headed Playwright Chrome under Xvfb all got Akamai 403. A hand-driven desktop "
+    "session is not a harvest mode. A browser 403 is a coverage gap. If the VM "
+    "network is also 403, the remedy is an FCC allowlist request for a declared "
+    "bot UA and IP, tracked as a human gate. Record observations per network. "
+    "Do not imitate a human or hide automation. This harvest was not executed here."
 )
 
 
