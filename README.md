@@ -58,7 +58,7 @@ pip install boto3
 export OBJECT_STORE_URL=s3://regintel:regintelregintel@127.0.0.1:9000/regintel
 ```
 
-Production swaps `DATABASE_URL`, `OBJECT_STORE_URL`, `AGENT_RUNTIME` (`xai_api` or `grok_cli`), and `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` is rejected unless `REGINTEL_ALLOW_DEMO_KEY=1`.
+Production swaps `DATABASE_URL`, `OBJECT_STORE_URL`, `AGENT_RUNTIME=grok_cli`, and `FCC_API_DATA_GOV_KEY`. CI keeps `AGENT_RUNTIME=fixture`. `DEMO_KEY` is rejected unless `REGINTEL_ALLOW_DEMO_KEY=1`.
 
 Ask a question that was already extracted (no PDF is opened):
 
@@ -98,33 +98,40 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 
 ## Worker
 
-Production onboarding is a queue, not an interactive session. The first deploy is the existing Linux box: Postgres listens on port 5433, the venv and a headed desktop browser are already there, and durable files live under `/workspace`. The box can sleep. A replacement image keeps `/workspace` and drops everything else, so the pidfile, the log, and the object files are under `/workspace/regintel` and `/workspace/.data`, not under `dist`, `build`, `out`, `target`, or `.cache`.
+Production onboarding is a queue on a Linux VM. The worker process is the platform: it does not call an external assistant, a desktop-automation service, a scheduled keep-alive, or a person.
 
-Copy `deploy/box-worker.env.example` to `/workspace/regintel/worker.env` and set `FCC_API_DATA_GOV_KEY`. Then, from `/workspace`:
+```bash
+sudo systemctl enable --now regintel-worker
+regintel enqueue ecfs.docket.23-320
+regintel status
+```
+
+`deploy/regintel-worker.service` is the supervisor (`Restart=always`). The unit sets `AGENT_RUNTIME=grok_cli`, `REGINTEL_BROWSER_MODE=headless_then_headed`, and `REGINTEL_NOTIFY_SINK=log`. `/etc/regintel/worker.env` holds `DATABASE_URL`, `OBJECT_STORE_URL`, `FCC_API_DATA_GOV_KEY`, `REGINTEL_GROK_BIN` (default `grok` on `PATH`), and `REGINTEL_GROK_MODEL`. The Grok CLI authenticates as that user (`grok login` or `XAI_API_KEY` in the environment). The key is not a CLI argument.
+
+Playwright runs inside the worker. A document job GETs first. On a refusal it opens the public page headless and uses the visible Download link. `REGINTEL_BROWSER_MODE=headless_then_headed` (the unit) tries headed Chromium next, on a private Xvfb the worker starts. `headless` (the code default) does not. Neither mode sets a user agent or hides automation. A CAPTCHA, a login wall, or a 403 from the last browser attempt parks that job.
+
+`AGENT_RUNTIME=grok_cli` runs schema inference, page understanding, extraction fallback, ontology proposals, and the completion summary by spawning the Grok CLI. CI uses `fixture`. The argv contract, and the flags that are assumptions, are in `src/regintel/agents/runtime.py`. Each call writes `audit.agent_run` and `audit.llm_call`. The pilot vision gate still parks before a paid fallback (`spends_money`); the runtime is what runs when that gate is auto. A large ontology change is drafted through the runtime and then parked.
+
+The completion record is one `workflow.completion` row plus `onboard.complete`. `REGINTEL_NOTIFY_SINK` is `log` (stdout, which journald captures), `file` (`REGINTEL_NOTIFY_FILE`), `webhook` (`REGINTEL_NOTIFY_URL`), or `email` (`REGINTEL_NOTIFY_EMAIL`, `REGINTEL_SMTP_HOST`). It is not a chat.
+
+Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. A 429 uses Retry-After. If the process dies, systemd starts it and the next claim reclaims an expired lease from Postgres. `status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records.
+
+### Test box
+
+The current persistent box is a bench, not the production target. Postgres there listens on port 5433, and `deploy/box-worker.env.example` is the env file for that bench. `regintel worker --ensure` starts one background process when `/workspace/regintel/worker.pid` is not a live worker. A 15-minute keep-alive may call it. Production does not use that pidfile.
 
 ```bash
 set -a
 . /workspace/regintel/worker.env
 set +a
+cd /workspace
 /workspace/.venv/bin/alembic upgrade head
-/workspace/.venv/bin/regintel enqueue ecfs.docket.23-320
 /workspace/.venv/bin/regintel worker --ensure
-/workspace/.venv/bin/regintel status
 ```
-
-`regintel worker --ensure` starts one background process when `/workspace/regintel/worker.pid` is missing or the pid is not a live worker, then exits. Calling it again while that process is alive does not start a second one, so a keep-alive can run it every 15 minutes:
 
 ```bash
 */15 * * * * set -a; . /workspace/regintel/worker.env; set +a; cd /workspace && /workspace/.venv/bin/regintel worker --ensure
 ```
-
-`regintel worker` without `--ensure` runs in the foreground and uses the same pidfile. A second foreground start exits when the pidfile already names a live worker.
-
-Queue state is in Postgres. Bytes are in `OBJECT_STORE_URL` (`file:///workspace/.data/objects`). After the box sleeps, the same process keeps going; a dead database socket is dropped and the loop tries again. If the process dies, the job lease expires and the next `--ensure` claims it from `workflow.backfill_checkpoint` with no duplicate filings. `status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records.
-
-Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. A 429 uses Retry-After. Document jobs GET first and, on a refusal, open the public page in the headed desktop browser and use its Download link. `REGINTEL_BROWSER_MODE=headed` is the default and uses `DISPLAY` (no Xvfb on this box). `headless` is the other mode. Neither sets a custom user agent or hides automation. A CAPTCHA, a login wall, or a 403 from the browser parks the document job and the rest of the onboard continues. Vision fallback parks the same way because it spends money. A large ontology change parks. `REGINTEL_NOTIFY_URL`, when set, receives one POST of the completion record; the audit event `onboard.complete` is always written.
-
-`Dockerfile`, Compose, and `deploy/regintel-worker.service` are the later production option (Xvfb in the image, Postgres in Compose or on the unit's host). They are not required on the current box.
 
 ## Acceptance tests
 
@@ -153,14 +160,14 @@ Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS u
 - `party_kind` has no `contact` value. ULS contact rows are stored as `unknown` with `attrs.entity_type = CL`. ECFS `ORDER` is stored as filing kind `order` (the check constraint has no `agency_issuance`).
 - ELS applicant strings reach the review queue from the saved RSS file during cross-source resolution. `onboard(fcc.els)` does not read that file and makes no requests.
 - Hard-rule `when` clauses are implemented by rule id. An unknown rule id fails closed. They are not `eval`'d.
-- Grok CLI argv is unconfirmed, so `GrokCLIRunner` refuses to run rather than invent flags. CI uses `FixtureRunner`.
+- The Grok CLI argv is the contract in `src/regintel/agents/runtime.py`. `--prompt-file`, `--max-turns`, `--disallowed-tools`, the JSON `text` / `usage` fields, and exit code 0 are assumptions taken from the published headless guide and were not executed against a binary in CI. `--always-approve` and `--yolo` are not used. CI uses `AGENT_RUNTIME=fixture`.
 - The worker image installs Tesseract and ocrmypdf. None of the five fixtures needed OCR.
 
 ## Open items
 
 - The synchronous `regintel onboard` path still records a planned gap for filer uploads. The worker's document jobs run the browser download. A browser 403, challenge, CAPTCHA, or login wall parks that job and is not evaded. ELS stays parked; scripted GET and headless Chrome were both 403 there.
 - Register `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` stays mock-only.
-- Confirm headless Grok CLI flags, then implement `GrokCLIRunner` behind the same port.
+- Confirm the assumed Grok CLI flags (`--prompt-file`, `--max-turns`, `--disallowed-tools`) and the JSON `text` / `usage` fields against the binary installed on the VM.
 - Run the full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging loads. The policy already starts them without a prompt.
 - ICFS history the rendered home lists do not show (no bulk archive, no Advanced Search crawl, stale 2017 IBFS open data) is a coverage gap. Only SAT file numbers from those lists are stored under `icfs.sat`.
 - Embedding model bake-off (`vector(1024)` is a placeholder).

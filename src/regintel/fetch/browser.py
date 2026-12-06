@@ -101,12 +101,48 @@ def icfs_limiter(clock: VirtualClock | WallClock | None) -> RateLimiter:
     return RateLimiter(6, 10_000, clock)
 
 
+def browser_modes(mode: str) -> list[str]:
+    """Headless is first. Headed under Xvfb runs only when the mode asks for it."""
+    if mode == "headless":
+        return ["headless"]
+    if mode == "headed":
+        return ["headed"]
+    if mode == "headless_then_headed":
+        return ["headless", "headed"]
+    raise ValueError(f"unknown browser mode {mode}")
+
+
+def download_attempts(url: str, mode: str) -> tuple[int, bytes, str | None, list[dict]]:
+    """In-process Playwright. Headless first. Headed uses a private Xvfb.
+
+    A PDF from headless stops the ladder. Headed runs only when `mode` is
+    `headed` or `headless_then_headed`. A 403, CAPTCHA, or login on the last
+    attempt is returned as-is. This does not switch mode to get around a block
+    that the configuration did not already allow, and it does not set a user
+    agent or hide automation.
+    """
+    from regintel.fetch.display import private_xvfb
+
+    notes: list[dict] = []
+    status, body, challenge = 0, b"", None
+    for name in browser_modes(mode):
+        if name == "headed":
+            with private_xvfb():
+                status, body, challenge = download_public_document(url, headless=False)
+        else:
+            status, body, challenge = download_public_document(url, headless=True)
+        notes.append({"mode": name, "status": int(status), "challenge": challenge})
+        if int(status) == 200 and body.startswith(b"%PDF") and not challenge:
+            break
+    return status, body, challenge, notes
+
+
 def download_public_document(url: str, *, headless: bool) -> tuple[int, bytes, str | None]:
     """Open a public page and use its Download control.
 
-    `headless=False` is a normal headed browser. On a VM, run it under Xvfb so
-    it has a display. This function does not set a custom user agent, extra
-    headers, or any automation-hiding flag.
+    Headed mode expects the caller to have set DISPLAY, which `download_attempts`
+    does with a private Xvfb. This function does not attach to a desktop session
+    and does not set a custom user agent, extra headers, or an automation-hiding flag.
     """
     assert_public_ui_url(url)
     try:

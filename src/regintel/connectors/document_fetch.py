@@ -55,13 +55,16 @@ def harvest_one(url: str, get, browser) -> HarvestResult:
     if decision.action != "browser_download":
         return HarvestResult("gap", None, decision.reason, notes)
 
-    status, body, browser_challenge = browser(url)
+    result = browser(url)
+    if isinstance(result, tuple) and len(result) == 4:
+        status, body, browser_challenge, attempt_notes = result
+        notes.extend(attempt_notes)
+    else:
+        status, body, browser_challenge = result
+        notes.append({"mode": "browser", "status": int(status), "challenge": browser_challenge})
     body = bytes(body or b"")
     if browser_challenge is None:
         browser_challenge = _challenge(int(status), body, url)
-    notes.append(
-        {"mode": "browser", "status": int(status), "challenge": browser_challenge}
-    )
     decision = decide_document_access(
         scripted_status=int(response.status),
         scripted_challenge=challenge,

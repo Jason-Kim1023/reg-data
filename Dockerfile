@@ -15,10 +15,12 @@ COPY . /app
 RUN pip install --no-cache-dir -e ".[browser]" boto3 \
     && python -m playwright install --with-deps chromium
 
-ENV REGINTEL_BROWSER_MODE=headed \
+ENV AGENT_RUNTIME=grok_cli \
+    REGINTEL_BROWSER_MODE=headless_then_headed \
+    REGINTEL_NOTIFY_SINK=log \
     REGINTEL_LIVE_HTTP=1 \
     REGINTEL_HISTORY_MODE=full_history \
     PYTHONUNBUFFERED=1
 
-# Headed Chromium needs a display. Xvfb supplies one. No stealth flags are set.
-CMD ["xvfb-run", "-a", "regintel", "worker"]
+# The process is the worker. Headed mode starts a private Xvfb itself.
+CMD ["regintel", "worker"]

@@ -42,7 +42,8 @@ def test_capped_ecfs_onboard_resumes_after_kill():
             "REGINTEL_LIVE_HTTP": "1",
             "REGINTEL_HISTORY_MODE": "full_history",
             "REGINTEL_ALLOW_DEMO_KEY": "0",
-            "REGINTEL_BROWSER_MODE": "headed",
+            "REGINTEL_BROWSER_MODE": "headless_then_headed",
+            "AGENT_RUNTIME": "fixture",
             "REGINTEL_ECFS_MIN_INTERVAL_S": "7.2",
             "REGINTEL_WORKER_RETRY_S": "1",
         }

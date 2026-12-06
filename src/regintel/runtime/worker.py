@@ -26,14 +26,15 @@ from uuid import UUID
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
+from regintel.agents.notify import deliver_notice
+from regintel.agents.runtime import AgentTask, runtime_for
 from regintel.config import Settings, load_settings
 from regintel.connectors.document_fetch import harvest_one
 from regintel.connectors.ecfs_paging import ECFS_PAGE_LIMIT, offsets_for_total
 from regintel.connectors.spec_loader import find_spec, is_parked, load_specs
 from regintel.db import all_, exec_, first, scalar, session_scope, settings_engine
-from regintel.extract.pdf import Extraction, extract_pdf
+from regintel.extract.pdf import ChunkDraft, Extraction, PageText, extract_pdf
 from regintel.extract.persist import store_pdf, supersede_text
-from regintel.fetch.browser import download_public_document
 from regintel.fetch.guard import host_of
 from regintel.fetch.http import httpx_transport
 from regintel.fetch.store import store_for
@@ -107,6 +108,31 @@ def _json(value: Any) -> dict:
     return dict(value)
 
 
+def _extraction_from_markdown(text: str) -> Extraction:
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return Extraction(
+        markdown=text,
+        markdown_sha256=digest,
+        char_count=len(text),
+        native_char_count=len(text),
+        page_count=1,
+        pages=[PageText(page=1, text=text, char_count=len(text), x0=0, y0=0, x1=612, y1=792)],
+        chunks=[
+            ChunkDraft(
+                ordinal=0,
+                page_start=1,
+                page_end=1,
+                char_start=0,
+                char_end=len(text),
+                markdown=text,
+                locators=[(1, 0.0, 0.0, 612.0, 792.0)],
+            )
+        ],
+        quality_score=0.5,
+        method="vision",
+    )
+
+
 def _document_ref(url: str) -> str:
     parts = [part for part in urlparse(url).path.split("/") if part]
     if len(parts) >= 2:
@@ -125,6 +151,7 @@ class Worker:
         browser=None,
         ocr=None,
         notify=None,
+        agent=None,
         lease_s: int | None = None,
         poll_s: float = 2.0,
     ) -> None:
@@ -135,13 +162,15 @@ class Worker:
         self.browser = browser or self._playwright
         self.ocr = try_ocr if ocr is None else ocr
         self.notify = notify
+        self.agent = agent or runtime_for(self.settings)
         self.lease_s = lease_s if lease_s is not None else self.settings.worker_lease_s
         self.poll_s = poll_s
         self.engine = settings_engine(self.settings)
 
-    def _playwright(self, url: str) -> tuple[int, bytes, str | None]:
-        headless = self.settings.browser_mode != "headed"
-        return download_public_document(url, headless=headless)
+    def _playwright(self, url: str):
+        from regintel.fetch.browser import download_attempts
+
+        return download_attempts(url, self.settings.browser_mode)
 
     def run(self, *, once: bool = False) -> str:
         """Claim until stopped. A dropped database connection does not exit.
@@ -429,7 +458,9 @@ class Worker:
         harvested = harvest_one(url, self.document_get, self.browser)
         run = self._run(session, job["run_id"])
         for note in harvested.notes:
-            mode = self.settings.browser_mode if note["mode"] == "browser" else "get"
+            mode = str(note["mode"])
+            if mode == "browser":
+                mode = "headless" if self.settings.browser_mode == "headless" else "headed"
             self._observe(
                 session,
                 run["source_id"],
@@ -464,9 +495,35 @@ class Worker:
         if method == "needs_vision":
             policy = load_policy(self.settings.policy_path)
             gate = evaluate_gate(policy, "document_vision_fallback", {"spends_money": True})
-            detail["outcome"] = "parked"
-            detail["reason"] = "vision fallback spends money"
-            return Outcome("park", reason=gate.reason, policy_key=gate.policy_key, detail=detail)
+            if gate.decision != "auto":
+                detail["outcome"] = "parked"
+                detail["reason"] = "vision fallback spends money"
+                detail["agent_runtime"] = "not_called"
+                return Outcome("park", reason=gate.reason, policy_key=gate.policy_key, detail=detail)
+            completion = self.agent.complete(
+                session,
+                AgentTask(
+                    task="extraction_fallback",
+                    prompt=f"Extract markdown from attachment {url}. The bytes are already stored.",
+                    agent="reasoning",
+                    step_id=job.get("step_id"),
+                    timeout_s=self.settings.grok_timeout_s,
+                ),
+            )
+            if not completion.ok or not completion.text.strip():
+                detail["outcome"] = "gap"
+                detail["reason"] = completion.error or "extraction fallback returned no text"
+                return Outcome("done", detail=detail)
+            supersede_text(
+                session,
+                version_id,
+                _extraction_from_markdown(completion.text),
+                method="vision",
+                extractor=self.settings.agent_runtime,
+            )
+            detail["outcome"] = "stored"
+            detail["method"] = "vision"
+            return Outcome("done", detail=detail)
         detail["outcome"] = "stored"
         detail["method"] = method
         return Outcome("done", detail=detail)
@@ -659,6 +716,19 @@ class Worker:
             "attachments": context.get("attachments") or {},
             "parked": parked,
         }
+        summary = self.agent.complete(
+            session,
+            AgentTask(
+                task="summary",
+                prompt=json.dumps(notice, default=str),
+                agent="reasoning",
+                step_id=job.get("step_id"),
+                timeout_s=self.settings.grok_timeout_s,
+            ),
+        )
+        notice["summary"] = summary.text
+        if summary.error:
+            notice["summary_error"] = summary.error
         audit(session, self.worker_id, "onboard.complete", run["scope_key"], notice)
         self._deliver(session, run["scope_key"], notice)
         if parked:
@@ -682,28 +752,38 @@ class Worker:
     def handle_schema_gate(self, session: Session, job: dict) -> Outcome:
         policy = load_policy(self.settings.policy_path)
         size = (job["payload"] or {}).get("change_size") or "large"
+        task = "schema_inference" if size == "small" else "ontology_proposal"
+        proposal = self.agent.complete(
+            session,
+            AgentTask(
+                task=task,
+                prompt=json.dumps({"change_size": size, "step": job.get("step_name")}),
+                agent="ontology",
+                step_id=job.get("step_id"),
+                timeout_s=self.settings.grok_timeout_s,
+            ),
+        )
         gate = evaluate_gate(policy, "schema_change", {"change_size": size})
+        detail = {
+            "change_size": size,
+            "proposal": proposal.text,
+            "proposal_ok": proposal.ok,
+        }
         if gate.decision != "auto":
-            return Outcome(
-                "park",
-                reason=gate.reason,
-                policy_key=gate.policy_key,
-                detail={"outcome": "parked", "change_size": size},
-            )
-        return Outcome("done", detail={"change_size": size})
+            detail["outcome"] = "parked"
+            return Outcome("park", reason=gate.reason, policy_key=gate.policy_key, detail=detail)
+        return Outcome("done", detail=detail)
 
     def _deliver(self, session: Session, scope: str, notice: dict) -> None:
         if self.notify is not None:
             self.notify(notice)
             return
-        if not self.settings.notify_url:
-            return
-        import httpx
-
         try:
-            httpx.post(self.settings.notify_url, json=notice, timeout=10)
+            sink = deliver_notice(self.settings, notice)
         except Exception as exc:
             audit(session, self.worker_id, "onboard.notify_failed", scope, {"error": str(exc)})
+            return
+        audit(session, self.worker_id, "onboard.notify", scope, {"sink": sink})
 
     def _observe(self, session, source_id, url: str, mode: str, status: int, challenge: str | None) -> None:
         if challenge == "captcha":

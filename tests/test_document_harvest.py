@@ -79,6 +79,10 @@ def test_standing_policy_onboards_without_asking():
     assert policy.definition_of_done["completion_report"] == "one"
     assert policy.worker["queue"] == "postgres_skip_locked"
     assert policy.worker["status"] == "built"
+    assert policy.worker["supervision"] == "systemd"
+    assert policy.worker["browser_mode"] == "headless"
+    assert policy.worker["agent_runtime"] == "grok_cli"
+    assert policy.worker["external_assistant"] == "not_used"
 
     assert evaluate_gate(policy, "backfill_start", {}).decision == "auto"
     assert evaluate_gate(policy, "access_policy", {"fetch_mode": "browser"}).decision == "auto"

@@ -1,5 +1,6 @@
-# Later production option. The current box does not use this unit.
-# There, call `regintel worker --ensure` (see deploy/box-worker.env.example).
+# Production supervisor. The worker process is the platform.
+# Headed Playwright, when configured, starts its own Xvfb. This unit does not
+# wrap a desktop session. `regintel worker --ensure` is only for the test box.
 [Unit]
 Description=RegIntel onboarding worker
 After=network-online.target postgresql.service
@@ -11,7 +12,10 @@ User=regintel
 Group=regintel
 WorkingDirectory=/opt/regintel
 EnvironmentFile=/etc/regintel/worker.env
-ExecStart=/usr/bin/xvfb-run -a /opt/regintel/.venv/bin/regintel worker
+Environment=AGENT_RUNTIME=grok_cli
+Environment=REGINTEL_BROWSER_MODE=headless_then_headed
+Environment=REGINTEL_NOTIFY_SINK=log
+ExecStart=/opt/regintel/.venv/bin/regintel worker
 Restart=always
 RestartSec=3
 

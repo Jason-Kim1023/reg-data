@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     worker.add_argument(
         "--ensure",
         action="store_true",
-        help="start the background worker when the pidfile is not a live process; exit either way",
+        help="test-box convenience: start the background worker when the pidfile is not live. Production liveness is systemd",
     )
     worker.add_argument(
         "--pidfile",

@@ -1,4 +1,9 @@
-"""AgentRunner port. CI uses FixtureRunner. CLI flags for Grok are not invented."""
+"""QA helper. Model steps go through regintel.agents.runtime, not this module.
+
+`FixtureRunner.answer_dockets` is the chunk query behind `regintel qa`.
+Schema inference, page understanding, extraction fallback, ontology proposals,
+and summaries use `runtime_for` so production invokes the Grok CLI.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +14,6 @@ from sqlalchemy.orm import Session
 from regintel.contracts.artifacts import AgentRunRequest, AgentRunResult
 from regintel.db import exec_
 from regintel.search.qa import answer_from_chunks
-
-
-class CliFlagsUnconfirmed(NotImplementedError):
-    """Raised so a caller cannot guess headless Grok CLI argv."""
 
 
 class FixtureRunner:
@@ -65,11 +66,14 @@ class XAIAPIRunner:
 
 
 class GrokCLIRunner:
+    """Retained name. Call `runtime_for(settings).complete`, which runs the CLI."""
+
     runtime = "grok_cli"
 
     def run(self, request: AgentRunRequest) -> AgentRunResult:
-        raise CliFlagsUnconfirmed(
-            "Grok CLI argv is unconfirmed. This runner will not invent flags. Use AGENT_RUNTIME=fixture."
+        raise RuntimeError(
+            "Use regintel.agents.runtime.runtime_for(settings).complete. "
+            "The Grok CLI argv contract is documented on that module."
         )
 
 

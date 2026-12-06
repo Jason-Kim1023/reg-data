@@ -1,4 +1,9 @@
-"""Pidfile supervision for a bare `regintel worker` process.
+"""Pidfile convenience for the test box.
+
+Production liveness is systemd (`deploy/regintel-worker.service`, Restart=always).
+`--ensure` is safe to call from a keep-alive on the current test box and is not
+part of the VM design. The box can sleep and be replaced; this helper only
+restarts a dead pid. Onboard state stays in Postgres and the object store.
 
 The first deploy is a Linux box that sleeps and is sometimes replaced. Only
 `/workspace` survives a new image, so the pidfile and log live there. Postgres
