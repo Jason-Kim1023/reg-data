@@ -12,7 +12,8 @@ The slice is implemented on this branch. `pytest -q -m "not live"` — 16 passed
 | AT2 | Bitemporal close, recorded_at kept, overlap rejected | pass |
 | AT3 | Backfill resume, no duplicate natural keys | pass |
 | AT4 | GET-only, aggregation reconcile, filter-echo, DEMO_KEY | pass |
-| AT5 | Markdown, page locators, Rcd rendition, filer uploads not fetched | pass |
+| AT5 | Markdown, page locators, Rcd rendition, filer uploads reported as `browser_download` | pass |
+| AT11 | Attachment coverage (total, downloaded, extracted, OCR, gaps). Live E2E: at least 5 filer-upload PDFs via `browser_download` | planned; the harvest is not implemented |
 | AT6 | ELS parked, zero fetches | pass |
 | AT7 | ICFS override, crafted widget blocked, coverage gap | pass |
 | AT8 | FRN merge, review queue, affiliated_with | pass |

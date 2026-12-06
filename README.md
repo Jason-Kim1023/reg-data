@@ -85,7 +85,7 @@ onboard(target)
   specs/fcc/*.yaml             ->  one of the templates (no generated per-source code)
        bulk_file               ULS pipe files, join-until-field-count
        rest_paged              ECFS filings JSON, filter-echo, GET only
-       document_harvest        docs.fcc.gov PDFs; filer uploads are not fetched
+       document_harvest        every attachment: GET, then browser_download; native, OCR, vision
        custom_plugin           ICFS fixture + recorded-widget allow-list
   fetch/guard.py               GET/HEAD, robots, no evasion, no crafted portal RPC
   ingest/canonical.py          bitemporal versions; recorded_at is never rewritten
@@ -106,7 +106,8 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 | AT2 | `test_at2_bitemporal_correction_and_overlap` | status change closes the belief; `recorded_at` kept; overlap rejected |
 | AT3 | `test_at3_backfill_resume` | stop at 4 rows, resume from `backfill_checkpoint`, no duplicate natural keys |
 | AT4 | `test_at4_*` | GET-only, 577-way aggregation reconcile within 0.5%, bogus ORDER filter fails echo, `DEMO_KEY` refused outside the mock |
-| AT5 | `test_at5_documents_markdown_rendition_and_pending_uploads` | Markdown within 2% of the probe, a locator on every chunk, `_Rcd` is a rendition, filer uploads not fetched |
+| AT5 | `test_at5_documents_markdown_rendition_and_attachment_coverage` | Markdown within 2% of the probe, a locator on every chunk, `_Rcd` is a rendition, filer uploads reported as `browser_download` |
+| AT11 | planned | Attachment coverage counts. Live E2E, not CI: at least 5 filer-upload PDFs downloaded through the browser and extracted |
 | AT6 | `test_at6_els_parked_zero_fetches` | `onboard(fcc.els)` is parked, zero fetches, spec file still `status: parked` |
 | AT7 | `test_at7_icfs_override_and_crafted_rpc_blocked` | robots override logged at ≤6/min, crafted widget/`table` blocked, coverage gap, SAT row mapped |
 | AT8 | `test_at8_entities_frn_merge_and_affiliates` | three SpaceX names, one FRN; name-only matches queued; Astranis is `affiliated_with`, never `same_as` |
@@ -129,7 +130,7 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 
 ## Open items
 
-- Re-test `www.fcc.gov/ecfs/document` and the ELS hosts from the production VM. A 403 stays a coverage gap; it is not evaded.
+- Implement the ECFS `browser_download` harvest (open the public filing page and use its Download link). Until that lands, filer uploads are a planned coverage gap, not a decision to skip them. A browser 403, challenge, CAPTCHA, or login wall stays a coverage gap and is not evaded. ELS stays parked; scripted GET and headless Chrome were both 403 there.
 - Register `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` stays mock-only.
 - Confirm headless Grok CLI flags, then implement `GrokCLIRunner` behind the same port.
 - Full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging, with `backfill_start` still human.

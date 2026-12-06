@@ -20,9 +20,9 @@ hard_rules:            # never promotable, in any profile
   - id: new_jurisdiction_pii
     when: "jurisdiction.data_protection_regime != 'none' and jurisdiction.first_source"
     decision: human
-  - id: egress_blocked           # Phase 3: Akamai 403 on apps.fcc.gov / www.fcc.gov from the box
+  - id: egress_blocked           # A 401/403 from the vm egress stops that path. A scripted 403 on a browser_download host is the first rung, not this block.
     when: "any(b.status in [401, 403] and b.egress == 'vm' for b in spec.access.observed_barriers)"
-    decision: block           # treated as access control: stop, flag, write a CoverageReport gap; never rotate IPs, spoof clients, or otherwise evade a WAF/403
+    decision: block           # stop, flag, write a CoverageReport gap; never rotate IPs, spoof clients, or otherwise evade. A browser 403, challenge, CAPTCHA, or login wall is the same stop.
   - id: no_crafted_internal_rpc  # Phase 3: ServiceNow widget RPC accepts arbitrary table/filter
     when: "spec.fetch.request uses internal endpoints with parameters the public UI never sends"
     decision: block           # never: no custom widget table/filter/fields, no Table API, no login

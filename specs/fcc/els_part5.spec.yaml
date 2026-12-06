@@ -31,6 +31,8 @@ access:
     - {host: fjallfoss.fcc.gov, status: 403, egress: box, observed_at: "2026-12-05"}
     - {host: apps2.fcc.gov, status: 403, egress: box, observed_at: "2026-12-05"}
     - {host: apps.fcc.gov, status: 200, egress: webfetch, observed_at: "2026-12-05T15:42-05:00", note: "RSS NewGrants, GetApplicationInfo and GenericSearch pages readable"}
+  document_hosts:
+    - {host: apps.fcc.gov, stance: blocked, note: "Exhibits and filing PDFs. 2026-12-05: scripted GET and headless Chrome were both Akamai 403, so the ladder stops. When this spec is unparked, try GET, then a UI-equivalent browser download. If the browser is still blocked, record a coverage gap. Never evade."}
 fetch:
   template: html_table
   mode: http

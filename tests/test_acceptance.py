@@ -214,7 +214,7 @@ def test_at4_demo_key_refused_outside_mock(monkeypatch):
     assert ecfs_api_key(load_settings()) == "DEMO_KEY"
 
 
-def test_at5_documents_markdown_rendition_and_pending_uploads(db):
+def test_at5_documents_markdown_rendition_and_attachment_coverage(db):
     probe = json.loads((SAMPLES / "extract_probe_results.json").read_text())
     settings = load_settings()
     result = onboard_target(db, "ecfs.docket.23-320", settings=settings, confirm_sample_backfill=True)
@@ -269,11 +269,26 @@ def test_at5_documents_markdown_rendition_and_pending_uploads(db):
     assert len(da_totals) == 2
     assert any(_within(n, expected["DA-25-613A1"]) for n in da_totals)
     assert any(_within(n, expected["DA-25-613A1-rcd"]) for n in da_totals)
-    uploads = scalar(db, "SELECT count(*) FROM raw.fetch WHERE url LIKE '%www.fcc.gov/ecfs/document%'")
-    assert int(uploads) == 0
     gaps = one(db, "SELECT gaps FROM quality.coverage_report WHERE scope_key = 'ecfs.docket.23-320'")
     blob = gaps["gaps"] if isinstance(gaps["gaps"], list) else json.loads(gaps["gaps"])
-    assert any(g.get("host") == "www.fcc.gov" and "access_pending" in g.get("why", "") for g in blob)
+    filer = next(g for g in blob if g.get("host") == "www.fcc.gov")
+    assert filer["stance"] == "browser_download"
+    assert filer["implementation"] == "planned"
+    assert "access_pending" not in filer["why"]
+    assert "not fetched" not in filer["why"]
+    counts = filer["attachments"]
+    assert set(counts) == {"total", "downloaded", "extracted", "ocr", "gaps"}
+    assert counts["total"] == counts["gaps"]
+    assert counts["total"] > 0
+    assert counts["downloaded"] == 0
+    assert counts["extracted"] == 0
+    spec_hosts = find_spec("ecfs.docket.23-320")["access"]["document_hosts"]
+    stance = next(
+        row["stance"]
+        for row in spec_hosts
+        if row["host"] == "www.fcc.gov" and row.get("path_prefix") == "/ecfs/document"
+    )
+    assert stance == "browser_download"
 
 
 def test_at6_els_parked_zero_fetches(db, monkeypatch):

@@ -35,6 +35,8 @@ access:
     - {host: fccprod.servicenowservices.com, status: 200, egress: box, observed_at: "2026-12-05", note: "portal pages render in headless Chrome; robots.txt = 'User-agent: * Disallow: /'"}
     - {host: fccprod.servicenowservices.com, status: 401, egress: box, observed_at: "2026-12-05", note: "/api/now/table/* and the UI's 'Export as CSV/Excel' list.do links need login. Not pursued"}
     - {host: api-prod.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:43-05:00", note: "attachment GET /icfs-attachment/exp/api/v1/<sys_id> returns the PDF anonymously with content-disposition filename; robots.txt 403"}
+  document_hosts:
+    - {host: api-prod.fcc.gov, path_prefix: /icfs-attachment/, stance: in_scope, note: "Exhibit PDFs. Plain GET under the UI-equivalent rate limit, then native text, OCR, and vision. A non-PDF exhibit is extracted where feasible; otherwise a coverage gap with a reason."}
 fetch:
   template: custom_plugin
   mode: browser
