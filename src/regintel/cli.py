@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     onboard.add_argument(
         "--approve-backfill",
         default=None,
-        help="recorded human approval approver=reason that unblocks full_history",
+        help="optional audit note approver=reason; full_history starts without it",
     )
 
     qa = sub.add_parser("qa", help="answer from document_text_chunk via FixtureRunner")

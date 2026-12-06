@@ -14,7 +14,7 @@ Stand up the modular monolith far enough that a single `onboard(target)` path ca
 4. Resolve exact-FRN parties automatically; queue name-only matches; record **affiliates as `affiliated_with`, never `same_as`**.
 5. Answer one cited question from `document_text_chunk` without fetching the original PDF.
 
-The dev mock uses `history_mode=sample`. Production later uses `full_history` for ULS and ECFS, and `reachable_plus_gap_report` for ICFS (and ELS, once un-parked). ELS is **out of this slice**.
+The dev mock uses `history_mode=sample`. Production onboarding always uses `full_history` for every source, including ICFS and (once un-parked) ELS, and captures every attachment as full text. A recent list is not a production scope. ELS stays parked until its host is reachable.
 
 ## Slice scope
 
@@ -106,9 +106,14 @@ AgentRunner.run(AgentRunRequest) -> AgentRunResult
 
 ## History and coverage
 
-- Mock: `sample` (checkpoint `sample_limit`).
-- Production: ULS and ECFS `full_history`; ICFS (and parked ELS) `reachable_plus_gap_report`.
-- Emit a `CoverageReport` (table `quality.coverage_report`) whenever the mode is `reachable_plus_gap_report`, or an attachment host is `blocked` or its harvest is not finished. For every source with attachments the report includes total, downloaded, extracted, OCR'd, and gaps with reasons.
+- Mock: `sample` (checkpoint `sample_limit`). CI only.
+- Production: `full_history` for every source, plus full-text attachment capture. Not a sample and not a recent list.
+- Emit a `CoverageReport` at the end of every production onboard. For every source with attachments the report includes total, downloaded, extracted, OCR'd, and gaps with reasons.
+- An onboard is done when that report exists, the loaded record count is compared to the source's reported total, and one completion report is written. There is no intermediate human check-in.
+- Pace at the published or legal limit. Where a source has no published limit, do not add a courtesy cap. Back off on 429 / Retry-After or other server pushback. Do not add keys or accounts to exceed a published limit; ask for a higher limit.
+- Retries, timeouts, restarts, resume, and pacing are automatic.
+- Human gates are only: a hard access block (CAPTCHA, login wall, or a 403/challenge to the browser itself), anything that spends money, and a large ontology change (a new or redefined shared concept). During the pilot a medium ontology extension gets one quick sign-off. Small source-specific attributes are automatic.
+- Follow-up, not built here: an always-on worker and a durable Postgres `SKIP LOCKED` queue that runs the whole onboard, browser harvest included, with no interactive session.
 - Document runs are resumable and idempotent. Checkpoint the attachment cursor. A re-run matches `doc.document_version` on raw sha256 and does not insert a second active markdown row for the same bytes.
 
 ## Acceptance tests

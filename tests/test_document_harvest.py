@@ -10,6 +10,8 @@ import yaml
 from regintel.connectors.document_harvest import decide_document_access, host_stance, refuse_evasion
 from regintel.connectors.spec_loader import find_spec
 from regintel.fetch.guard import EgressDenied
+from regintel.policy.loader import load_policy
+from regintel.workflow.gates import evaluate_gate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,3 +65,31 @@ def test_specs_use_harvest_modes():
     assert enum == ["in_scope", "browser_download", "access_pending", "blocked", "out_of_scope"]
     capture = schema["properties"]["provenance"]["properties"]["document_capture"]["enum"]
     assert "full_text_with_spans" in capture
+
+
+def test_standing_policy_onboards_without_asking():
+    policy = load_policy()
+    assert policy.history["production"] == "full_history"
+    assert policy.history["mock"] == "sample"
+    assert policy.history["attachment_capture"] == "full_text_with_spans"
+    assert policy.pace["no_self_imposed_cap"] is True
+    assert policy.pace["extra_keys_or_accounts"] == "forbidden"
+    assert policy.access_ladder["evade"] == "never"
+    assert policy.operations["human_check_ins"] == "none"
+    assert policy.definition_of_done["completion_report"] == "one"
+    assert policy.worker["queue"] == "postgres_skip_locked"
+    assert policy.worker["status"] == "planned"
+
+    assert evaluate_gate(policy, "backfill_start", {}).decision == "auto"
+    assert evaluate_gate(policy, "access_policy", {"fetch_mode": "browser"}).decision == "auto"
+    assert evaluate_gate(policy, "shadow_to_production", {}).decision == "auto"
+    medium = evaluate_gate(policy, "schema_change", {"change_size": "medium"})
+    assert medium.decision == "human_required"
+    assert medium.reason == "human_quick"
+    large = evaluate_gate(policy, "schema_change", {"change_size": "large"})
+    assert large.decision == "human_required"
+    assert large.policy_key == "hard_rules.large_schema_change"
+    vision = evaluate_gate(policy, "document_vision_fallback", {"spends_money": True})
+    assert vision.decision == "human_required"
+    assert vision.policy_key == "hard_rules.spends_money"
+    assert evaluate_gate(policy, "document_extract", {}).decision == "auto"

@@ -21,4 +21,16 @@ The slice is implemented on this branch. `pytest -q -m "not live"` — 16 passed
 | AT10 | 52-field LO is breaking drift, version not switched | pass |
 | smoke | `tests/smoke_test.sql` via psql | pass |
 
+## Standing policy (Jason, 2026-12-06)
+
+Encoded in `policy/autonomy_policy.yaml` (and `design/autonomy_policy.yaml`).
+
+- Production onboarding is `full_history` for every source, with full-text attachments. `sample` is CI only.
+- Pace at the published or legal limit. No courtesy cap where no limit is published. Back off on 429. Do not add keys to go faster.
+- The access ladder runs without a prompt. Stop only on a CAPTCHA, a login wall, or a 403/challenge to the browser.
+- Retries, timeouts, restarts, resume, and pacing are automatic.
+- A human is required for a hard access block, spend, or a large ontology change. A medium extension gets one pilot sign-off. Small source-specific attributes proceed.
+- Done means: records versus the source total, attachment coverage, a coverage report, and one completion report. No intermediate check-in.
+- Follow-up: an always-on worker on the Postgres `SKIP LOCKED` queue, browser harvest included, with no interactive session.
+
 Deviations and open items are in the README and the pull request.

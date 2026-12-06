@@ -1366,7 +1366,7 @@ def ingest_icfs_live(session, settings, platform, store, run_id, policy, transpo
             run_id=run_id,
             source_id=source_id,
             scope_key="icfs.sat",
-            history_mode="reachable_plus_gap_report" if settings.history_mode != "sample" else "sample",
+            history_mode="sample" if settings.history_mode == "sample" else "full_history",
             summary={"applications": len(written), "blocked": blocked, "shell": shell},
             gaps=gaps,
         )

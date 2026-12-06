@@ -175,7 +175,7 @@ A scripted GET of `https://www.fcc.gov/ecfs/document/<id>/<n>` is still HTTP 403
 1. ICFS: approved robots override (Jason, 2026-12-05) — slow logged UI-equivalent crawl only; no crafted widget queries, Table API, or login. Policy default remains respect; overrides are explicit.
 2. ELS / ECFS filer PDFs: re-test from the VM; if still 403, gap report, no evasion. Filer uploads are access-pending; docs.fcc.gov is in scope.
 3. ECFS key from secret/env; DEMO_KEY only in mock smoke tests.
-4. History: ULS/ECFS full_history in prod; ELS/ICFS reachable_plus_gap_report + CoverageReport.
+4. History: production onboarding is `full_history` for every source, with full-text attachments. A recent list is not the scope. What cannot be reached is a coverage gap.
 5. OCR (tesseract/ocrmypdf) in the VM/container image now.
 6. Affiliates stay separate, linked by affiliated_with, never merged.
 Scope: ELS parked, excluded from the mock / Phase 4 slice. Mock pilot = ULS microwave, ECFS 23-320, ICFS SAT.

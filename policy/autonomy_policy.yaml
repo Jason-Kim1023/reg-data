@@ -1,6 +1,8 @@
-# autonomy_policy.yaml — decides, per gate, whether the onboarding loop proceeds on its own (auto)
-# or parks the step in waiting_approval (human). Evaluated by workflow/gates.py at every gate.
-# Precedence: hard_rules > per-gate overrides (connector type, change size) > gate default.
+# autonomy_policy.yaml — standing decisions (Jason, 2026-12-06).
+# Onboarding a new source runs without asking. A human is in the loop only for a hard
+# access block, anything that spends money, or a large ontology change.
+# Precedence: hard_rules > per-gate overrides > gate default.
+# Evaluated by workflow/gates.py. The `when` strings are implemented by rule id, not eval.
 policy_version: "1.0.0"
 active_profile: pilot
 
@@ -26,6 +28,9 @@ hard_rules:            # never promotable, in any profile
   - id: no_crafted_internal_rpc  # Phase 3: ServiceNow widget RPC accepts arbitrary table/filter
     when: "spec.fetch.request uses internal endpoints with parameters the public UI never sends"
     decision: block           # never: no custom widget table/filter/fields, no Table API, no login
+  - id: spends_money             # paid API (vision, LLM) or any other metered spend
+    when: "step.spends_money == true"
+    decision: human           # not promotable. OCR on this box does not spend money and stays automatic.
 
 repair:
   max_repairs_per_stage: {pilot: 3, mature: 5}
@@ -37,32 +42,32 @@ repair:
 profiles:
   pilot:
     gates:
-      discovery_review:        {default: human}
-      access_policy:           {default: auto, overrides: {fetch_mode.browser: human}}
-      spec_acceptance:         {default: human, overrides: {connector.bulk_file: auto_if_validator_pass}}
-      schema_change:           {small: auto, medium: human_quick, large: human}
-      integration_package:     {default: auto_if_validator_pass, overrides: {template.custom_plugin: human}}
-      sandbox_to_shadow:       {default: auto_if_validator_pass}
-      shadow_to_production:    {default: human}
-      entity_merge:            {exact_identifier: auto, scored: human, llm_adjudicated: human}  # affiliates: affiliated_with only, never same_as
-      drift_reentry:           {info: auto, warn: auto, breaking: human}
-      document_extract:        {default: auto_if_validator_pass}
-      document_vision_fallback: {default: auto}   # hard pages only; every call is audited
-      backfill_start:          {default: human}   # confirm start of a full_history run; mode itself is not optional in prod
-    human_quick_sla_hours: 24          # medium change: one-click sign-off, reminder after SLA
-  mature:                               # example end-state after promotion, not the starting point
+      discovery_review:        {default: auto}
+      access_policy:           {default: auto}    # GET, then browser_download. No prompt.
+      spec_acceptance:         {default: auto_if_validator_pass}
+      schema_change:           {small: auto, medium: human_quick, large: human}  # medium: one sign-off in the pilot
+      integration_package:     {default: auto_if_validator_pass}
+      sandbox_to_shadow:       {default: auto}
+      shadow_to_production:    {default: auto}
+      entity_merge:            {exact_identifier: auto, scored: human, llm_adjudicated: human}  # does not pause the load; never auto same_as
+      drift_reentry:           {info: auto, warn: auto, breaking: human}  # do not switch the live version; not an onboard check-in
+      document_extract:        {default: auto}
+      document_vision_fallback: {default: human}  # spends money. Native text and local OCR do not.
+      backfill_start:          {default: auto}    # full history starts on its own
+    human_quick_sla_hours: 24          # medium ontology extension: one sign-off, then it proceeds
+  mature:
     gates:
-      discovery_review:        {default: auto_if_validator_pass}
-      access_policy:           {default: auto, overrides: {fetch_mode.browser: auto_if_validator_pass}}
+      discovery_review:        {default: auto}
+      access_policy:           {default: auto}
       spec_acceptance:         {default: auto_if_validator_pass}
       schema_change:           {small: auto, medium: auto_if_validator_pass, large: human}
-      integration_package:     {default: auto_if_validator_pass, overrides: {template.custom_plugin: human}}
-      sandbox_to_shadow:       {default: auto_if_validator_pass}
-      shadow_to_production:    {default: auto_if_validator_pass, overrides: {connector.browser: human_quick}}
+      integration_package:     {default: auto_if_validator_pass}
+      sandbox_to_shadow:       {default: auto}
+      shadow_to_production:    {default: auto}
       entity_merge:            {exact_identifier: auto, scored: auto_if_score_ge_0_97, llm_adjudicated: human}
-      drift_reentry:           {info: auto, warn: auto, breaking: auto_if_validator_pass}
-      document_extract:        {default: auto_if_validator_pass}
-      document_vision_fallback: {default: auto}
+      drift_reentry:           {info: auto, warn: auto, breaking: human}
+      document_extract:        {default: auto}
+      document_vision_fallback: {default: human}
       backfill_start:          {default: auto}
     human_quick_sla_hours: 8
 
@@ -83,12 +88,47 @@ robots:                # decided 5 Dec 2026: default is respect; an override is 
         allowed: "page views the public UI itself performs, plus exhibit downloads; replay of UI-issued widget calls only"
         denied: "custom table/filter/fields on the widget RPC; /api/now/table; login; CSV/Excel list.do exports"
 
-history:               # decided 5 Dec 2026
-  mock: sample           # small fixture / bounded slice; same workflow, sample_limit on the checkpoint
-  production:
-    official_archive: full_history                 # ULS microwave, ECFS 23-320
-    otherwise: reachable_plus_gap_report           # ELS, ICFS: load what is legitimately reachable; emit CoverageReport
-  coverage_report: required_when_gaps_or_reachable_mode
+history:               # Jason 2026-12-06. Production is never a sample or a recent list.
+  mock: sample           # CI and local fixtures only
+  production: full_history
+  attachment_capture: full_text_with_spans
+  coverage_report: required
+  not_production: [sample, recent_list]
+
+pace:                  # as fast as the published or legal limit. No courtesy cap below that.
+  rule: published_or_legal_limit
+  no_self_imposed_cap: true
+  on_429: honor_retry_after_or_backoff
+  on_server_pushback: back_off
+  extra_keys_or_accounts: forbidden
+  remedy_for_a_low_limit: request_a_higher_limit
+
+access_ladder:         # automatic. No human prompt between the steps.
+  steps: [get, browser_download]
+  stop_on: [captcha, login_wall, browser_403, browser_challenge]
+  evade: never
+
+operations:            # retries, timeouts, restarts, resume, and pacing are automatic
+  retries: auto
+  timeouts: auto
+  restarts: auto
+  resume: auto
+  pacing: auto
+  human_check_ins: none
+
+definition_of_done:
+  records: loaded_vs_source_reported_total
+  attachments: [total, downloaded, extracted, ocr, gaps_with_reasons]
+  coverage_report: required
+  completion_report: one
+  intermediate_human_check_ins: none
+
+worker:                # follow-up. Not built in this change.
+  status: planned
+  shape: always_on_worker
+  queue: postgres_skip_locked
+  runs: whole_onboard_including_browser_harvest
+  interactive_session: not_required
 
 
 promotion:             # human -> auto, per (gate, connector_type), measured from workflow.gate_metric

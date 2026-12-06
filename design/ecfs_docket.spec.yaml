@@ -42,7 +42,9 @@ fetch:
     params: {offset: offset, limit: limit}
     stop_when: "len(filing) == 0"
   parse: {format: json}
-  politeness: {max_requests_per_min: 60, max_concurrency: 2, min_delay_ms: 500, cache_ttl_seconds: 3600, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
+  # Published api.data.gov ceiling is 500 requests/hour for one registered key (one every 7.2s).
+  # That is the pace. It is not a slower courtesy cap, and a second key is not a way around it.
+  politeness: {max_requests_per_min: 8, max_concurrency: 1, min_delay_ms: 7200, cache_ttl_seconds: 3600, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
 update:
   style: date_window
   cadence: "hourly"

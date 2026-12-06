@@ -139,7 +139,7 @@ class OnboardRequest(Frozen):
     max_sources: int = Field(default=25, ge=1)                   # fan-out cap for jurisdiction/authority targets
     max_repairs_per_source: int = Field(default=3, ge=0, le=10)
     history_mode: Literal["sample", "full_history", "reachable_plus_gap_report", "from_environment"] = "from_environment"
-    # from_environment: mock -> sample; production -> full_history (official archives) or reachable_plus_gap_report
+    # from_environment: mock -> sample; production -> full_history for every source
     requested_by: str
     idempotency_key: str
 
@@ -627,7 +627,7 @@ class CoverageGap(Frozen):
 
 
 class CoverageReport(Frozen):
-    """History coverage + gap report. Required for reachable_plus_gap_report and whenever a host is access-pending or blocked."""
+    """Coverage report. Required at the end of every production onboard, with attachment counts and gap reasons."""
     source_key: str
     scope_key: str
     history_mode: Literal["sample", "full_history", "reachable_plus_gap_report"]
@@ -712,7 +712,12 @@ class AutonomyPolicy(BaseModel):
     repair: dict[str, Any]
     profiles: dict[str, Profile]
     robots: RobotsPolicy
-    history: dict[str, Any]                  # mock: sample; production official_archive vs otherwise
+    history: dict[str, Any]                  # mock: sample; production: full_history
+    pace: dict[str, Any]
+    access_ladder: dict[str, Any]
+    operations: dict[str, Any]
+    definition_of_done: dict[str, Any]
+    worker: dict[str, Any]
     promotion: dict[str, Any]
     demotion: dict[str, Any]
 

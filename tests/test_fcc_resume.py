@@ -121,8 +121,8 @@ def test_ecfs_429_honors_retry_after_and_logs_backoff(db, monkeypatch):
     headers = RATE_LIMIT["headers"]
     assert headers["x-ratelimit-limit"] == "500"
     assert parse_retry_after(headers) == 12
-    assert backoff_seconds(0, None) == 8.5
-    assert backoff_seconds(1, None) == 17.0
+    assert backoff_seconds(0, None) == 7.2
+    assert backoff_seconds(1, None) == 14.4
     assert backoff_seconds(2, 12) == 12
     waited: list[float] = []
     state = {"n": 0}

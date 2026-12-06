@@ -188,7 +188,7 @@ properties:
       reconcile_with_full: {type: string, description: "cron for periodic full reconcile"}
       backfill:
         type: object
-        description: "First-class onboarding stage: load history, then incremental. Mode comes from autonomy_policy history (mock: sample; production: full_history for official archives, reachable_plus_gap_report otherwise)."
+        description: "First-class onboarding stage: load full history, then incremental. Production is full_history for every source. sample is the CI fixture mode only. reachable_plus_gap_report remains a legal value for a host the ladder cannot finish; it is not a production scope."
         properties:
           order: {enum: [chronological, source_natural]}
           sample_limit: {type: integer, minimum: 1}
