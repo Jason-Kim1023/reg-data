@@ -110,11 +110,17 @@ regintel status
 
 Playwright runs inside the worker. A document job GETs first. On a refusal it opens the public page headless and uses the visible Download link. `REGINTEL_BROWSER_MODE=headless_then_headed` (the unit) tries headed Chromium next, on a private Xvfb the worker starts. `headless` (the code default) does not. Neither mode sets a user agent or hides automation. On the box network (2026-12-06) `www.fcc.gov/ecfs/document` returned Akamai 403 to plain GET, headless Playwright, and headed Playwright under Xvfb. The worker records that as a coverage gap for `REGINTEL_EGRESS` (the unit sets `vm`; the test box is `box`) in `registry.access_observation`. It does not imitate a desktop session. A CAPTCHA or a login wall still parks that job. A browser 403 on the VM network also opens one human gate, `gate:fcc_access_request`, for an FCC allowlist of a declared bot user-agent and IP.
 
+After `REGINTEL_BROWSER_403_STREAK` consecutive browser 403s for one host in a run (default 3), the worker stops GET and browser attempts for the remaining documents on that host. It writes one host-level `access_observation` and a coverage gap on each remaining document, with the same reason.
+
 `AGENT_RUNTIME=grok_cli` runs schema inference, page understanding, extraction fallback, ontology proposals, and the completion summary by spawning the Grok CLI. CI uses `fixture`. The argv contract, and the flags that are assumptions, are in `src/regintel/agents/runtime.py`. Each call writes `audit.agent_run` and `audit.llm_call`. The pilot vision gate still parks before a paid fallback (`spends_money`); the runtime is what runs when that gate is auto. A large ontology change is drafted through the runtime and then parked.
 
 The completion record is one `workflow.completion` row plus `onboard.complete`. `REGINTEL_NOTIFY_SINK` is `log` (stdout, which journald captures), `file` (`REGINTEL_NOTIFY_FILE`), `webhook` (`REGINTEL_NOTIFY_URL`), or `email` (`REGINTEL_NOTIFY_EMAIL`, `REGINTEL_SMTP_HOST`). It is not a chat.
 
-Pacing for a host is one `workflow.host_slot` row shared by every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. A 429 uses Retry-After. If the process dies, systemd starts it and the next claim reclaims an expired lease from Postgres. `status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records.
+Pacing for a host is one `workflow.host_slot` row shared by every worker. Every request to a paced host, including ECFS planning probes and retries, takes that slot, and the interval is measured from the response. Two requests to that host are never closer than the interval. A 429 pushes `next_allowed_at` out by Retry-After when that is longer than the interval, for every worker. ECFS uses the published 7.2s interval. A host with no published limit has no extra delay. If the process dies, systemd starts it and the next claim reclaims an expired lease from Postgres. A crashed holder can block its host for up to two minutes, which `release` replaces as soon as the response is recorded. `status` prints queue depth, claimed jobs, checkpoint progress, coverage gaps, and completion records.
+
+A filing cap stops between pages. The page that crosses the cap is stored in full, so the loaded count can exceed the cap by less than one page. That checkpoint is marked `capped` and is not the watermark a later full onboard resumes from. An uncapped finish is `completed`.
+
+The foreground worker removes `worker.pid` on SIGTERM.
 
 ### Test box
 

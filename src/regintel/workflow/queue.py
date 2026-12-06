@@ -268,13 +268,20 @@ def park_job(session: Session, job_id: int, step_id: UUID, policy_key: str, reas
     )
 
 
+# A crashed holder blocks the host only until this expires. release_host_slot
+# replaces it with the real interval as soon as the response is in.
+HOST_SLOT_HOLD_S = 120.0
+
+
 def reserve_host_slot(session: Session, host: str, min_interval_ms: int) -> datetime | None:
     """Shared pace for one host. None means this caller may send now.
 
-    The row is locked with FOR UPDATE so two workers cannot both pass the
-    same published interval. A wait does not consume a request slot.
+    The row is locked with FOR UPDATE so two workers cannot both pass.
+    A wait does not consume a slot. A grant holds the host until
+    release_host_slot runs after the response, so the interval is measured
+    from the response, not from the moment of reservation.
     """
-    interval = max(0, int(min_interval_ms))
+    interval_ms = max(0, int(min_interval_ms))
     exec_(
         session,
         """
@@ -283,7 +290,7 @@ def reserve_host_slot(session: Session, host: str, min_interval_ms: int) -> date
         ON CONFLICT (host) DO UPDATE SET min_interval_ms = EXCLUDED.min_interval_ms
         """,
         host=host,
-        ms=interval,
+        ms=interval_ms,
     )
     row = first(
         session,
@@ -297,6 +304,9 @@ def reserve_host_slot(session: Session, host: str, min_interval_ms: int) -> date
     )
     if row["waiting"]:
         return row["next_allowed_at"]
+    if interval_ms <= 0:
+        return None
+    hold = max(interval_ms / 1000.0, HOST_SLOT_HOLD_S)
     exec_(
         session,
         """
@@ -305,6 +315,38 @@ def reserve_host_slot(session: Session, host: str, min_interval_ms: int) -> date
          WHERE host = :host
         """,
         host=host,
-        seconds=interval / 1000.0,
+        seconds=hold,
     )
     return None
+
+
+def release_host_slot(
+    session: Session,
+    host: str,
+    min_interval_ms: int,
+    *,
+    retry_after_s: float | None = None,
+) -> None:
+    """Open the host again only after the interval, measured from now.
+
+    Call this after the response. A 429 passes Retry-After; the next request
+    from any worker waits the longer of the published interval and that value.
+    """
+    interval_s = max(0, int(min_interval_ms)) / 1000.0
+    extra = float(retry_after_s) if retry_after_s is not None and retry_after_s > 0 else 0.0
+    wait = max(interval_s, extra)
+    if wait <= 0:
+        return
+    exec_(
+        session,
+        """
+        INSERT INTO workflow.host_slot (host, min_interval_ms, next_allowed_at)
+        VALUES (:host, :ms, clock_timestamp() + make_interval(secs => :seconds))
+        ON CONFLICT (host) DO UPDATE
+           SET min_interval_ms = EXCLUDED.min_interval_ms,
+               next_allowed_at = clock_timestamp() + make_interval(secs => :seconds)
+        """,
+        host=host,
+        ms=max(0, int(min_interval_ms)),
+        seconds=wait,
+    )

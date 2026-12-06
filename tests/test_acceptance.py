@@ -517,7 +517,7 @@ def test_smoke_sql(engine):
     import conftest
 
     conftest.truncate(engine)
-    url = "postgresql://regintel:regintel@127.0.0.1:5432/regintel_test"
+    url = conftest.psql_dsn()
     completed = subprocess.run(
         ["psql", url, "-f", str(ROOT / "tests" / "smoke_test.sql")],
         check=False,

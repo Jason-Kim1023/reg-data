@@ -67,6 +67,7 @@ from regintel.workflow.queue import (
     merge_payload,
     park_job,
     reclaim_expired,
+    release_host_slot,
     release_job,
     reserve_host_slot,
     retry_job,
@@ -131,6 +132,31 @@ def _extraction_from_markdown(text: str) -> Extraction:
         ],
         quality_score=0.5,
         method="vision",
+    )
+
+
+def browser_attempt_result(notes: list[dict]) -> str:
+    """One document is `ok`, `blocked`, or `none`.
+
+    Headless and headed notes on the same document count once. A 2xx from
+    either attempt is a success.
+    """
+    blocked = False
+    for note in notes:
+        if str(note.get("mode")) != "browser":
+            continue
+        status = int(note.get("status") or 0)
+        if 200 <= status < 300:
+            return "ok"
+        if status in (401, 403):
+            blocked = True
+    return "blocked" if blocked else "none"
+
+
+def browser_403_gap_reason(host: str, streak: int) -> str:
+    return (
+        f"browser returned HTTP 403 for {host} {streak} times in a row in this run; "
+        "remaining documents on that host are coverage gaps"
     )
 
 
@@ -365,6 +391,7 @@ class Worker:
                 if cap is not None and scheduled >= int(cap):
                     stop = True
                     break
+                # The cap is page-granular: the page that crosses it is fetched whole.
                 page_payload = {
                     **payload,
                     "window_index": index,
@@ -427,11 +454,8 @@ class Worker:
 
     def handle_page(self, session: Session, job: dict) -> Outcome:
         payload = job["payload"]
-        host = payload.get("host") or "publicapi.fcc.gov"
-        wait = reserve_host_slot(session, host, int(payload.get("min_interval_ms") or 0))
-        session.commit()
-        if wait is not None:
-            return Outcome("defer", when=wait)
+        # The ECFS GET, including a 429 retry, takes the shared host slot inside
+        # ingest. Reserving here would start the interval before the request.
         specs = load_specs(self.settings.specs_dir)
         spec = find_spec(payload["scope_key"], specs)
         platform = seed_platform(session, specs)
@@ -454,11 +478,30 @@ class Worker:
         payload = job["payload"]
         url = str(payload["url"])
         host = payload.get("host") or host_of(url)
-        wait = reserve_host_slot(session, host, int(payload.get("min_interval_ms") or 0))
+        cooled = self._cooled_reason(session, job["run_id"], host)
+        if cooled:
+            return Outcome(
+                "done",
+                detail={"url": url, "host": host, "outcome": "gap", "reason": cooled},
+            )
+        interval_ms = int(payload.get("min_interval_ms") or 0)
+        wait = reserve_host_slot(session, host, interval_ms)
         session.commit()
         if wait is not None:
             return Outcome("defer", when=wait)
-        harvested = harvest_one(url, self.document_get, self.browser)
+        try:
+            harvested = harvest_one(url, self.document_get, self.browser)
+        except Exception:
+            release_host_slot(session, host, interval_ms)
+            session.commit()
+            raise
+        release_host_slot(
+            session,
+            host,
+            interval_ms,
+            retry_after_s=harvested.retry_after if harvested.action == "retry" else None,
+        )
+        session.commit()
         run = self._run(session, job["run_id"])
         for note in harvested.notes:
             mode = str(note["mode"])
@@ -473,9 +516,12 @@ class Worker:
                 note.get("challenge"),
             )
         detail = {"url": url, "host": host, "reason": harvested.reason}
+        body_ready = harvested.action == "store" and (harvested.body or b"").startswith(b"%PDF")
+        self._note_browser_streak(session, run, host, harvested.notes, stored=body_ready)
         if harvested.action == "retry":
+            floor = max(interval_ms / 1000.0, float(harvested.retry_after or 0))
             delay = harvested.retry_after if harvested.retry_after is not None else self.settings.worker_retry_s
-            return Outcome("retry", reason=harvested.reason, delay_s=delay, detail=detail)
+            return Outcome("retry", reason=harvested.reason, delay_s=max(delay, floor), detail=detail)
         if harvested.action == "park":
             detail["outcome"] = "parked"
             return Outcome(
@@ -742,6 +788,7 @@ class Worker:
         else:
             set_run(session, job["run_id"], state="COMPLETED", status="completed")
             request_status = "completed"
+        self._finish_checkpoint(session, job["run_id"], context)
         exec_(
             session,
             """
@@ -819,6 +866,65 @@ class Worker:
             audit(session, self.worker_id, "onboard.notify_failed", scope, {"error": str(exc)})
             return
         audit(session, self.worker_id, "onboard.notify", scope, {"sink": sink})
+
+    def _finish_checkpoint(self, session, run_id, context: dict) -> None:
+        """A finished run is not left `running`.
+
+        A filing cap stops between pages, so that checkpoint is `capped` and is
+        not the watermark a later full onboard resumes from. An uncapped finish
+        is `completed`.
+        """
+        capped = bool(context.get("capped"))
+        exec_(
+            session,
+            """
+            UPDATE workflow.backfill_checkpoint
+               SET status = :status,
+                   cursor = COALESCE(cursor, '{}'::jsonb) || CAST(:extra AS jsonb),
+                   updated_at = clock_timestamp()
+             WHERE run_id = :run
+               AND status = 'running'
+            """,
+            run=run_id,
+            status="capped" if capped else "completed",
+            extra=json.dumps({"phase": "done", "capped": capped}),
+        )
+
+    def _cooled_reason(self, session, run_id, host: str) -> str | None:
+        cooled = self._run(session, run_id)["context"].get("browser_403_cooled") or {}
+        reason = cooled.get(host)
+        return str(reason) if reason else None
+
+    def _note_browser_streak(self, session, run: dict, host: str, notes: list[dict], *, stored: bool) -> None:
+        limit = int(self.settings.browser_403_streak)
+        result = browser_attempt_result(notes)
+        if stored or result == "ok":
+            self._write_streak(session, run["run_id"], host, 0, reason=None)
+            return
+        if result != "blocked" or limit < 1:
+            return
+        context = self._run(session, run["run_id"])["context"]
+        streaks = dict(context.get("browser_403_streak") or {})
+        streak = int(streaks.get(host) or 0) + 1
+        reason = browser_403_gap_reason(host, streak) if streak >= limit else None
+        if reason:
+            self._observe(session, run["source_id"], f"https://{host}/", "cooldown", 403, None)
+        self._write_streak(session, run["run_id"], host, streak, reason=reason)
+
+    def _write_streak(self, session, run_id, host: str, streak: int, *, reason: str | None) -> None:
+        context = self._run(session, run_id)["context"]
+        streaks = dict(context.get("browser_403_streak") or {})
+        streaks[host] = streak
+        extra: dict[str, Any] = {"browser_403_streak": streaks}
+        if reason:
+            cooled = dict(context.get("browser_403_cooled") or {})
+            cooled[host] = reason
+            extra["browser_403_cooled"] = cooled
+        elif streak == 0 and host in dict(context.get("browser_403_cooled") or {}):
+            cooled = dict(context.get("browser_403_cooled") or {})
+            cooled.pop(host, None)
+            extra["browser_403_cooled"] = cooled
+        self._merge_context(session, run_id, extra)
 
     def _observe(self, session, source_id, url: str, mode: str, status: int, challenge: str | None) -> None:
         if challenge == "captcha":
@@ -946,7 +1052,11 @@ def enqueue_onboard(
     filing_cap: int | None = None,
     document_cap: int | None = None,
 ) -> dict:
-    """Queue one source onboard. The worker runs it. A second call resumes the same run."""
+    """Queue one source onboard. The worker runs it. A second call resumes the same run.
+
+    A filing cap stops between pages. The page that crosses the cap is stored
+    in full, so the loaded count can exceed the cap by less than one page.
+    """
     settings = settings or load_settings()
     specs = load_specs(settings.specs_dir)
     spec = find_spec(target, specs)

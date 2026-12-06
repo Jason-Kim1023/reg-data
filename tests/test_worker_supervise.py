@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -86,6 +88,31 @@ def test_unrelated_live_pid_is_not_treated_as_the_worker(tmp_path: Path):
         assert started["pid"] != os.getpid()
     finally:
         _stop(started["pid"])
+
+
+def test_sigterm_removes_the_pidfile(tmp_path: Path):
+    pidfile = tmp_path / "worker.pid"
+    code = (
+        "import time\n"
+        "from pathlib import Path\n"
+        "from regintel.runtime.supervise import adopt_pidfile\n"
+        f"adopt_pidfile(Path({str(pidfile)!r}))\n"
+        "time.sleep(30)\n"
+    )
+    process = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        for _ in range(50):
+            if read_pid(pidfile) == process.pid:
+                break
+            time.sleep(0.05)
+        assert read_pid(pidfile) == process.pid
+        process.send_signal(signal.SIGTERM)
+        process.wait(timeout=5)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+    assert read_pid(pidfile) is None
 
 
 def test_clear_pidfile_keeps_a_replacement(tmp_path: Path):

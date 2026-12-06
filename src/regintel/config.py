@@ -39,6 +39,7 @@ class Settings:
     grok_bin: str
     grok_model: str
     grok_timeout_s: int
+    browser_403_streak: int
 
     @property
     def fixture_mode(self) -> bool:
@@ -82,4 +83,5 @@ def load_settings() -> Settings:
         grok_bin=os.environ.get("REGINTEL_GROK_BIN", "grok"),
         grok_model=os.environ.get("REGINTEL_GROK_MODEL", "grok-4.6"),
         grok_timeout_s=max(1, int(os.environ.get("REGINTEL_GROK_TIMEOUT_S", "600"))),
+        browser_403_streak=int(os.environ.get("REGINTEL_BROWSER_403_STREAK", "3")),
     )

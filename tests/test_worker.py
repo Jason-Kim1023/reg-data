@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -18,7 +19,13 @@ from regintel.fetch.http import FetchResponse
 from regintel.runtime.platform import seed_platform
 from regintel.runtime.worker import Worker, enqueue_onboard, status_report
 from regintel.workflow.engine import create_request, create_run, enqueue_step
-from regintel.workflow.queue import claim_next, reclaim_expired, reserve_host_slot, retry_job
+from regintel.workflow.queue import (
+    claim_next,
+    reclaim_expired,
+    release_host_slot,
+    reserve_host_slot,
+    retry_job,
+)
 
 
 def _pdf(text: str | None) -> bytes:
@@ -122,7 +129,20 @@ def test_host_slot_is_shared_across_sessions(db, engine):
     try:
         waited = reserve_host_slot(other, "publicapi.fcc.gov", 60_000)
         assert waited is not None
-        assert waited > datetime.now(UTC) - timedelta(seconds=1)
+        assert waited > datetime.now(UTC) + timedelta(seconds=30)
+    finally:
+        other.close()
+
+
+def test_429_pushes_the_host_slot_out_for_every_worker(db, engine):
+    assert reserve_host_slot(db, "publicapi.fcc.gov", 7_200) is None
+    release_host_slot(db, "publicapi.fcc.gov", 7_200, retry_after_s=30)
+    db.commit()
+    other = Session(engine)
+    try:
+        waited = reserve_host_slot(other, "publicapi.fcc.gov", 7_200)
+        assert waited is not None
+        assert datetime.now(UTC) + timedelta(seconds=20) < waited < datetime.now(UTC) + timedelta(seconds=45)
     finally:
         other.close()
 
@@ -219,6 +239,14 @@ def test_worker_fans_out_pages_resumes_and_does_not_duplicate(db, monkeypatch):
     report = status_report(db)
     assert report["completions"]
     assert report["queue"].get("ready", 0) == 0
+    checkpoint = db.execute(
+        text("SELECT status, cursor FROM workflow.backfill_checkpoint")
+    ).mappings().one()
+    assert checkpoint["status"] == "capped"
+    cursor = checkpoint["cursor"]
+    if isinstance(cursor, str):
+        cursor = json.loads(cursor)
+    assert cursor.get("capped") is True
 
 
 def test_gates_park_without_stopping_the_sibling(db, monkeypatch):
@@ -363,3 +391,109 @@ def test_vm_browser_403_is_a_gap_and_one_allowlist_gate(db, monkeypatch):
         {"url": url},
     ).mappings().all()
     assert any(row["note"] == "network=vm; mode=headed; client=automated; spoof=no" for row in note)
+
+
+def test_ecfs_interval_holds_across_probes_pages_and_a_429(db, monkeypatch):
+    monkeypatch.setenv("FCC_API_DATA_GOV_KEY", "test-key-not-demo")
+    interval = 0.3
+    stamps: list[float] = []
+    page_tries = {"n": 0}
+
+    def transport(url: str) -> FetchResponse:
+        stamps.append(time.monotonic())
+        limit = url.split("limit=", 1)[-1].split("&", 1)[0]
+        if limit == "1":
+            return FetchResponse(
+                200,
+                {"total": "2", "content-type": "application/json"},
+                b'{"filing":[]}',
+                url,
+            )
+        page_tries["n"] += 1
+        if page_tries["n"] == 1:
+            return FetchResponse(429, {"retry-after": "0.05"}, b"", url)
+        body = json.dumps(
+            {
+                "filing": [
+                    _filing("100", "https://www.fcc.gov/ecfs/document/100/1"),
+                    _filing("200", "https://www.fcc.gov/ecfs/document/200/1"),
+                ]
+            }
+        ).encode()
+        return FetchResponse(200, {"total": "2", "content-type": "application/json"}, body, url)
+
+    settings = _settings(ecfs_min_interval_s=interval)
+    enqueue_onboard(db, "ecfs.docket.23-320", settings=settings, filing_cap=2, document_cap=0)
+    worker = Worker(settings, transport=transport, ocr=lambda path: None)
+    worker.run_until_idle(db, limit=20)
+    assert page_tries["n"] == 2
+    assert len(stamps) >= 3
+    gaps = [later - earlier for earlier, later in zip(stamps, stamps[1:])]
+    assert min(gaps) >= interval - 0.05
+
+
+def test_browser_403_streak_gaps_the_remaining_documents(db, monkeypatch):
+    monkeypatch.setenv("FCC_API_DATA_GOV_KEY", "test-key-not-demo")
+    settings = _settings(browser_403_streak=2)
+    specs = load_specs(settings.specs_dir)
+    platform = seed_platform(db, specs)
+    request_id = create_request(
+        db,
+        target_ref="fcc.ecfs/ecfs.docket.23-320",
+        idempotency_key="worker-cool",
+        history_mode="full_history",
+        requested_by="test",
+    )
+    run_id = create_run(
+        db,
+        request_id=request_id,
+        source_id=platform.sources["fcc.ecfs"],
+        scope_key="ecfs.docket.23-320",
+        idempotency_key="worker-cool-run",
+    )
+    calls = {"get": 0, "browser": 0}
+    for index in range(3):
+        url = f"https://www.fcc.gov/ecfs/document/{index}/1"
+        enqueue_step(
+            db,
+            run_id=run_id,
+            step_name=f"document:{index}",
+            queue="browser",
+            idempotency_key=f"{run_id}:document:{index}",
+            priority=50,
+            payload={"url": url, "scope_key": "ecfs.docket.23-320", "host": "www.fcc.gov", "min_interval_ms": 0},
+        )
+
+    def forbidden(url: str) -> FetchResponse:
+        calls["get"] += 1
+        return FetchResponse(403, {}, b"access denied", url)
+
+    def browser(url: str):
+        calls["browser"] += 1
+        return 403, b"access denied", None
+
+    worker = Worker(settings, document_get=forbidden, browser=browser, ocr=lambda path: None)
+    worker.run_until_idle(db, limit=10)
+    assert calls == {"get": 2, "browser": 2}
+    payloads = db.execute(
+        text(
+            """
+            SELECT j.payload
+              FROM workflow.job j
+              JOIN workflow.workflow_step s ON s.step_id = j.step_id
+             WHERE s.run_id = :run AND s.step_name LIKE 'document:%'
+            """
+        ),
+        {"run": run_id},
+    ).scalars().all()
+    reasons = []
+    for payload in payloads:
+        body = json.loads(payload) if isinstance(payload, str) else payload
+        assert body["outcome"] == "gap"
+        reasons.append(body["reason"])
+    assert sum("times in a row" in reason for reason in reasons) == 1
+    notes = [
+        row[0]
+        for row in db.execute(text("SELECT note FROM registry.access_observation")).all()
+    ]
+    assert sum("mode=cooldown" in note for note in notes) == 1

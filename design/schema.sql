@@ -404,7 +404,7 @@ CREATE TABLE workflow.backfill_checkpoint (         -- resumable full-history (p
   sample_limit          bigint,                          -- set in sample mode
   last_natural_key      text,
   last_source_timestamp timestamptz,
-  status                text NOT NULL DEFAULT 'running' CHECK (status IN ('running','paused','completed','failed')),
+  status                text NOT NULL DEFAULT 'running' CHECK (status IN ('running','paused','completed','failed','capped')),
   error                 text,
   started_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()

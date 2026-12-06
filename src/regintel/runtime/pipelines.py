@@ -720,6 +720,7 @@ def ingest_ecfs_live(
     )
     from regintel.fetch.http import httpx_transport, payload_byte_count
     from regintel.workflow.engine import audit, checkpoint_row, ensure_checkpoint, save_checkpoint
+    from regintel.workflow.queue import release_host_slot, reserve_host_slot
 
     sleeper = sleep or time.sleep
     clock = now or (lambda: datetime.now(UTC))
@@ -744,35 +745,64 @@ def ingest_ecfs_live(
     state = checkpoint_row(session, checkpoint_id)
     cursor = _cursor_dict(state.get("cursor"))
     records_done = int(state["records_done"] or 0)
-    last_request = {"t": None}
+    ecfs_host = "publicapi.fcc.gov"
+    interval_ms = int(round(interval * 1000)) if interval > 0 else 0
+    # A test sleeper may not move the database clock. Remember a deadline this
+    # caller already waited so the retry proceeds, while other workers still
+    # see next_allowed_at in the future.
+    paid_until: dict[str, datetime | None] = {"t": None}
 
-    def _pace() -> None:
-        if interval <= 0 or last_request["t"] is None:
-            return
-        wait = interval - (time.monotonic() - last_request["t"])
-        if wait > 0:
-            sleeper(wait)
+    def _await_slot() -> None:
+        while True:
+            wait_until = reserve_host_slot(session, ecfs_host, interval_ms)
+            session.commit()
+            if wait_until is None:
+                return
+            paid = paid_until["t"]
+            if paid is not None and wait_until <= paid:
+                return
+            remaining = (wait_until - datetime.now(UTC)).total_seconds()
+            if remaining > 0:
+                sleeper(remaining)
+            paid_until["t"] = wait_until
 
-    def _backoff(url: str, status: int, attempt: int, retry_after: float | None) -> None:
+    def _release_slot(attempt: int, status: int, retry_after: float | None, *, audit_backoff: bool) -> None:
         base = interval if interval > 0 else 0.0
-        seconds = backoff_seconds(attempt, retry_after, base=base)
-        audit(
+        seconds = max(base, backoff_seconds(attempt, retry_after, base=base))
+        release_host_slot(
             session,
-            "connector:ecfs",
-            "fetch.backoff",
-            _redact_url(url),
-            {"seconds": seconds, "status": status, "attempt": attempt, "retry_after": retry_after},
+            ecfs_host,
+            interval_ms,
+            retry_after_s=seconds if audit_backoff else None,
         )
-        if seconds > 0:
-            sleeper(seconds)
+        session.commit()
+        if audit_backoff:
+            audit(
+                session,
+                "connector:ecfs",
+                "fetch.backoff",
+                _redact_url(url_for_audit["url"]),
+                {
+                    "seconds": seconds,
+                    "status": status,
+                    "attempt": attempt,
+                    "retry_after": retry_after,
+                },
+            )
+
+    url_for_audit = {"url": ""}
 
     def _get(url: str):
         last_error: EcfsPageError | None = None
+        url_for_audit["url"] = url
         for attempt in range(4):
-            _pace()
+            _await_slot()
             check_request(policy, "GET", url)
-            response = transport(url)
-            last_request["t"] = time.monotonic()
+            try:
+                response = transport(url)
+            except Exception:
+                _release_slot(attempt, 0, None, audit_backoff=False)
+                raise
             log_fetch(
                 session,
                 source_id=source_id,
@@ -786,16 +816,19 @@ def ingest_ecfs_live(
             )
             if response.status == 429:
                 last_error = EcfsPageError("429", retryable=True)
-                _backoff(url, 429, attempt, parse_retry_after(response.headers))
+                _release_slot(attempt, 429, parse_retry_after(response.headers), audit_backoff=True)
                 continue
             try:
-                return decode_ecfs_response(response.status, response.headers, response.body)
+                decoded = decode_ecfs_response(response.status, response.headers, response.body)
             except EcfsPageError as exc:
                 last_error = exc
                 if exc.format_error or exc.parameter_error or not exc.retryable:
+                    _release_slot(attempt, response.status, None, audit_backoff=False)
                     raise
-                _backoff(url, response.status, attempt, None)
+                _release_slot(attempt, response.status, None, audit_backoff=True)
                 continue
+            _release_slot(attempt, response.status, None, audit_backoff=False)
+            return decoded
         raise last_error or EcfsPageError("ECFS request failed", retryable=True)
 
     def total_of(t0, t1) -> int:

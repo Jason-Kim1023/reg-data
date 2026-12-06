@@ -103,11 +103,25 @@ def clear_pidfile(path: Path, pid: int) -> None:
 
 
 def adopt_pidfile(path: Path) -> None:
-    """Record the current process and drop the file when it exits."""
+    """Record the current process and drop the file when it exits.
+
+    SIGTERM and SIGINT skip atexit, so the handler removes the pidfile before
+    the default action stops the process. A stale file would make `--ensure`
+    treat a dead worker as live until the pid was reused.
+    """
     import atexit
+    import signal
 
     write_pidfile(path, os.getpid())
     atexit.register(clear_pidfile, path, os.getpid())
+
+    def _handle(signum, _frame) -> None:
+        clear_pidfile(path, os.getpid())
+        signal.signal(signum, signal.SIG_DFL)
+        os.kill(os.getpid(), signum)
+
+    signal.signal(signal.SIGTERM, _handle)
+    signal.signal(signal.SIGINT, _handle)
 
 
 def worker_command(pidfile: Path, worker_id: str | None = None) -> list[str]:
