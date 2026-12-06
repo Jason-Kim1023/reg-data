@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from regintel.config import repo_root
 from regintel.runtime.supervise import (
     clear_pidfile,
     default_log,
@@ -45,8 +46,9 @@ def test_default_paths_are_persistent_workspace_files(monkeypatch):
     monkeypatch.delenv("REGINTEL_WORKER_LOG", raising=False)
     pidfile = default_pidfile()
     log_path = default_log()
-    assert pidfile == Path("/workspace/regintel/worker.pid")
-    assert log_path == Path("/workspace/regintel/worker.log")
+    root = Path("/workspace") if Path("/workspace").is_dir() else repo_root()
+    assert pidfile == root / "regintel" / "worker.pid"
+    assert log_path == root / "regintel" / "worker.log"
     forbidden = {"dist", "build", "out", "target", ".cache"}
     assert forbidden.isdisjoint(pidfile.parts)
     assert forbidden.isdisjoint(log_path.parts)
