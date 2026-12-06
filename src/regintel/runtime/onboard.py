@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
@@ -277,12 +278,32 @@ def onboard_target(
         id=run_id,
     )
     if existing and existing["status"] == "completed":
-        return OnboardResult(
-            target,
-            "completed",
-            str(run_id),
-            fetch_count(session, source_id),
-            {"resumed": "already_completed"},
+        # Fixture runs stay idempotent. A live onboard that already finished
+        # still has to fetch filings disseminated after the frozen window.
+        if not settings.live_http:
+            return OnboardResult(
+                target,
+                "completed",
+                str(run_id),
+                fetch_count(session, source_id),
+                {"resumed": "already_completed"},
+            )
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + uuid4().hex[:8]
+        request_id = create_request(
+            session,
+            target_ref=f"{source_key}/{scope_key}",
+            idempotency_key=f"onboard:{scope_key}:{settings.history_mode}:delta:{stamp}",
+            history_mode=settings.history_mode
+            if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
+            else "sample",
+            requested_by=settings.operator,
+        )
+        run_id = create_run(
+            session,
+            request_id=request_id,
+            source_id=source_id,
+            scope_key=scope_key,
+            idempotency_key=f"run:{scope_key}:{settings.history_mode}:delta:{stamp}",
         )
     if existing and existing["status"] == "parked":
         return OnboardResult(
@@ -427,6 +448,8 @@ def onboard_target(
         "UPDATE workflow.onboard_request SET status = 'completed', finished_at = now() WHERE request_id = :id",
         id=request_id,
     )
+    if settings.live_http:
+        session.commit()
     return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
 
 

@@ -346,8 +346,11 @@ def test_ecfs_cap_windows_and_bad_body():
     windows = split_windows(start, end, total_of)
     assert windows
     assert all(total <= 10_000 or (b - a) <= timedelta(seconds=1) for a, b, total in windows)
-    assert "[gte]" in date_window_param(start, end) and "[lt]" in date_window_param(start, end)
-    assert "[lte]" not in date_window_param(start, end)
+    param = date_window_param(start, end)
+    assert param.startswith("[gte]2024-01-01T00:00:00.000Z[lt]")
+    assert param.endswith(".000Z")
+    assert "T00:00:00[lt]" not in param
+    assert "[lte]" not in param
 
 
 def test_live_uls_ecfs_icfs_use_transport_not_golden(db, monkeypatch):
@@ -390,7 +393,9 @@ def test_live_uls_ecfs_icfs_use_transport_not_golden(db, monkeypatch):
             return FetchResponse(200, {"content-type": "text/html"}, html.encode(), url)
         raise AssertionError(url)
 
-    settings = replace(load_settings(), live_http=True, history_mode="sample", allow_demo_key=True)
+    settings = replace(
+        load_settings(), live_http=True, history_mode="sample", allow_demo_key=True, ecfs_min_interval_s=0
+    )
     uls = onboard_target(
         db, "uls.microwave", settings=settings, confirm_sample_backfill=True, transport=transport
     )

@@ -2,19 +2,110 @@
 
 from __future__ import annotations
 
+import html
 import re
+from datetime import UTC, datetime
 
-FILE_NUMBER_RE = re.compile(r"\b([A-Z]{3}-[A-Z0-9]{2,4}-\d{8}-\d{5})\b")
-FRN_RE = re.compile(r"ibfs_frn_summary&number=(\d{10})")
-CALL_RE = re.compile(r"ibfs_callsign_summary&number=([A-Za-z0-9]+)")
+# Modern SAT-LOA-20261119-00459 and legacy SAT-STA-INTR2001-00695.
+FILE_NUMBER_RE = re.compile(
+    r"\b([A-Z]{3}-[A-Z0-9]{2,4}-(?:[A-Z]{2,8}\d{4}|\d{8})-\d{5})\b"
+)
+FRN_RE = re.compile(r"ibfs_frn_summary&(?:amp;)?number=(\d{10})")
+CALL_RE = re.compile(r"ibfs_callsign_summary&(?:amp;)?number=([A-Za-z0-9]+)")
 SYS_RE = re.compile(r"sys_id=([0-9a-f]{32})")
 EXHIBIT_RE = re.compile(r"https://api-prod\.fcc\.gov/icfs-attachment/exp/api/v1/[0-9a-f]+")
 APPLICANT_MATTER_RE = re.compile(r"In the Matter of\s+(.+?)\s+Application\b", re.IGNORECASE | re.DOTALL)
 APPLICANT_LABEL_RE = re.compile(r"Applicant(?: Name)?:\s*(.+)")
+APPLICANT_INFO_RE = re.compile(
+    r"""ng-repeat="info in c\.data\.summary\.applicant_info[^"]*"[^>]*>\s*([^<]+?)(?:\s*<br\s*/?>|\s*</div>)""",
+    re.IGNORECASE,
+)
+_SKIP_APPLICANT_LINES = {"applicant", "applicant info", "applicant name", "frn(s)", "frn", "contact info"}
 
 
 def _clean(value: str) -> str:
-    return re.sub(r"\s+", " ", value).strip(" \t\r\n,")
+    return re.sub(r"\s+", " ", html.unescape(value)).strip(" \t\r\n,")
+
+
+def file_number_service(file_number: str) -> str:
+    return file_number.split("-", 1)[0].upper()
+
+
+def select_file_numbers(numbers: list[str], service: str = "SAT") -> tuple[list[str], dict[str, int]]:
+    """Keep one service. The public home lists mix SAT with SES, ITC, and SCL."""
+    kept: list[str] = []
+    counts: dict[str, int] = {}
+    wanted = service.upper()
+    for number in numbers:
+        svc = file_number_service(number)
+        counts[svc] = counts.get(svc, 0) + 1
+        if svc == wanted and number not in kept:
+            kept.append(number)
+    return kept, counts
+
+
+def received_from_file_number(file_number: str) -> datetime:
+    """Date embedded in a file number. Legacy INTR2001 has a year and no month."""
+    parts = file_number.split("-")
+    token = parts[2] if len(parts) >= 3 else ""
+    if re.fullmatch(r"\d{8}", token):
+        return datetime.strptime(token, "%Y%m%d").replace(tzinfo=UTC)
+    year = re.search(r"(?:19|20)\d{2}", token)
+    if year:
+        return datetime(int(year.group(0)), 1, 1, tzinfo=UTC)
+    return datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _html_lines(text: str) -> list[str]:
+    unescaped = html.unescape(text)
+    no_script = re.sub(r"<script[\s\S]*?</script>", " ", unescaped, flags=re.IGNORECASE)
+    no_style = re.sub(r"<style[\s\S]*?</style>", " ", no_script, flags=re.IGNORECASE)
+    broken = re.sub(r"<br\s*/?>", "\n", no_style, flags=re.IGNORECASE)
+    broken = re.sub(r"</(?:div|p|dt|dd|tr|li|h\d)>", "\n", broken, flags=re.IGNORECASE)
+    plain = re.sub(r"<[^>]+>", " ", broken)
+    lines = []
+    for line in plain.splitlines():
+        cleaned = _clean(line)
+        if cleaned:
+            lines.append(cleaned)
+    return lines
+
+
+def _applicant_from_rendered(text: str) -> str:
+    """Name from the public summary widget, then from the Applicant Info heading."""
+    for raw in APPLICANT_INFO_RE.findall(text):
+        name = _clean(raw)
+        if name and name.lower().rstrip(":") not in _SKIP_APPLICANT_LINES:
+            return name
+    lines = _html_lines(text)
+    for index, line in enumerate(lines):
+        if line.lower().rstrip(":") not in {"applicant info", "applicant", "applicant name"}:
+            continue
+        for nxt in lines[index + 1 : index + 8]:
+            key = nxt.lower().rstrip(":")
+            if key in _SKIP_APPLICANT_LINES or key.startswith("contact info"):
+                if key.startswith("contact"):
+                    break
+                continue
+            if re.fullmatch(r"\d{10}", nxt):
+                continue
+            return nxt
+        break
+    return ""
+
+
+def looks_like_js_shell(text: str) -> bool:
+    """True when the document is the unrendered ServiceNow shell.
+
+    A plain GET of the ICFS home page is that shell: about 187 KB of script and
+    no SAT file numbers. File numbers appear only after the public UI renders.
+    """
+    if FILE_NUMBER_RE.search(text):
+        return False
+    lowered = text.lower()
+    if "<script" not in lowered:
+        return False
+    return "servicenow" in lowered or "webpack" in lowered or "ng-app" in lowered or len(text) > 50_000
 
 
 def parse_icfs_page(text: str, url: str = "") -> dict:
@@ -33,6 +124,8 @@ def parse_icfs_page(text: str, url: str = "") -> dict:
         label = APPLICANT_LABEL_RE.search(text)
         if label:
             applicant = _clean(label.group(1))
+    if not applicant:
+        applicant = _applicant_from_rendered(text)
     exhibits = []
     for href in EXHIBIT_RE.findall(blob):
         if href not in exhibits:

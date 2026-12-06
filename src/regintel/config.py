@@ -24,6 +24,8 @@ class Settings:
     fixtures_dir: Path
     specs_dir: Path
     policy_path: Path
+    ecfs_min_interval_s: float
+    ecfs_commit_every: int
 
     @property
     def fixture_mode(self) -> bool:
@@ -52,4 +54,6 @@ def load_settings() -> Settings:
         fixtures_dir=Path(os.environ.get("REGINTEL_FIXTURES", str(root / "samples"))),
         specs_dir=Path(os.environ.get("REGINTEL_SPECS", str(root / "specs" / "fcc"))),
         policy_path=Path(os.environ.get("REGINTEL_POLICY", str(root / "policy" / "autonomy_policy.yaml"))),
+        ecfs_min_interval_s=float(os.environ.get("REGINTEL_ECFS_MIN_INTERVAL_S", "8.5")),
+        ecfs_commit_every=max(1, int(os.environ.get("REGINTEL_ECFS_COMMIT_EVERY", "2000"))),
     )

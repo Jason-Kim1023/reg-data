@@ -87,6 +87,63 @@ def insert_provenance(
     return pid
 
 
+def insert_source_record_ex(
+    session: Session,
+    *,
+    source_id: UUID,
+    ingest_run_id: UUID,
+    raw_sha: str,
+    locator: dict,
+    record_type: str,
+    natural_key: str,
+    raw: str,
+) -> tuple[int, bool]:
+    """Insert a source row. Return (source_record_id, created).
+
+    created=False means those bytes were already stored. source_record_id is the
+    existing row, never None, so a resume can still write provenance.
+    """
+    record_sha = sha256_text(raw)
+    existing = first(
+        session,
+        """
+        SELECT source_record_id FROM raw.source_record
+         WHERE source_id = :source AND record_type = :rtype AND natural_key = :key
+           AND record_sha256 = :sha
+         ORDER BY source_record_id
+         LIMIT 1
+        """,
+        source=source_id,
+        rtype=record_type,
+        key=natural_key,
+        sha=record_sha,
+    )
+    if existing:
+        return int(existing["source_record_id"]), False
+    return (
+        int(
+            scalar(
+                session,
+                """
+            INSERT INTO raw.source_record (
+                source_id, ingest_run_id, raw_sha256, locator, record_type, natural_key, record_sha256
+            ) VALUES (
+                :source, :run, :raw, CAST(:locator AS jsonb), :rtype, :key, :sha
+            ) RETURNING source_record_id
+            """,
+                source=source_id,
+                run=ingest_run_id,
+                raw=raw_sha,
+                locator=json.dumps(locator),
+                rtype=record_type,
+                key=natural_key,
+                sha=record_sha,
+            )
+        ),
+        True,
+    )
+
+
 def insert_source_record(
     session: Session,
     *,
@@ -98,41 +155,21 @@ def insert_source_record(
     natural_key: str,
     raw: str,
 ) -> int | None:
-    """Insert a source row. Return None when the same bytes were already stored (resume)."""
-    record_sha = sha256_text(raw)
-    existing = first(
+    """Insert a source row. Return None when the same bytes were already stored.
+
+    Callers that still need the row id on resume must use insert_source_record_ex.
+    """
+    record_id, created = insert_source_record_ex(
         session,
-        """
-        SELECT source_record_id FROM raw.source_record
-         WHERE source_id = :source AND record_type = :rtype AND natural_key = :key
-           AND record_sha256 = :sha
-        """,
-        source=source_id,
-        rtype=record_type,
-        key=natural_key,
-        sha=record_sha,
+        source_id=source_id,
+        ingest_run_id=ingest_run_id,
+        raw_sha=raw_sha,
+        locator=locator,
+        record_type=record_type,
+        natural_key=natural_key,
+        raw=raw,
     )
-    if existing:
-        return None
-    return int(
-        scalar(
-            session,
-            """
-            INSERT INTO raw.source_record (
-                source_id, ingest_run_id, raw_sha256, locator, record_type, natural_key, record_sha256
-            ) VALUES (
-                :source, :run, :raw, CAST(:locator AS jsonb), :rtype, :key, :sha
-            ) RETURNING source_record_id
-            """,
-            source=source_id,
-            run=ingest_run_id,
-            raw=raw_sha,
-            locator=json.dumps(locator),
-            rtype=record_type,
-            key=natural_key,
-            sha=record_sha,
-        )
-    )
+    return record_id if created else None
 
 
 def ensure_entity(

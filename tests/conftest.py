@@ -21,9 +21,21 @@ os.environ.setdefault(
 )
 
 
+def admin_dsn() -> str:
+    """Admin connection used to create the test database.
+
+    REGINTEL_ADMIN_DSN overrides the host and port. The default stays on
+    127.0.0.1:5432, which is the compose mapping.
+    """
+    return os.environ.get(
+        "REGINTEL_ADMIN_DSN",
+        "postgresql://regintel:regintel@127.0.0.1:5432/regintel",
+    )
+
+
 def _ensure_database() -> str:
     url = os.environ["DATABASE_URL"]
-    admin = "postgresql://regintel:regintel@127.0.0.1:5432/regintel"
+    admin = admin_dsn()
     with psycopg.connect(admin, autocommit=True) as conn:
         exists = conn.execute("SELECT 1 FROM pg_database WHERE datname = 'regintel_test'").fetchone()
         if not exists:
