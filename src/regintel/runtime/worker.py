@@ -33,10 +33,8 @@ from regintel.connectors.ecfs_paging import ECFS_PAGE_LIMIT, offsets_for_total
 from regintel.connectors.spec_loader import find_spec, is_parked, load_specs
 from regintel.db import all_, exec_, first, scalar, session_scope, settings_engine
 from regintel.extract.ocr import ocr_pdf
-from regintel.extract.office import suffix_for
 from regintel.extract.pdf import ChunkDraft, Extraction, PageText
-from regintel.extract.persist import store_pdf, supersede_text
-from regintel.extract.service import store_office_bytes
+from regintel.extract.persist import supersede_text
 from regintel.fetch.guard import host_of
 from regintel.fetch.http import httpx_transport
 from regintel.fetch.ledger import bind_download, plan_item, sha256_bytes
@@ -422,7 +420,9 @@ class Worker:
             record_planned_gap=False,
         )
         urls = list(result.get("attachment_urls") or [])
-        self._enqueue_documents(session, job["run_id"], urls, payload)
+        self._enqueue_documents(
+            session, job["run_id"], urls, payload, parents=result.get("attachment_parents") or {}
+        )
         reported = int(result.get("reported") or result.get("filings") or 0)
         self._merge_context(session, job["run_id"], {"source_reported": reported})
         source_id = platform.sources[spec["source"]["key"]]
@@ -465,7 +465,13 @@ class Worker:
             only_page=(int(payload["window_index"]), int(payload["offset"])),
             record_planned_gap=False,
         )
-        self._enqueue_documents(session, job["run_id"], list(result.get("attachment_urls") or []), payload)
+        self._enqueue_documents(
+            session,
+            job["run_id"],
+            list(result.get("attachment_urls") or []),
+            payload,
+            parents=result.get("attachment_parents") or {},
+        )
         return Outcome("done", detail={"filings": result.get("filings")})
 
     def handle_document(self, session: Session, job: dict) -> Outcome:
@@ -475,7 +481,7 @@ class Worker:
         cooled = self._cooled_reason(session, job["run_id"], host)
         if cooled:
             run = self._run(session, job["run_id"])
-            self._ledger(session, run, url, status="gap", reason=cooled)
+            self._ledger(session, run, url, status="gap", reason=cooled, parent_record_id=payload.get("parent_record_id"))
             return Outcome(
                 "done",
                 detail={"url": url, "host": host, "outcome": "gap", "reason": cooled},
@@ -525,7 +531,15 @@ class Worker:
             return Outcome("retry", reason=harvested.reason, delay_s=max(delay, floor), detail=detail)
         if harvested.action == "park":
             detail["outcome"] = "parked"
-            self._ledger(session, run, url, status="gap", method=download_method, reason=harvested.reason)
+            self._ledger(
+                session,
+                run,
+                url,
+                status="gap",
+                method=download_method,
+                reason=harvested.reason,
+                parent_record_id=payload.get("parent_record_id"),
+            )
             return Outcome(
                 "park",
                 reason=harvested.reason,
@@ -534,19 +548,37 @@ class Worker:
             )
         if harvested.action != "store" or not body:
             detail["outcome"] = "gap"
-            self._ledger(session, run, url, status="gap", method=download_method, reason=harvested.reason or "not_stored")
+            self._ledger(
+                session,
+                run,
+                url,
+                status="gap",
+                method=download_method,
+                reason=harvested.reason or "not_stored",
+                parent_record_id=payload.get("parent_record_id"),
+            )
             if vm_needs_allowlist(self.settings.egress, harvested.notes, stored=False):
                 self._enqueue_fcc_access_request(session, job["run_id"])
             return Outcome("done", detail=detail)
         if body.startswith(b"%PDF"):
-            version_id, method = self._store_attachment(session, run, url, body)
+            version_id, method = self._store_attachment(
+                session, run, url, body, parent_record_id=payload.get("parent_record_id")
+            )
         else:
-            version_id, method = self._store_office(session, run, url, body)
+            version_id, method = self._store_office(
+                session, run, url, body, parent_record_id=payload.get("parent_record_id")
+            )
         if version_id is None:
             detail["outcome"] = "gap"
             detail["reason"] = method if method not in {"", "gap"} else "attachment was not stored"
             self._ledger(
-                session, run, url, status="gap", method=download_method, reason=detail["reason"]
+                session,
+                run,
+                url,
+                status="gap",
+                method=download_method,
+                reason=detail["reason"],
+                parent_record_id=payload.get("parent_record_id"),
             )
             return Outcome("done", detail=detail)
         if method == "needs_vision":
@@ -564,6 +596,7 @@ class Worker:
                     method=download_method,
                     body=body,
                     version_id=version_id,
+                    parent_record_id=payload.get("parent_record_id"),
                 )
                 return Outcome("park", reason=gate.reason, policy_key=gate.policy_key, detail=detail)
             completion = self.agent.complete(
@@ -588,6 +621,7 @@ class Worker:
                     body=body,
                     version_id=version_id,
                     reason=detail["reason"],
+                    parent_record_id=payload.get("parent_record_id"),
                 )
                 return Outcome("done", detail=detail)
             supersede_text(
@@ -600,13 +634,27 @@ class Worker:
             detail["outcome"] = "stored"
             detail["method"] = "vision"
             self._ledger(
-                session, run, url, status="stored", method=download_method, body=body, version_id=version_id
+                session,
+                run,
+                url,
+                status="stored",
+                method=download_method,
+                body=body,
+                version_id=version_id,
+                parent_record_id=payload.get("parent_record_id"),
             )
             return Outcome("done", detail=detail)
         detail["outcome"] = "stored"
         detail["method"] = method
         self._ledger(
-            session, run, url, status="stored", method=download_method, body=body, version_id=version_id
+            session,
+            run,
+            url,
+            status="stored",
+            method=download_method,
+            body=body,
+            version_id=version_id,
+            parent_record_id=payload.get("parent_record_id"),
         )
         return Outcome("done", detail=detail)
 
@@ -621,6 +669,7 @@ class Worker:
         body: bytes | None = None,
         version_id: UUID | None = None,
         reason: str | None = None,
+        parent_record_id: int | None = None,
     ) -> None:
         bind_download(
             session,
@@ -631,71 +680,73 @@ class Worker:
             sha256=sha256_bytes(body) if status == "stored" and body else None,
             document_version_id=version_id,
             gap_reason=reason,
+            parent_record_id=parent_record_id,
         )
 
-    def _store_attachment(self, session, run, url: str, body: bytes) -> tuple[UUID | None, str]:
+    def _store_attachment(
+        self, session, run, url: str, body: bytes, parent_record_id: int | None = None
+    ) -> tuple[UUID | None, str]:
+        from regintel.ingest.documents import save_downloaded_body
+
+        saved = save_downloaded_body(
+            session,
+            self.settings,
+            source_id=run["source_id"],
+            scope_key=run["scope_key"],
+            url=url,
+            body=body,
+            parent_record_id=parent_record_id,
+            run_id=run["run_id"],
+            doc_kind="attachment",
+        )
+        if not saved.get("ok"):
+            return None, saved.get("reason") or "gap"
+        version_id = saved["document_version_id"]
+        active = first(
+            session,
+            """
+            SELECT char_count FROM doc.document_text
+             WHERE document_version_id = :version AND role = 'active'
+             ORDER BY created_at DESC
+             LIMIT 1
+            """,
+            version=version_id,
+        )
+        if active and int(active["char_count"] or 0) > 0:
+            return version_id, "native"
         handle = tempfile.NamedTemporaryFile(prefix="regintel-", suffix=".pdf", delete=False)
         path = Path(handle.name)
         handle.close()
         path.write_bytes(body)
         try:
-            version_id = store_pdf(
-                session,
-                store_for(self.settings),
-                source_id=run["source_id"],
-                path=path,
-                source_url=url,
-                title=_document_ref(url),
-                doc_kind="attachment",
-                scope_key=run["scope_key"],
-                run_id=run["run_id"],
-                source_document_ref=_document_ref(url),
-            )
-            if version_id is None:
-                return None, "gap"
-            active = first(
-                session,
-                """
-                SELECT char_count FROM doc.document_text
-                 WHERE document_version_id = :version AND role = 'active'
-                 ORDER BY created_at DESC
-                 LIMIT 1
-                """,
-                version=version_id,
-            )
-            if active and int(active["char_count"] or 0) > 0:
-                return version_id, "native"
             extracted = self.ocr(path)
-            if extracted is not None and extracted.native_char_count > 0:
-                supersede_text(session, version_id, extracted, method="ocr", extractor="tesseract")
-                return version_id, "ocr"
-            return version_id, "needs_vision"
         finally:
             path.unlink(missing_ok=True)
+        if extracted is not None and extracted.native_char_count > 0:
+            supersede_text(session, version_id, extracted, method="ocr", extractor="tesseract")
+            return version_id, "ocr"
+        return version_id, "needs_vision"
 
-    def _store_office(self, session, run, url: str, body: bytes) -> tuple[UUID | None, str]:
-        suffix = suffix_for(url, body)
-        handle = tempfile.NamedTemporaryFile(prefix="regintel-", suffix=suffix, delete=False)
-        path = Path(handle.name)
-        handle.close()
-        path.write_bytes(body)
-        try:
-            version_id, method = store_office_bytes(
-                session,
-                self.settings,
-                source_id=run["source_id"],
-                path=path,
-                source_url=url,
-                title=_document_ref(url),
-                scope_key=run["scope_key"],
-                run_id=run["run_id"],
-                source_document_ref=_document_ref(url),
-            )
-            if version_id is None:
-                return None, method or "gap"
-            return version_id, method
-        finally:
-            path.unlink(missing_ok=True)
+    def _store_office(
+        self, session, run, url: str, body: bytes, parent_record_id: int | None = None
+    ) -> tuple[UUID | None, str]:
+        from regintel.ingest.documents import save_downloaded_body
+
+        saved = save_downloaded_body(
+            session,
+            self.settings,
+            source_id=run["source_id"],
+            scope_key=run["scope_key"],
+            url=url,
+            body=body,
+            parent_record_id=parent_record_id,
+            run_id=run["run_id"],
+            doc_kind="attachment",
+            method="get",
+        )
+        if not saved.get("ok"):
+            return None, saved.get("reason") or "gap"
+        return saved["document_version_id"], "native"
 
     def handle_settle(self, session: Session, job: dict) -> Outcome:
         pending = int(
@@ -1033,7 +1084,9 @@ class Worker:
             note=observation_note(network, mode),
         )
 
-    def _enqueue_documents(self, session, run_id: UUID, urls: list[str], payload: dict) -> None:
+    def _enqueue_documents(
+        self, session, run_id: UUID, urls: list[str], payload: dict, parents: dict | None = None
+    ) -> None:
         cap = payload.get("document_cap")
         existing = int(
             scalar(
@@ -1062,13 +1115,19 @@ class Worker:
                     "scope_key": payload.get("scope_key"),
                     "host": host_of(url),
                     "min_interval_ms": int(payload.get("document_interval_ms") or 0),
+                    "parent_record_id": (parents or {}).get(url),
                 },
                 priority=50,
                 idempotency_key=key,
             )
             scope = payload.get("scope_key")
             if scope:
-                plan_item(session, scope_key=str(scope), url=url)
+                plan_item(
+                    session,
+                    scope_key=str(scope),
+                    url=url,
+                    parent_record_id=(parents or {}).get(url),
+                )
             if before is None:
                 existing += 1
 

@@ -140,6 +140,28 @@ properties:
       template: {enum: [bulk_file, rest_paged, html_table, document_harvest, custom_plugin]}
       mode: {enum: [http, browser]}
       home: {type: string}
+      record_url: {type: string}
+      natural_key: {type: string}
+      plugin:
+        type: object
+        additionalProperties: false
+        required: [module, parse, select, shell]
+        properties:
+          module: {type: string}
+          parse: {type: string}
+          select: {type: string}
+          shell: {type: string}
+      enumeration:
+        type: object
+        additionalProperties: false
+        properties:
+          strategy: {enum: [rendered_lists, follow_rendered_links]}
+          gap:
+            type: object
+            additionalProperties: false
+            properties:
+              what: {type: string}
+              why: {type: string}
       limits:
         type: object
         additionalProperties: false

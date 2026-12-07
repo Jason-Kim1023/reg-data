@@ -191,6 +191,7 @@ def _builtin_placeholders() -> set[str]:
     return {
         "secret",
         "day",
+        "base",
         "file_number",
         "offset",
         "limit",

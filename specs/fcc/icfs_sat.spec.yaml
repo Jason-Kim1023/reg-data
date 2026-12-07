@@ -60,6 +60,18 @@ fetch:
   template: custom_plugin
   mode: browser
   home: "https://fccprod.servicenowservices.com/icfs?id=ibfs_home"
+  record_url: "{base}?id=ibfs_application_summary&number={file_number}"
+  natural_key: "icfs:{file_number}"
+  plugin:
+    module: regintel.connectors.icfs_page
+    parse: parse_icfs_page
+    select: select_file_numbers
+    shell: looks_like_js_shell
+  enumeration:
+    strategy: follow_rendered_links
+    gap:
+      what: "{service} history the rendered public pages do not reach"
+      why: "Full history walks file numbers linked from rendered public pages. It does not craft a ServiceNow query. Numbers that never appear stay a gap."
   limits: {sample: 20, full: null}
   request:
     path: "?id=ibfs_application_summary&number={file_number}"

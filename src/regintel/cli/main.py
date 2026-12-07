@@ -554,7 +554,9 @@ def main(argv: list[str] | None = None) -> int:
                     payload = {"ok": False, "reason": "live_http_disabled", "plan": payload}
                 print(json.dumps(payload, indent=2))
                 return 0 if payload.get("ok") else 1
-            result = onboard_target(session, args.spec, settings=settings, confirm_sample_backfill=True)
+            result = onboard_target(
+                session, args.spec, settings=settings, confirm_sample_backfill=True, limit=args.limit
+            )
             payload = {"ok": result.status == "completed", "status": result.status, "detail": result.detail}
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload["ok"] else 1

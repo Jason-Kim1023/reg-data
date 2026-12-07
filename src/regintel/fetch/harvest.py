@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import tempfile
-from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from regintel.config import Settings
 from regintel.connectors.document_fetch import harvest_one
-from regintel.extract.office import suffix_for
 from regintel.fetch.ledger import bind_download, pending_items
-from regintel.ingest.documents import ingest_document_file
+from regintel.ingest.documents import save_downloaded_body
 from regintel.workflow.engine import audit
 
 
@@ -50,25 +47,21 @@ def run_harvest(
                 method=method,
                 gap_reason=harvested.reason or harvested.action,
                 filing_ref=item.get("filing_ref"),
+                parent_record_id=item.get("parent_record_id"),
             )
             gaps += 1
             continue
-        suffix = ".pdf" if body.startswith(b"%PDF") else suffix_for(url, body)
-        handle = tempfile.NamedTemporaryFile(prefix="regintel-", suffix=suffix, delete=False)
-        path = Path(handle.name)
-        handle.close()
-        path.write_bytes(body)
-        try:
-            result = ingest_document_file(
-                session,
-                settings,
-                item_id=str(item["harvest_item_id"]),
-                path=path,
-                source_id=source_id,
-                method=method,
-            )
-        finally:
-            path.unlink(missing_ok=True)
+        result = save_downloaded_body(
+            session,
+            settings,
+            source_id=source_id,
+            scope_key=scope_key,
+            url=url,
+            body=body,
+            parent_record_id=item.get("parent_record_id"),
+            filing_ref=item.get("filing_ref"),
+            method=method,
+        )
         if result.get("ok"):
             stored += 1
         else:

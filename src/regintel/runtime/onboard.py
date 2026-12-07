@@ -247,6 +247,7 @@ def onboard_target(
     stop_after: int | None = None,
     platform: PlatformIds | None = None,
     transport=None,
+    limit: int | None = None,
 ) -> OnboardResult:
     settings = settings or load_settings()
     policy = load_policy(settings.policy_path)
@@ -443,6 +444,7 @@ def onboard_target(
             run_id,
             icfs_fetch_policy(spec, recorded, approved=True),
             transport,
+            limit=limit,
         )
     else:
         raise KeyError(template)

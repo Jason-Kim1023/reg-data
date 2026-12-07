@@ -93,6 +93,7 @@ def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes) 
         natural_key=f"icfs:{file_number}",
         raw=file_number,
     )
+    parsed["_source_record_id"] = record_id
     if not created:
         return None
     prov = insert_provenance(
