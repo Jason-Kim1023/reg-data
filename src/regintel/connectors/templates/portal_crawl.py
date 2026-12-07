@@ -72,6 +72,7 @@ def profile_from_spec(spec: dict) -> PortalProfile:
     from urllib.parse import urlparse
 
     parse, select, shell, missing = _load_plugin(spec)
+    parse = _parse_with_discovery(parse, spec)
     service = str((spec.get("scope") or {}).get("filter", {}).get("subsystem") or "").upper()
     base = spec["access"]["base_url"].rstrip("/")
     home = spec["fetch"].get("home") or base
@@ -114,6 +115,20 @@ def profile_from_spec(spec: dict) -> PortalProfile:
             "host": host,
         },
     )
+
+
+def _parse_with_discovery(parse, spec: dict):
+    """Pass the spec's discover block so cells and JSON fields are record ids."""
+    from regintel.connectors.discover import discovery_rules
+
+    rules = discovery_rules(spec)
+    if not rules.get("pattern"):
+        return parse
+
+    def bound(text: str, url: str = "", inner=parse, discover=rules):
+        return inner(text, url, discover=discover)
+
+    return bound
 
 
 def _ready_selector(spec: dict) -> str | None:
