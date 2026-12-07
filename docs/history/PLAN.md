@@ -1,6 +1,8 @@
+> Frozen 2026-12-07. Planning history only. Current rules are `docs/ENGINEERING.md`, `docs/ARCHITECTURE.md`, and `AGENTS.md`.
+
 # Phase 4 plan
 
-Authoritative scope is `PHASE4_BRIEF.md`.
+Authoritative scope is `PHASE4_BRIEF.md` in this directory.
 
 ## Status
 

@@ -1,3 +1,5 @@
+> Frozen 2026-12-07. Research history only. The facts a session follows are `playbooks/sources/fcc.md`.
+
 # FCC pilot source research (Phase 1 input)
 Researched 2026-12-05 (America/New_York). Verified = observed directly this session (HTTP probe or fetched page). Unverified = inferred / not confirmed.
 

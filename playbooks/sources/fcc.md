@@ -1,0 +1,44 @@
+# FCC facts
+
+When to use this: any FCC source (ECFS, ICFS, ULS, ELS). Dated observations and the long Phase 1–3 notes are frozen in `docs/history/fcc_source_research.md`. This page is the current rule.
+
+## Inputs
+
+A source spec under `specs/fcc/` and `policy/autonomy_policy.yaml`. Published limits in the policy win over anything remembered from a previous run.
+
+## Hosts and how to reach them
+
+| Host | What it serves | Access |
+|---|---|---|
+| `publicapi.fcc.gov` | ECFS filings and proceedings JSON | Plain GET. Registered `FCC_API_DATA_GOV_KEY` from the environment. `DEMO_KEY` is for mocks only. |
+| `www.fcc.gov/ecfs/document` | Filer-upload attachments | `browser_download`: plain GET, then Playwright (headless, then headed under a private Xvfb). |
+| `docs.fcc.gov` | FCC-issued orders | Plain GET. In scope. |
+| `data.fcc.gov` | ULS bulk zips | Plain GET. No published rate limit, so no extra delay. |
+| `fccprod.servicenowservices.com` | ICFS public portal | UI-equivalent crawl only. Do not craft widget filters, call the Table API, or use CSV/Excel export (those returned 401). |
+| `api-prod.fcc.gov` | ICFS exhibit bytes | Plain GET of the attachment URL the public page shows. |
+| `apps.fcc.gov`, `apps2.fcc.gov`, `fjallfoss.fcc.gov` | ELS | Parked. Scripted GET and headless Chrome were both 403. Leave it blocked. |
+
+## Published pacing
+
+- **ECFS:** one request every 7.2 seconds. That is the api.data.gov ceiling of 500/hour for one key. Do not go faster, and do not add a slower courtesy delay.
+- **ICFS:** 6 requests a minute, and at least 10 seconds between requests. That is the approved robots override (Jason, 2026-12-05).
+- **ULS:** no published limit. Do not invent one.
+- On HTTP 429, wait for `Retry-After` when it is longer than the interval, then back off. Record the wait.
+
+## Per-network observations (dated)
+
+- **2026-12-05, box egress.** `data.fcc.gov`, `publicapi.fcc.gov`, `docs.fcc.gov`, and `api-prod.fcc.gov` returned 200. `www.fcc.gov`, `apps.fcc.gov`, and the ELS hosts returned Akamai 403 to scripted clients.
+- **2026-12-06, box egress.** `www.fcc.gov/ecfs/document` returned 403 to plain GET, headless Playwright, and headed Playwright under Xvfb. No client was spoofed. A hand-driven desktop Chrome session was served; that session is history only, not a harvest mode.
+- A 403 on one network says nothing about another. Record each result in `registry.access_observation` with `egress` set to the network (`box`, `vm`). The first step on the production VM is a re-test of a few 23-320 attachment URLs for egress `vm`. If that is also 403, open `gate:fcc_access_request` and stop. Do not evade.
+
+## Stop conditions
+
+Stop on a CAPTCHA, a login wall, or a browser 403 or challenge. Record the gap with the network and the time. Never rotate IPs, spoof a user agent, borrow cookies, imitate a person, or hide automation.
+
+## Lessons
+
+- **2026-12-05.** Unknown ECFS query parameters are silently ignored, so a filter must be checked against the rows that came back (filter echo). `q=` is full text and matches mentions, not only filers.
+- **2026-12-05.** ICFS list data comes from a ServiceNow widget that accepts a client-supplied table and filter. Replaying the request the public UI already made is allowed. Inventing a new filter is not (`no_crafted_internal_rpc`).
+- **2026-12-05.** ULS `counts` is physical lines, not records. Embedded newlines in free-text members (CP, SF, and others) must be joined before a row is counted.
+- **2026-12-06.** Matching a downloaded file to a filing afterwards by name or content put attachments on the wrong filings. Bind the URL to the bytes when GET or Playwright saves them.
+- **2026-12-06.** Astranis Projects USA LLC (ICFS FRN 0032990756) and Astranis Space Technologies Corp. (ECFS) are affiliates, not one party. Exact FRN merges are automatic. Name-only matches wait for review and are never `same_as`.
