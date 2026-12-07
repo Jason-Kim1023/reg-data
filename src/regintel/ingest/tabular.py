@@ -92,7 +92,9 @@ _SPECTRUM_FIELDS = {"freq_low_hz", "freq_high_hz", "valid_from"}
 _ASSET_FIELDS = {"asset_kind", "name", "valid_from"}
 
 
-def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict:
+def table_from_bytes(
+    body: bytes, spec: dict, *, content_type: str = "", file_entry: dict | None = None
+) -> dict:
     """Parse one CSV, or the first matching member of a zip. HTML is not a table.
 
     A spec may name parse.parser when the file is not a header row (a notice
@@ -103,7 +105,7 @@ def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict
         return {"ok": False, "rows": [], "reason": "empty_body", "content_type": media, "reported": 0}
     if _parser_name(spec) and not _looks_like_html(body) and "html" not in media:
         try:
-            rows = _parser_rows(body, spec)
+            rows = _parser_rows(body, spec, file_entry)
         except (KeyError, ValueError, UnicodeError) as exc:
             return {
                 "ok": False,
@@ -132,10 +134,10 @@ def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict
         }
     member = None
     payload = body
-    archive = _archive(spec)
+    archive = str((file_entry or {}).get("archive") or _archive(spec))
     if archive == "zip" or body[:2] == b"PK":
         try:
-            payload, member = _zip_member(body, spec)
+            payload, member = _zip_member(body, spec, file_entry)
         except (zipfile.BadZipFile, ValueError) as exc:
             return {
                 "ok": False,
@@ -202,7 +204,8 @@ def ingest_obtained_file(
     body = file_path.read_bytes()
     if not body:
         return {"ok": False, "reason": "empty_file", "records": 0, "path": str(file_path)}
-    parsed = table_from_bytes(body, spec)
+    entry = next((item for item in _file_entries(spec) if str(item.get("url") or "") == source_url), None)
+    parsed = table_from_bytes(body, spec, file_entry=entry)
     if not parsed.get("ok"):
         return {
             "ok": False,
@@ -274,24 +277,9 @@ def ingest_tabular(
             "gaps": gaps,
         }
 
-    body = loaded["body"]
-    digest, uri = store_for(settings).put(body, loaded.get("content_type") or "text/csv")
-    ensure_raw_object(session, digest, uri, len(body), loaded.get("content_type") or "text/csv")
-    if capture is not None:
-        capture = {**capture, "sha256": digest}
-    else:
-        log_fetch(
-            session,
-            source_id=source_id,
-            url=loaded["url"],
-            method="GET",
-            fetch_mode="http",
-            fetched_at=datetime.now(UTC),
-            sha=digest,
-            from_cache=not settings.live_http,
-            http_status=int(loaded.get("http_status") or 200),
-            byte_size=len(body),
-        )
+    parts = _stored_parts(session, settings, source_id, loaded, capture)
+    if capture is not None and parts:
+        capture = {**capture, "sha256": parts[0]["digest"]}
     cap = _cap(spec, settings, limit)
     mapping = spec.get("mapping") or {}
     natural = mapping.get("natural_key") or "{row}"
@@ -317,10 +305,12 @@ def ingest_tabular(
         raw = json.dumps(row, sort_keys=True, ensure_ascii=False)
         key = _fill(str(natural), row, params) or f"row:{index + 1}"
         stored_version = _stored_parser_version(session, source_id, record_type, key)
+        part = _part_at(parts, index)
+        digest = part["digest"]
         locator = {
-            "url": loaded["url"],
-            "row": index + 1,
-            "member": loaded.get("member"),
+            "url": part["url"],
+            "row": index + 1 - int(part["start"]),
+            "member": part.get("member"),
             "parser_version": parser_version,
         }
         if capture:
@@ -421,17 +411,49 @@ def ingest_tabular(
 
 
 def load_table(spec: dict, settings: Settings, *, transport=None) -> dict:
-    """Read the fixture file, or GET the spec's first file when live HTTP is on."""
-    if settings.live_http:
-        return _load_live(spec, transport)
-    return _load_fixture(spec, settings)
+    """Read every declared file, or GET each one when live HTTP is on.
+
+    One file returns the same shape as before. Several files are one row list,
+    and `parts` records which rows came from which bytes.
+    """
+    entries = _file_entries(spec)
+    if not entries:
+        if settings.live_http:
+            return {"ok": False, "rows": [], "reason": "missing_file_url", "reported": 0, "body": b"", "url": ""}
+        return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": ""}
+    loaded = [
+        _load_live_entry(spec, entry, transport) if settings.live_http else _load_fixture_entry(spec, settings, entry)
+        for entry in entries
+    ]
+    return _merge_loaded(loaded)
+
+
+def _file_entries(spec: dict) -> list[dict]:
+    files = (spec.get("fetch") or {}).get("files") or []
+    if files:
+        return [dict(item) for item in files]
+    rel = (spec.get("fixtures") or {}).get("file")
+    if rel:
+        return [{"role": "full", "url": "", "fixture": rel}]
+    return []
+
+
+def _fixture_rel(spec: dict, entry: dict) -> str:
+    return str(entry.get("fixture") or (spec.get("fixtures") or {}).get("file") or "")
 
 
 def _load_fixture(spec: dict, settings: Settings) -> dict:
-    rel = (spec.get("fixtures") or {}).get("file")
+    entries = _file_entries(spec)
+    if not entries:
+        return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": ""}
+    return _merge_loaded([_load_fixture_entry(spec, settings, entry) for entry in entries])
+
+
+def _load_fixture_entry(spec: dict, settings: Settings, entry: dict) -> dict:
+    rel = _fixture_rel(spec, entry)
     if not rel:
         return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": ""}
-    path = settings.fixtures_dir / str(rel)
+    path = settings.fixtures_dir / rel
     if not path.is_file():
         return {
             "ok": False,
@@ -442,18 +464,106 @@ def _load_fixture(spec: dict, settings: Settings) -> dict:
             "url": path.as_uri(),
         }
     body = path.read_bytes()
-    parsed = table_from_bytes(body, spec)
+    parsed = table_from_bytes(body, spec, file_entry=entry)
     parsed["body"] = body
-    parsed["url"] = path.as_uri()
+    parsed["url"] = str(entry.get("url") or path.as_uri())
     parsed["http_status"] = 200
     return parsed
 
 
 def _load_live(spec: dict, transport) -> dict:
-    files = (spec.get("fetch") or {}).get("files") or []
-    if not files:
+    entries = _file_entries(spec)
+    if not entries:
         return {"ok": False, "rows": [], "reason": "missing_file_url", "reported": 0, "body": b"", "url": ""}
-    url = str(files[0]["url"])
+    return _merge_loaded([_load_live_entry(spec, entry, transport) for entry in entries])
+
+
+def _stored_parts(session, settings: Settings, source_id: UUID, loaded: dict, capture: dict | None) -> list[dict]:
+    """Store each file once. A single-file load has one part covering every row."""
+    raw_parts = loaded.get("parts")
+    if not raw_parts:
+        raw_parts = [
+            {
+                "body": loaded.get("body") or b"",
+                "url": loaded.get("url") or "",
+                "content_type": loaded.get("content_type") or "",
+                "http_status": loaded.get("http_status"),
+                "member": loaded.get("member"),
+                "start": 0,
+                "end": len(loaded.get("rows") or []),
+            }
+        ]
+    stored: list[dict] = []
+    for part in raw_parts:
+        body = part.get("body") or b""
+        media = part.get("content_type") or "text/csv"
+        digest, uri = store_for(settings).put(body, media)
+        ensure_raw_object(session, digest, uri, len(body), media)
+        if capture is None:
+            log_fetch(
+                session,
+                source_id=source_id,
+                url=str(part.get("url") or ""),
+                method="GET",
+                fetch_mode="http",
+                fetched_at=datetime.now(UTC),
+                sha=digest,
+                from_cache=not settings.live_http,
+                http_status=int(part.get("http_status") or 200),
+                byte_size=len(body),
+            )
+        stored.append({**part, "digest": digest})
+    return stored
+
+
+def _part_at(parts: list[dict], index: int) -> dict:
+    for part in parts:
+        if int(part["start"]) <= index < int(part["end"]):
+            return part
+    return parts[-1]
+
+
+def _merge_loaded(loaded: list[dict]) -> dict:
+    """One file is returned as it was. A later failure discards earlier rows."""
+    if len(loaded) == 1:
+        return loaded[0]
+    failed = next((item for item in loaded if not item.get("ok")), None)
+    if failed is not None:
+        return failed
+    rows: list[dict] = []
+    parts: list[dict] = []
+    for item in loaded:
+        start = len(rows)
+        rows.extend(item.get("rows") or [])
+        parts.append(
+            {
+                "body": item.get("body") or b"",
+                "url": item.get("url") or "",
+                "content_type": item.get("content_type") or "",
+                "http_status": item.get("http_status"),
+                "member": item.get("member"),
+                "start": start,
+                "end": len(rows),
+            }
+        )
+    first = loaded[0]
+    return {
+        "ok": True,
+        "rows": rows,
+        "parts": parts,
+        "reported": len(rows),
+        "body": first.get("body") or b"",
+        "url": first.get("url") or "",
+        "content_type": first.get("content_type"),
+        "http_status": first.get("http_status") or 200,
+        "reason": None,
+    }
+
+
+def _load_live_entry(spec: dict, entry: dict, transport) -> dict:
+    url = str(entry.get("url") or "")
+    if not url:
+        return {"ok": False, "rows": [], "reason": "missing_file_url", "reported": 0, "body": b"", "url": ""}
     response = _get(url, transport)
     media = _header_type(response.headers, response.body or b"")
     if response.status == 429:
@@ -483,7 +593,7 @@ def _load_live(spec: dict, transport) -> dict:
             "http_status": response.status,
             "content_type": media,
         }
-    parsed = table_from_bytes(response.body or b"", spec, content_type=media)
+    parsed = table_from_bytes(response.body or b"", spec, content_type=media, file_entry=entry)
     parsed["body"] = response.body or b""
     parsed["url"] = url
     parsed["http_status"] = response.status
@@ -842,9 +952,9 @@ def _archive(spec: dict) -> str:
     return str(files[0].get("archive") or "none")
 
 
-def _zip_member(body: bytes, spec: dict) -> tuple[bytes, str]:
+def _zip_member(body: bytes, spec: dict, file_entry: dict | None = None) -> tuple[bytes, str]:
     files = (spec.get("fetch") or {}).get("files") or []
-    pattern = str(files[0].get("member_pattern") or "") if files else ""
+    pattern = str((file_entry or {}).get("member_pattern") or (files[0].get("member_pattern") if files else "") or "")
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         names = [name for name in archive.namelist() if not name.endswith("/")]
         if pattern:
@@ -1006,12 +1116,14 @@ def _parser_name(spec: dict) -> str:
     return str(((spec.get("fetch") or {}).get("parse") or {}).get("parser") or "")
 
 
-def _parser_rows(body: bytes, spec: dict) -> list[dict]:
+def _parser_rows(body: bytes, spec: dict, file_entry: dict | None = None) -> list[dict]:
     name = _parser_name(spec)
     if not _PARSER_NAME.fullmatch(name):
         raise ValueError(f"parser {name!r}")
     module = importlib.import_module(f"regintel.connectors.parsers.{name}")
-    record = str(((spec.get("records") or [{}])[0].get("name")) or "row")
+    record = str(
+        (file_entry or {}).get("record") or ((spec.get("records") or [{}])[0].get("name")) or "row"
+    )
     params = {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
     granted = str(((spec.get("provenance") or {}).get("timestamps") or {}).get("legal_effective_at") or "")
     rows = module.parse(

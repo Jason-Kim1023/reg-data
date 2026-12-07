@@ -1,9 +1,11 @@
-"""Ofcom award files that are not one pipe-delimited table.
+"""Ofcom award notices that are not one pipe-delimited table.
 
-Principal and assignment files are CSV. The regulation 121 notice is a PDF
-whose text is a three-column table: winner, frequencies, fee. One cell can
+A results notice is a table of winner, frequencies, and fee. One cell can
 hold several ranges. Each range becomes one spectrum block. The fee is the
-winner's total, not a price per block.
+winner's total, not a price per block. When a notice also prints a base
+price, the last amount is the licence fee. GHz and the word "to" are ranges.
+Bid and round files are parsed only when the spec names that record. They
+are not loaded as licence grants.
 """
 
 from __future__ import annotations
@@ -14,7 +16,8 @@ import re
 from typing import Any
 
 _RANGE = re.compile(
-    r"(\d{1,3}(?:,\d{3})+|\d{3,4})\s*[-–]\s*(\d{1,3}(?:,\d{3})+|\d{3,4})\s*MHz",
+    r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?:[-–]|to)\s*"
+    r"(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(GHz|MHz)",
     re.IGNORECASE,
 )
 _FEE = re.compile(r"£\s*([0-9][0-9,]*)")
@@ -112,11 +115,12 @@ def _markdown_licences(text: str, auction_id: str, granted_on: str) -> list[dict
             continue
         if set(cells[0].replace(":", "")) <= {"-", " "}:
             continue
-        if "£" not in cells[2]:
+        fee_cells = [cell for cell in cells if "£" in cell]
+        if not fee_cells:
             continue
-        fee_match = _FEE.search(cells[2])
-        ranges = _ranges(cells[1])
-        winner = cells[0].strip()
+        fee_match = _FEE.search(fee_cells[-1])
+        ranges = _ranges(" ".join(cells))
+        winner = _name_on_line(cells[0]) or cells[0].strip()
         if not fee_match or not ranges or not winner:
             continue
         found.append(
@@ -161,7 +165,9 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
         if ranges:
             bucket["ranges"].extend(ranges)
             bucket["frequencies"].append(line)
-        if fee and not bucket["fee"]:
+        if fee:
+            # The last amount on a winner is the licence fee when the notice
+            # also prints a base price. One fee stays that fee.
             bucket["fee"] = fee.group(1).replace(",", "")
     found: list[dict[str, Any]] = []
     for winner in order:
@@ -183,22 +189,20 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
 
 def _licence(
     winner: str,
-    ranges: list[tuple[int, int]],
+    ranges: list[tuple[int, int, str]],
     fee: str,
     frequencies: str,
     auction_id: str,
     granted_on: str,
 ) -> dict[str, Any]:
     blocks = []
-    for low, high in ranges:
-        low_hz = low * 1_000_000
-        high_hz = high * 1_000_000
+    for low_hz, high_hz, label in ranges:
         blocks.append(
             {
                 "block_key": f"{auction_id}:{winner}:{low_hz}:{high_hz}",
                 "freq_low_hz": str(low_hz),
                 "freq_high_hz": str(high_hz),
-                "label": f"{low}-{high} MHz",
+                "label": label,
             }
         )
     return {
@@ -232,10 +236,16 @@ def _flat_blocks(licences: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
-def _ranges(text: str) -> list[tuple[int, int]]:
-    found: list[tuple[int, int]] = []
-    for low, high in _RANGE.findall(text):
-        found.append((int(low.replace(",", "")), int(high.replace(",", ""))))
+def _ranges(text: str) -> list[tuple[int, int, str]]:
+    """Hertz bounds and the label as printed. GHz and `to` are the same range."""
+    from decimal import Decimal
+
+    found: list[tuple[int, int, str]] = []
+    for low, high, unit in _RANGE.findall(text):
+        scale = Decimal("1000000000") if unit.lower() == "ghz" else Decimal("1000000")
+        low_hz = int((Decimal(low.replace(",", "")) * scale).to_integral_value())
+        high_hz = int((Decimal(high.replace(",", "")) * scale).to_integral_value())
+        found.append((low_hz, high_hz, f"{low.replace(',', '')}-{high.replace(',', '')} {unit}"))
     return found
 
 
@@ -246,12 +256,12 @@ def _name_on_line(line: str) -> str:
     name = _RANGE.sub(" ", line)
     name = _FEE.sub(" ", name)
     name = re.sub(r"\band\b", " ", name, flags=re.IGNORECASE)
-    name = re.sub(r"\bMHz\b", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\b(?:MHz|GHz|to)\b", " ", name, flags=re.IGNORECASE)
     name = re.sub(r"\s+", " ", name).strip(" -–|,")
     if not name or not re.search(r"[A-Za-z]", name):
         return ""
     letters = re.sub(r"[^A-Za-z]", "", name)
-    if letters.lower() in {"and", "mhz"}:
+    if letters.lower() in {"and", "mhz", "ghz", "to"}:
         return ""
     return name
 

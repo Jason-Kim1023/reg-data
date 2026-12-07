@@ -6,7 +6,7 @@ A pipe-delimited file whose columns are positions stays on `bulk_file`. This pla
 
 ## Inputs
 
-A spec with `fetch.template: tabular_file`. `fetch.files` has the URL. `archive: zip` and `member_pattern` pick the member. `fetch.parse.delimiter` defaults to a comma. `fetch.parse.attachment_columns` lists columns whose values are attachment URLs. Those URLs are planned on `workflow.harvest_item` with the row's `parent_record_id`. `regintel harvest run` downloads them.
+A spec with `fetch.template: tabular_file`. `fetch.files` is the list of URLs. One file is the usual case. Several files are stored separately and their rows are one table; each row's locator keeps that file's URL. `parameters.<name>.cases` replaces `fetch.files` for one parameter value and turns the case's other strings into `{placeholders}`. A new value with the same parser and mapping is another case. `archive: zip` and `member_pattern` pick the member. `files[].record` selects the parser record. `files[].fixture` is the offline file. `fetch.parse.delimiter` defaults to a comma. `fetch.parse.attachment_columns` lists columns whose values are attachment URLs. Those URLs are planned on `workflow.harvest_item` with the row's `parent_record_id`. `regintel harvest run` downloads them.
 
 `fetch.parse.parser` names a module under `connectors/parsers/` when the file is not a header row. The module's `parse(record, text, context)` returns the rows. The mapping is still the spec's. Ofcom's regulation 121 notice uses this. See `playbooks/sources/ofcom.md`.
 
@@ -19,7 +19,7 @@ A spec with `fetch.template: tabular_file`. `fetch.files` has the URL. `archive:
 ## Steps
 
 1. `regintel spec validate '<source>:<params>'`. Check: `ok` is true.
-2. `regintel spec probe '<source>:<params>'`. With `REGINTEL_LIVE_HTTP=0` this reads `fixtures.file` and reports `reported_total` and `field_names`. With `REGINTEL_LIVE_HTTP=1` it GETs the file URL once. Check: `content_type` is the file, or `reason` is `unexpected_media` when the URL returns HTML. Do not POST, do not set a user agent, and do not retry a 403.
+2. `regintel spec probe '<source>:<params>'`. With `REGINTEL_LIVE_HTTP=0` this reads each `files[].fixture`, or `fixtures.file` when a file has none, and reports `reported_total` and `field_names`. With `REGINTEL_LIVE_HTTP=1` it GETs each file URL once. Check: `content_type` is the file, or `reason` is `unexpected_media` when the URL returns HTML. Do not POST, do not set a user agent, and do not retry a 403.
 3. `REGINTEL_HISTORY_MODE=full_history regintel onboard '<source>:<params>'`. Check: `raw.source_record` has one row per file row, canonical concepts match the mapping, and attachment URLs are `planned` with a parent.
 4. `regintel coverage`. Check: `records_loaded` against `records_reported` for that scope.
 

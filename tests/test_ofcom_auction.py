@@ -144,6 +144,33 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
     assert {row.price_amount for row in fcc} == {Decimal("11000"), Decimal("14450")}
     assert {row.net_license_price for row in fcc} == {"11000", "14450"}
     assert {row.freq_low_hz for row in fcc} == {None}
+
+    for target, blocks in (
+        ("ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013", 16),
+        ("ofcom.spectrum_auction:auction=mmwave-2025", 6),
+    ):
+        loaded = onboard_target(db, target, settings=settings, confirm_sample_backfill=True)
+        assert loaded.status == "completed", loaded.detail
+        assert loaded.detail["records"] == blocks
+    again = db.execute(
+        text(
+            """
+            SELECT auction_id, winner_name, price_amount, freq_low_hz
+              FROM canonical.spectrum_auction_award
+             WHERE auction_id IN ('800mhz-2.6ghz-2013', 'mmwave-2025')
+            """
+        )
+    ).all()
+    assert sum(1 for row in again if row.auction_id == "800mhz-2.6ghz-2013") == 16
+    assert sum(1 for row in again if row.auction_id == "mmwave-2025") == 6
+    ee = [row for row in again if row.winner_name == "Everything Everywhere Limited"]
+    assert len(ee) == 4
+    assert {row.price_amount for row in ee} == {Decimal("588876000")}
+    assert 796_000_000 in {int(row.freq_low_hz) for row in ee}
+    bt = [row for row in again if row.winner_name.startswith("British Telecommunications")]
+    assert len(bt) == 2
+    assert {row.price_amount for row in bt} == {Decimal("13000000")}
+    assert {int(row.freq_low_hz) for row in bt} == {26_700_000_000, 41_500_000_000}
     assert sum(row.price_for_total or 0 for row in fcc) == sum(row.price_amount for row in fcc)
 
     ofcom_rows = [row for row in rows if row.auction_id == "700mhz-2021"]

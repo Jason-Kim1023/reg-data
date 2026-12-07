@@ -32,6 +32,42 @@ def test_principal_and_assignment_counts_match_the_captured_files():
     assert len(redacted) == 9
 
 
+def test_each_award_case_names_its_results_file():
+    from regintel.connectors.spec_loader import find_spec
+
+    four_g = find_spec("ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013")
+    assert four_g["fetch"]["files"][0]["url"].endswith("4g-final-results.pdf?v=334392")
+    assert four_g["_params"]["granted_on"] == "2013-03-01"
+    try:
+        find_spec("ofcom.spectrum_auction:auction=not-an-award")
+    except KeyError as exc:
+        assert "not-an-award" in str(exc)
+    else:
+        raise AssertionError("unknown auction id")
+
+
+def test_two_result_files_load_as_one_table():
+    from regintel.config import load_settings
+    from regintel.connectors.spec_loader import find_spec
+    from regintel.ingest.tabular import load_table
+
+    spec = find_spec("ofcom.spectrum_auction:auction=700mhz-2021")
+    spec["fetch"]["files"] = [
+        spec["fetch"]["files"][0],
+        {
+            "role": "full",
+            "url": "https://example.test/second.pdf",
+            "fixture": "ofcom/mmwave-2025/regulation-120-results.md",
+            "record": "licence_block",
+        },
+    ]
+    loaded = load_table(spec, load_settings())
+    assert loaded["ok"] is True, loaded
+    assert loaded["reported"] == 16
+    assert [part["end"] - part["start"] for part in loaded["parts"]] == [10, 6]
+    assert loaded["parts"][1]["url"] == "https://example.test/second.pdf"
+
+
 def test_notice_flattens_to_one_row_per_range():
     rows = parse("licence_block", (FIXTURE / "notice-reg-121.md").read_text(encoding="utf-8"), CONTEXT)
     assert len(rows) == 10
@@ -86,6 +122,32 @@ def test_pdf_reading_order_keeps_ranges_with_the_bidder_who_paid():
     assert "3760-3800 MHz" in by_winner["Telefónica UK Limited"]
     assert by_winner["Vodafone Limited"] == {"3720-3760 MHz"}
     assert "738-758 MHz" not in by_winner["Hutchison 3G UK Limited"]
+
+
+def test_ghz_and_to_are_ranges():
+    text = """
+    | British Telecommunications Public Limited Company | 26.7-27.5 GHz 41.5-42.5 GHz | £13,000,000 |
+    | Telefonica UK Limited | 25.1 to 25.9 GHz | £13,000,000 |
+    """
+    rows = parse("licence_block", text, {"auction_id": "mmwave-2025", "granted_on": "2025-10-24"})
+    assert len(rows) == 3
+    bt = [row for row in rows if row["winner"].startswith("British Telecommunications")]
+    assert bt[0]["freq_low_hz"] == "26700000000"
+    assert bt[0]["freq_high_hz"] == "27500000000"
+    assert bt[0]["fee_gbp"] == "13000000"
+    assert rows[-1]["freq_low_hz"] == "25100000000"
+
+
+def test_the_last_fee_on_a_winner_is_the_licence_fee():
+    text = """
+    Vodafone Limited
+    801 to 811 MHz
+    £790,761,000
+    £802,860,143
+    """
+    rows = parse("licence", text, {"auction_id": "800mhz-2.6ghz-2013", "granted_on": "2013-03-01"})
+    assert rows[0]["fee_gbp"] == "802860143"
+    assert rows[0]["blocks"][0]["freq_low_hz"] == "801000000"
 
 
 def test_plaintext_notice_uses_the_same_ranges():
