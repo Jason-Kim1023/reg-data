@@ -27,19 +27,30 @@ fixtures:
       root: repo
 import:
   empty_is_gap: true
+  batch_size: 50
   records:
     format: json
     glob: "filings/*.json"
     list_key: filing
     natural_key: "ecfs:{id_submission}"
     record_type: filing
+    map: {module: regintel.runtime.ecfs_ingest, function: map_ecfs_filing}
   attachments:
     manifest: "attachments.json"
     url_field: url
     path_field: path
     parent_field: parent
+    glob: "attachments/*"
   parent_url_regex: "/ecfs/document/(?P<ref>[0-9]+)"
   parent_natural_key: "ecfs:{ref}"
+  parent_resolution:
+    list_key: filing
+    id_field: id_submission
+    natural_key: "ecfs:{id_submission}"
+    url_fields: ["documents.src"]
+    scope_field: proceedings.name
+    scope_value: "{docket}"
+    record_type: filing
 scope:
   key: "ecfs.docket.{docket}"
   description: "Filings, proceeding metadata, and attachments for WC docket 23-320 (Safeguarding and Securing the Open Internet). Pilot set for document_extract, together with ICFS SAT exhibits."

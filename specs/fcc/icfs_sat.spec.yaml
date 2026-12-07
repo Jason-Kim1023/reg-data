@@ -16,14 +16,29 @@ fixtures:
     - {service: sat}
 import:
   empty_is_gap: true
+  batch_size: 50
+  scope_natural_key_prefix: "icfs:{service}-"
   records:
-    format: html
-    glob: "applications/*/page.html"
-    natural_key: "icfs:{parent_dir}"
-    record_type: application
+    - format: json_capture
+      glob: "apps/*.json"
+      record_type: application
+      parser: {module: regintel.connectors.icfs_page, function: parse_icfs_capture}
+      map: {module: regintel.runtime.icfs_ingest, function: map_icfs_capture}
+    - format: html
+      glob: "applications/*/page.html"
+      record_type: application
+      natural_key: "icfs:{parent_dir}"
+      parser: {module: regintel.connectors.icfs_page, function: parse_icfs_record}
+      map: {module: regintel.runtime.icfs_ingest, function: map_icfs_capture}
   attachments:
-    glob: "applications/*/exhibits/*"
-    parent_from_path: "applications/(?P<parent>[^/]+)/"
+    - glob: "files/**/*"
+      manifest: "manifest.json"
+      url_field: url
+      path_field: path
+      parent_field: parent
+    - glob: "applications/*/exhibits/*"
+      parent_from_path: "applications/(?P<parent>[^/]+)/"
+      manifest: "applications/manifest.json"
   parent_natural_key: "icfs:{parent}"
 scope:
   key: "icfs.{service}"

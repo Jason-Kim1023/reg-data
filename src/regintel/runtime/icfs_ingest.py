@@ -14,6 +14,7 @@ from regintel.connectors.icfs_page import (
     received_from_file_number,
 )
 from regintel.connectors.parties import classify_party
+from regintel.db import exec_
 from regintel.extract.persist import store_pdf
 from regintel.fetch.guard import (
     EgressDenied,
@@ -33,6 +34,7 @@ from regintel.ingest.canonical import (
     insert_source_record_ex,
     link_relationship,
     normalize_name,
+    record_by_natural_key,
     sha256_text,
     write_authorization,
     write_filing,
@@ -77,30 +79,59 @@ def ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, t
     )
 
 
-def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes, store=None) -> str | None:
+def map_icfs_capture(session, *, platform, spec, ingest_id, parsed, raw, store=None) -> dict:
+    """Map one parsed application. The natural key is the file number, not the bytes."""
+    file_number = str((parsed or {}).get("file_number") or "").strip()
+    if not file_number:
+        return {"record_id": None, "mapped": False, "skipped": False, "gap": "no_file_number"}
+    service = str((spec.get("_params") or {}).get("service") or "")
+    if service and file_number_service(file_number).lower() != service.lower():
+        return {"record_id": None, "mapped": False, "skipped": True, "gap": None}
     source_id = platform.sources[spec["source"]["key"]]
     version_id = platform.versions[spec["scope"]["key"]]
-    file_number = parsed["file_number"]
-    text = raw.decode("utf-8", "replace")
+    body = raw if isinstance(raw, (bytes, bytearray)) else str(raw).encode()
+    text = body.decode("utf-8", "replace")
     media = "application/json" if text.lstrip()[:1] in {"{", "["} else "text/html"
     if store is not None:
-        raw_sha = _store_bytes(session, store, raw, media)
+        raw_sha = _store_bytes(session, store, body, media)
     else:
         raw_sha = sha256_text(text)
-        ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(raw), media)
-    record_id, created = insert_source_record_ex(
-        session,
-        source_id=source_id,
-        ingest_run_id=ingest_id,
-        raw_sha=raw_sha,
-        locator={"url": parsed.get("url")},
-        record_type="application",
-        natural_key=f"icfs:{file_number}",
-        raw=file_number,
-    )
-    parsed["_source_record_id"] = record_id
-    if not created:
-        return None
+        ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(body), media)
+    natural_key = f"icfs:{file_number}"
+    existing = record_by_natural_key(session, source_id, natural_key)
+    if existing is not None and int(existing["mapped"]):
+        if store is not None and str(existing["storage_uri"]).startswith("memory://"):
+            exec_(
+                session,
+                "UPDATE raw.source_record SET raw_sha256 = :sha WHERE source_record_id = :id",
+                sha=raw_sha,
+                id=int(existing["source_record_id"]),
+            )
+        return {
+            "record_id": int(existing["source_record_id"]),
+            "mapped": False,
+            "skipped": True,
+            "gap": None,
+        }
+    if existing is not None:
+        record_id = int(existing["source_record_id"])
+        exec_(
+            session,
+            "UPDATE raw.source_record SET raw_sha256 = :sha WHERE source_record_id = :id",
+            sha=raw_sha,
+            id=record_id,
+        )
+    else:
+        record_id, _created = insert_source_record_ex(
+            session,
+            source_id=source_id,
+            ingest_run_id=ingest_id,
+            raw_sha=raw_sha,
+            locator={"url": (parsed or {}).get("url")},
+            record_type="application",
+            natural_key=natural_key,
+            raw=file_number,
+        )
     prov = insert_provenance(
         session,
         source_id=source_id,
@@ -133,7 +164,7 @@ def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes, 
         },
     )
     if not applicant:
-        return "applicant_missing"
+        return {"record_id": record_id, "mapped": True, "skipped": False, "gap": "applicant_missing"}
     frn = parsed.get("frn") or ""
     party = find_by_identifier(session, "fcc.frn", frn) if frn else None
     if party is None:
@@ -160,6 +191,17 @@ def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes, 
         provenance_id=prov,
         valid_from=received,
     )
+    return {"record_id": record_id, "mapped": True, "skipped": False, "gap": None}
+
+
+def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes, store=None) -> str | None:
+    result = map_icfs_capture(
+        session, platform=platform, spec=spec, ingest_id=ingest_id, parsed=parsed, raw=raw, store=store
+    )
+    if result.get("record_id"):
+        parsed["_source_record_id"] = result["record_id"]
+    if result.get("gap") == "applicant_missing":
+        return "applicant_missing"
     return None
 
 

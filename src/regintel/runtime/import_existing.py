@@ -1,14 +1,18 @@
 """Bring already-fetched files and existing document rows into the current model.
 
-The layout comes from the source spec `import` block. A second run does not
-insert another source record for the same bytes, another active document
-version, or another harvest row for the same URL. An empty or missing capture
-is a harvest gap.
+The layout and the parser come from the source spec `import` block. Records go
+through that parser and its map, so a filing, party, and identifier are written
+the same way a live fetch writes them. Files go through the normal store and
+extract path under their original URL. A second run skips a natural key that
+was already mapped and a harvest row that already exists.
+
+Commits happen every `import.batch_size` records (50 when the spec omits it),
+so a stopped import resumes from the last mapped key.
 """
 
 from __future__ import annotations
 
-import hashlib
+import importlib
 import json
 import re
 from pathlib import Path
@@ -19,14 +23,17 @@ from sqlalchemy.orm import Session
 
 from regintel.config import Settings, load_settings
 from regintel.connectors.spec_loader import find_spec, load_specs
-from regintel.db import all_, exec_, first, scalar
+from regintel.db import all_, exec_, first
 from regintel.fetch.ledger import bind_download, filing_ref_from_url
-from regintel.ingest.canonical import ensure_raw_object, insert_source_record_ex
+from regintel.fetch.store import read_storage_uri, store_for
+from regintel.ingest.canonical import record_by_natural_key
 from regintel.runtime.ingest_shared import _ingest_run
 from regintel.runtime.platform import ensure_scope, seed_platform
 from regintel.workflow.engine import audit, create_request, create_run
 
 _TOKEN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_HTTP = re.compile(r"https?://[^\s\"'<>]+")
+_DEFAULT_BATCH = 50
 
 
 def import_existing(
@@ -53,11 +60,26 @@ def import_existing(
     version_id = platform.versions[scope_key]
     run_id = _import_run(session, spec, source_id, scope_key, settings)
     ingest_id = _import_ingest(session, version_id, run_id)
-    counts = {"records": 0, "gaps": 0, "linked": 0, "stored": 0, "skipped": 0}
+    counts = {"records": 0, "gaps": 0, "linked": 0, "stored": 0, "skipped": 0, "parents_filled": 0}
     if from_database:
-        _link_documents(session, spec, source_id, scope_key, counts, dry_run=dry_run)
+        _link_documents(
+            session, spec, source_id, scope_key, counts, dry_run=dry_run, store=store_for(settings)
+        )
     if raw_dir:
-        _import_dir(session, spec, Path(raw_dir), source_id, scope_key, ingest_id, counts, dry_run=dry_run)
+        _import_dir(
+            session,
+            spec,
+            Path(raw_dir),
+            source_id,
+            scope_key,
+            ingest_id,
+            run_id,
+            counts,
+            settings=settings,
+            platform=platform,
+            dry_run=dry_run,
+        )
+    counts.pop("_pending", None)
     if not dry_run:
         audit(session, "connector:import", "import.completed", scope_key, counts)
     return {
@@ -122,166 +144,372 @@ def _gap(session, scope_key: str, url: str, reason: str, parent: int | None, pat
     )
 
 
-def _import_dir(session, spec, root: Path, source_id, scope_key, ingest_id, counts, *, dry_run: bool) -> None:
-    rules = spec["import"]
-    pattern = rules.get("parent_url_regex")
-    records = rules.get("records") or {}
-    if records.get("glob"):
-        for path in sorted(root.glob(records["glob"])):
-            if not path.is_file():
-                continue
-            _import_record_file(
-                session, spec, root, path, source_id, scope_key, ingest_id, counts, dry_run=dry_run
-            )
-    attachments = rules.get("attachments") or {}
-    manifest_name = attachments.get("manifest")
-    if manifest_name:
-        manifest_path = root / manifest_name
-        if not manifest_path.exists() or manifest_path.stat().st_size == 0:
-            counts["gaps"] += 1
-            _gap(session, scope_key, f"file://{manifest_name}", "missing_capture", None, pattern, dry_run)
-        else:
-            _import_manifest(session, spec, root, manifest_path, source_id, scope_key, counts, dry_run=dry_run)
-    if attachments.get("glob"):
-        for path in sorted(root.glob(attachments["glob"])):
-            if path.is_file():
-                _import_attachment_file(
-                    session, spec, root, path, source_id, scope_key, counts, dry_run=dry_run
-                )
-
-
-def _import_record_file(session, spec, root, path: Path, source_id, scope_key, ingest_id, counts, *, dry_run: bool) -> None:
-    rules = spec["import"]
-    records = rules["records"]
-    relative = path.relative_to(root).as_posix()
-    url = f"file://{relative}"
-    body = path.read_bytes()
-    if not body.strip():
-        counts["gaps"] += 1
-        _gap(session, scope_key, url, "empty_capture", None, rules.get("parent_url_regex"), dry_run)
+def _batch(session, counts: dict, spec: dict, dry_run: bool) -> None:
+    if dry_run:
         return
-    tokens = _path_tokens(path.relative_to(root))
-    try:
-        rows = _rows_from_body(body, records)
-    except (json.JSONDecodeError, UnicodeError, ValueError):
-        counts["gaps"] += 1
-        _gap(session, scope_key, url, "unreadable_capture", None, rules.get("parent_url_regex"), dry_run)
-        return
-    if not rows:
-        counts["gaps"] += 1
-        _gap(session, scope_key, url, "empty_capture", None, rules.get("parent_url_regex"), dry_run)
-        return
-    for index, row in enumerate(rows):
-        values = {**tokens, **row}
-        natural = _fill(records["natural_key"], values)
-        if "{" in natural:
-            counts["gaps"] += 1
-            _gap(session, scope_key, f"{url}#{index}", "missing_natural_key", None, None, dry_run)
-            continue
-        if dry_run:
-            counts["records"] += 1
-            continue
-        raw_text = json.dumps(row, sort_keys=True) if records.get("format") == "json" else body.decode("utf-8", "replace")
-        sha = hashlib.sha256(raw_text.encode()).hexdigest()
-        ensure_raw_object(session, sha, url, len(raw_text.encode()), "application/json")
-        _record_id, created = insert_source_record_ex(
-            session,
-            source_id=source_id,
-            ingest_run_id=ingest_id,
-            raw_sha=sha,
-            locator={"path": relative, "index": index},
-            record_type=records.get("record_type") or "record",
-            natural_key=natural,
-            raw=raw_text,
-        )
-        counts["records" if created else "skipped"] += 1
+    counts["_pending"] = int(counts.get("_pending") or 0) + 1
+    size = int((spec.get("import") or {}).get("batch_size") or _DEFAULT_BATCH)
+    if counts["_pending"] >= size:
+        session.commit()
+        counts["_pending"] = 0
 
 
-def _rows_from_body(body: bytes, records: dict) -> list[dict]:
-    if records.get("format") == "html":
-        return [{"body": body.decode("utf-8", "replace")}]
-    payload = json.loads(body.decode("utf-8"))
-    if records.get("format") == "jsonl":
-        return []
-    key = records.get("list_key")
-    if key and isinstance(payload, dict):
-        rows = payload.get(key) or []
-        return [row for row in rows if isinstance(row, dict)]
-    if isinstance(payload, list):
-        return [row for row in payload if isinstance(row, dict)]
-    if isinstance(payload, dict):
-        return [payload]
+def _layouts(value) -> list[dict]:
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    if isinstance(value, dict) and value:
+        return [value]
     return []
 
 
-def _path_tokens(relative: Path) -> dict[str, str]:
+def _load(ref: dict):
+    module = importlib.import_module(ref["module"])
+    name = ref.get("function") or ref.get("parse") or ref.get("persist")
+    return getattr(module, name)
+
+
+def _path_values(path: Path, root: Path) -> dict[str, str]:
+    relative = path.relative_to(root).as_posix()
     return {
-        "stem": relative.stem,
-        "parent_dir": relative.parent.name,
-        "name": relative.name,
-        "relative": relative.as_posix(),
+        "parent_dir": path.parent.name,
+        "parent": path.parent.name,
+        "stem": path.stem,
+        "name": path.name,
+        "relative": relative,
     }
 
 
-def _import_manifest(session, spec, root, path: Path, source_id, scope_key, counts, *, dry_run: bool) -> None:
-    rules = spec["import"]["attachments"]
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        counts["gaps"] += 1
-        _gap(session, scope_key, f"file://{path.name}", "unreadable_capture", None, None, dry_run)
-        return
-    rows = payload if isinstance(payload, list) else payload.get("attachments") or []
-    for row in rows:
-        if not isinstance(row, dict):
+def _import_dir(
+    session,
+    spec,
+    root: Path,
+    source_id,
+    scope_key,
+    ingest_id,
+    run_id,
+    counts,
+    *,
+    settings: Settings,
+    platform,
+    dry_run: bool,
+) -> None:
+    rules = spec["import"]
+    pattern = rules.get("parent_url_regex")
+    exhibit_index: dict[str, dict] = {}
+    store = store_for(settings)
+    for layout in _layouts(rules.get("records")):
+        glob = layout.get("glob")
+        if not glob:
             continue
-        url = str(row.get(rules.get("url_field") or "url") or "")
-        file_path = row.get(rules.get("path_field") or "path")
-        parent_value = row.get(rules.get("parent_field") or "parent")
-        target = root / str(file_path) if file_path else None
-        if not url or target is None or not target.is_file() or target.stat().st_size == 0:
-            counts["gaps"] += 1
-            _gap(
-                session,
-                scope_key,
-                url or f"file://{file_path}",
-                "empty_capture" if target is not None and target.is_file() else "missing_capture",
-                _record_id_for(session, source_id, str(parent_value)) if parent_value else None,
-                spec["import"].get("parent_url_regex"),
-                dry_run,
-            )
-            continue
-        _store_attachment(
+        for path in sorted(root.glob(glob)):
+            if path.is_file():
+                _import_record_file(
+                    session,
+                    spec,
+                    layout,
+                    root,
+                    path,
+                    source_id,
+                    scope_key,
+                    ingest_id,
+                    run_id,
+                    counts,
+                    exhibit_index=exhibit_index,
+                    settings=settings,
+                    platform=platform,
+                    store=store,
+                    dry_run=dry_run,
+                )
+    for layout in _attachment_layouts(rules):
+        _import_attachment_layout(
             session,
             spec,
+            layout,
+            root,
             source_id,
             scope_key,
-            url,
-            target.read_bytes(),
-            target.name,
-            str(parent_value) if parent_value else None,
+            run_id,
             counts,
+            exhibit_index=exhibit_index,
+            settings=settings,
+            pattern=pattern,
             dry_run=dry_run,
         )
 
 
-def _import_attachment_file(session, spec, root, path: Path, source_id, scope_key, counts, *, dry_run: bool) -> None:
+def _import_record_file(
+    session,
+    spec,
+    layout,
+    root,
+    path: Path,
+    source_id,
+    scope_key,
+    ingest_id,
+    run_id,
+    counts,
+    *,
+    exhibit_index,
+    settings,
+    platform,
+    store,
+    dry_run: bool,
+) -> None:
+    rules = spec["import"]
+    pattern = rules.get("parent_url_regex")
     relative = path.relative_to(root).as_posix()
-    parent = _parent_from_path(spec, relative)
-    url = f"file://{relative}"
+    body = path.read_bytes()
+    if not body.strip():
+        counts["gaps"] += 1
+        _gap(session, scope_key, f"missing:{relative}", "empty_capture", None, pattern, dry_run)
+        _batch(session, counts, spec, dry_run)
+        return
+    values = _path_values(path, root)
+    try:
+        parsed_rows, raw_rows = _rows(layout, body)
+    except (json.JSONDecodeError, UnicodeError, ValueError):
+        counts["gaps"] += 1
+        _gap(session, scope_key, f"missing:{relative}", "unreadable_capture", None, pattern, dry_run)
+        _batch(session, counts, spec, dry_run)
+        return
+    if not layout.get("map"):
+        counts["gaps"] += 1
+        _gap(session, scope_key, f"missing:{relative}", "no_mapper", None, pattern, dry_run)
+        _batch(session, counts, spec, dry_run)
+        return
+    mapper = _load(layout["map"])
+    parser = _load(layout["parser"]) if layout.get("parser") else None
+    for item, raw in zip(parsed_rows, raw_rows, strict=True):
+        parsed = _parse_row(parser, item, layout, values)
+        if not isinstance(parsed, dict):
+            counts["gaps"] += 1
+            _gap(session, scope_key, f"missing:{relative}", "unreadable_capture", None, pattern, dry_run)
+            _batch(session, counts, spec, dry_run)
+            continue
+        if dry_run:
+            counts["records"] += 1
+            continue
+        result = mapper(
+            session, platform=platform, spec=spec, ingest_id=ingest_id, parsed=parsed, raw=raw, store=store
+        )
+        record_id = result.get("record_id")
+        if result.get("skipped"):
+            counts["skipped"] += 1
+        elif result.get("mapped"):
+            counts["records"] += 1
+            _remember_exhibits(exhibit_index, parsed.get("exhibits"), record_id)
+        if result.get("gap"):
+            counts["gaps"] += 1
+            page = str(parsed.get("url") or f"missing:{relative}")
+            _gap(session, scope_key, page, str(result["gap"]), record_id, pattern, dry_run)
+        _batch(session, counts, spec, dry_run)
+
+
+def _rows(layout: dict, body: bytes) -> tuple[list, list[bytes]]:
+    if layout.get("format") == "html":
+        return [body.decode("utf-8", "replace")], [body]
+    payload = json.loads(body)
+    list_key = layout.get("list_key")
+    if list_key and isinstance(payload, dict):
+        items = payload.get(list_key) or []
+        if not isinstance(items, list):
+            raise ValueError(list_key)
+        return items, [json.dumps(item).encode() for item in items]
+    return [payload], [body]
+
+
+def _parse_row(parser, item, layout: dict, values: dict[str, str]):
+    if parser is None:
+        parsed = item if isinstance(item, dict) else {"body": item}
+    elif isinstance(item, dict):
+        parsed = parser(item, "")
+    else:
+        parsed = parser(item, "")
+    if not isinstance(parsed, dict):
+        return parsed
+    if layout.get("format") == "html" and not parsed.get("file_number"):
+        parsed["file_number"] = values.get("parent_dir") or ""
+    return parsed
+
+
+def _remember_exhibits(index: dict, exhibits, parent_id) -> None:
+    for exhibit in exhibits or []:
+        if isinstance(exhibit, str):
+            url, filename, path = exhibit, "", ""
+        elif isinstance(exhibit, dict):
+            url = str(exhibit.get("url") or "")
+            filename = str(exhibit.get("filename") or "")
+            path = str(exhibit.get("path") or "")
+        else:
+            continue
+        if not url.startswith("http"):
+            continue
+        info = {"url": url, "parent": parent_id}
+        if filename:
+            index[filename] = info
+        if path:
+            index[path] = info
+        tail = url.rstrip("/").rsplit("/", 1)[-1]
+        if tail:
+            index[tail] = info
+
+
+def _attachment_layouts(rules: dict) -> list[dict]:
+    return _layouts(rules.get("attachments"))
+
+
+def _import_attachment_layout(
+    session,
+    spec,
+    layout,
+    root,
+    source_id,
+    scope_key,
+    run_id,
+    counts,
+    *,
+    exhibit_index,
+    settings,
+    pattern,
+    dry_run: bool,
+) -> None:
+    manifest = _load_manifest(root, layout.get("manifest"), layout)
+    glob = layout.get("glob")
+    if not glob:
+        for rel, info in manifest.items():
+            path = root / rel
+            if path.is_file():
+                _store_from_manifest(
+                    session, spec, layout, root, path, info, source_id, scope_key, run_id, counts,
+                    settings=settings, pattern=pattern, dry_run=dry_run,
+                )
+        return
+    manifest_path = (root / str(layout["manifest"])).resolve() if layout.get("manifest") else None
+    for path in sorted(root.glob(glob)):
+        if not path.is_file():
+            continue
+        if manifest_path is not None and path.resolve() == manifest_path:
+            continue
+        relative = path.relative_to(root).as_posix()
+        info = manifest.get(relative) or manifest.get(path.name) or exhibit_index.get(path.name) or exhibit_index.get(relative)
+        if info is None:
+            counts["gaps"] += 1
+            _gap(session, scope_key, f"missing:{relative}", "missing_url", None, pattern, dry_run)
+            _batch(session, counts, spec, dry_run)
+            continue
+        _store_from_manifest(
+            session, spec, layout, root, path, info, source_id, scope_key, run_id, counts,
+            settings=settings, pattern=pattern, dry_run=dry_run,
+        )
+
+
+def _load_manifest(root: Path, name: str | None, layout: dict) -> dict[str, dict]:
+    if not name:
+        return {}
+    path = root / name
+    if not path.is_file() or path.stat().st_size == 0:
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+    url_field = layout.get("url_field") or "url"
+    path_field = layout.get("path_field") or "path"
+    parent_field = layout.get("parent_field") or "parent"
+    found: dict[str, dict] = {}
+    rows: list = []
+    if isinstance(payload, list):
+        rows = payload
+    elif isinstance(payload, dict) and isinstance(payload.get("files"), dict):
+        for filename, url in payload["files"].items():
+            if isinstance(url, str):
+                found[str(filename)] = {"url": url, "parent": None}
+        return found
+    elif isinstance(payload, dict) and isinstance(payload.get("attachments"), list):
+        rows = payload["attachments"]
+    elif isinstance(payload, dict):
+        for key, value in payload.items():
+            if key in {"fetched_at", "source_page"}:
+                continue
+            if isinstance(value, str) and value.startswith("http"):
+                found[str(key)] = {"url": value, "parent": None}
+            elif isinstance(value, dict) and str(value.get(url_field) or "").startswith("http"):
+                found[str(value.get(path_field) or key)] = {
+                    "url": str(value[url_field]),
+                    "parent": value.get(parent_field),
+                }
+        return found
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        url = str(row.get(url_field) or "")
+        rel = str(row.get(path_field) or "")
+        if url.startswith("http") and rel:
+            found[rel] = {"url": url, "parent": row.get(parent_field)}
+    return found
+
+
+def _store_from_manifest(
+    session, spec, layout, root, path, info, source_id, scope_key, run_id, counts, *,
+    settings, pattern, dry_run: bool,
+) -> None:
+    url = str(info.get("url") or "")
+    relative = path.relative_to(root).as_posix()
+    if not url.startswith("http"):
+        counts["gaps"] += 1
+        _gap(session, scope_key, f"missing:{relative}", "missing_url", None, pattern, dry_run)
+        _batch(session, counts, spec, dry_run)
+        return
     if path.stat().st_size == 0:
         counts["gaps"] += 1
-        _gap(session, scope_key, url, "empty_capture", _record_id_for(session, source_id, parent), None, dry_run)
+        _gap(session, scope_key, url, "empty_capture", None, pattern, dry_run)
+        _batch(session, counts, spec, dry_run)
         return
-    _store_attachment(
-        session, spec, source_id, scope_key, url, path.read_bytes(), path.name, parent, counts, dry_run=dry_run
+    parent_value = info.get("parent")
+    parent_id = parent_value if isinstance(parent_value, int) else None
+    if parent_id is None:
+        parent_id = _parent_id(session, spec, source_id, layout, relative, parent_value, url)
+    _store_bytes_at(
+        session, spec, source_id, scope_key, run_id, url, path, parent_id, counts,
+        settings=settings, dry_run=dry_run,
     )
 
 
-def _parent_from_path(spec: dict, relative: str) -> str | None:
-    rule = (spec.get("import") or {}).get("attachments", {}).get("parent_from_path")
+def _parent_id(session, spec, source_id, layout, relative: str, parent_value, url: str) -> int | None:
+    rules = spec["import"]
+    prefix = str(rules.get("scope_natural_key_prefix") or "")
+    template = rules.get("parent_natural_key")
+    candidates: list[str] = []
+    if parent_value:
+        candidates.append(str(parent_value))
+        if template:
+            candidates.append(_fill(str(template), {"parent": parent_value, "ref": parent_value}))
+    from_path = _parent_from_path(spec, layout, relative)
+    if from_path:
+        candidates.append(from_path)
+    for key in candidates:
+        if not _in_scope(key, prefix):
+            continue
+        found = record_by_natural_key(session, source_id, key)
+        if found is not None:
+            return int(found["source_record_id"])
+    pattern = rules.get("parent_url_regex")
+    ref = filing_ref_from_url(url, pattern) if pattern else None
+    if ref and template:
+        key = _fill(str(template), {"ref": ref, "parent": ref})
+        if _in_scope(key, prefix):
+            found = record_by_natural_key(session, source_id, key)
+            if found is not None:
+                return int(found["source_record_id"])
+    return None
+
+
+def _parent_from_path(spec: dict, layout: dict, relative: str) -> str | None:
+    attachments = (spec.get("import") or {}).get("attachments")
+    fallback = attachments.get("parent_from_path") if isinstance(attachments, dict) else None
+    rule = layout.get("parent_from_path") or fallback
     template = (spec.get("import") or {}).get("parent_natural_key")
-    if not rule or not template:
+    if not rule or not template or not isinstance(rule, str):
         return None
     matched = re.search(rule, relative)
     if not matched:
@@ -289,108 +517,71 @@ def _parent_from_path(spec: dict, relative: str) -> str | None:
     return _fill(template, matched.groupdict())
 
 
-def _store_attachment(
-    session, spec, source_id, scope_key, url, body: bytes, filename, parent_key, counts, *, dry_run: bool
+def _in_scope(natural_key: str, prefix: str) -> bool:
+    if not prefix:
+        return True
+    return natural_key.casefold().startswith(prefix.casefold())
+
+
+def _store_bytes_at(
+    session, spec, source_id, scope_key, run_id, url, path: Path, parent_id, counts, *,
+    settings, dry_run: bool,
 ) -> None:
+    if _harvest_status(session, scope_key, url) == "stored":
+        counts["skipped"] += 1
+        _batch(session, counts, spec, dry_run)
+        return
     if dry_run:
         counts["stored"] += 1
         return
-    parent_id = _record_id_for(session, source_id, parent_key)
-    pattern = (spec.get("import") or {}).get("parent_url_regex")
-    if parent_id is None and pattern:
-        ref = filing_ref_from_url(url, pattern)
-        template = (spec.get("import") or {}).get("parent_natural_key")
-        if ref and template:
-            parent_id = _record_id_for(session, source_id, _fill(template, {"ref": ref, "parent": ref}))
-    existing = first(
+    from regintel.ingest.documents import save_downloaded_body
+
+    saved = save_downloaded_body(
         session,
-        """
-        SELECT document_version_id, raw_sha256
-          FROM doc.document_version
-         WHERE source_url = :url
-         ORDER BY retrieved_at DESC
-         LIMIT 1
-        """,
-        url=url,
-    )
-    if existing:
-        bind_download(
-            session,
-            scope_key=scope_key,
-            url=url,
-            status="stored",
-            method="get",
-            sha256=existing["raw_sha256"],
-            document_version_id=existing["document_version_id"],
-            parent_record_id=parent_id,
-            url_pattern=pattern,
-        )
-        counts["linked"] += 1
-        return
-    sha = hashlib.sha256(body).hexdigest()
-    ensure_raw_object(session, sha, url, len(body), _media(filename))
-    exec_(
-        session,
-        """
-        INSERT INTO doc.document (source_id, source_document_ref, title, doc_kind)
-        VALUES (:source, :ref, :title, 'attachment')
-        ON CONFLICT (source_id, source_document_ref) DO NOTHING
-        """,
-        source=source_id,
-        ref=url,
-        title=filename,
-    )
-    document_id = scalar(
-        session,
-        "SELECT document_id FROM doc.document WHERE source_id = :source AND source_document_ref = :ref",
-        source=source_id,
-        ref=url,
-    )
-    exec_(
-        session,
-        """
-        INSERT INTO doc.document_version (
-            document_id, raw_sha256, source_url, media_type, retrieved_at
-        ) VALUES (
-            :doc, :sha, :url, :media, now()
-        )
-        ON CONFLICT (document_id, raw_sha256) DO NOTHING
-        """,
-        doc=document_id,
-        sha=sha,
-        url=url,
-        media=_media(filename),
-    )
-    version_id = scalar(
-        session,
-        """
-        SELECT document_version_id FROM doc.document_version
-         WHERE document_id = :doc AND raw_sha256 = :sha
-        """,
-        doc=document_id,
-        sha=sha,
-    )
-    bind_download(
-        session,
+        settings,
+        source_id=source_id,
         scope_key=scope_key,
         url=url,
-        status="stored",
-        method="get",
-        sha256=sha,
-        document_version_id=version_id,
+        body=path.read_bytes(),
         parent_record_id=parent_id,
-        url_pattern=pattern,
+        title=path.name,
+        doc_kind="attachment",
+        method="get",
+        run_id=run_id,
     )
-    counts["stored"] += 1
+    if saved.get("ok"):
+        counts["stored"] += 1
+    else:
+        counts["gaps"] += 1
+    _batch(session, counts, spec, dry_run)
 
 
-def _link_documents(session, spec, source_id, scope_key, counts, *, dry_run: bool) -> None:
-    """Point harvest rows at document versions that are already stored. Do not add a version."""
+def _harvest_status(session, scope_key: str, url: str) -> str | None:
+    row = first(
+        session,
+        """
+        SELECT status FROM workflow.harvest_item
+         WHERE scope_key = :scope AND source_url = :url
+        """,
+        scope=scope_key,
+        url=url,
+    )
+    return str(row["status"]) if row else None
+
+
+def _link_documents(session, spec, source_id, scope_key, counts, *, dry_run: bool, store) -> None:
+    """Bind harvest rows to document versions already stored for this scope.
+
+    A document is in scope when a source record for this scope references its
+    URL, or when the URL's filing ref is one of those records. A second run
+    counts the row as skipped.
+    """
+    parents, scoped = _parents_for_scope(session, spec, source_id, store)
     rows = all_(
         session,
         """
         SELECT DISTINCT ON (v.source_url)
-               v.source_url, v.document_version_id, v.raw_sha256, d.source_document_ref
+               v.source_url, v.document_version_id, v.raw_sha256
           FROM doc.document d
           JOIN doc.document_version v ON v.document_id = d.document_id
           LEFT JOIN doc.document_text t
@@ -401,56 +592,175 @@ def _link_documents(session, spec, source_id, scope_key, counts, *, dry_run: boo
         """,
         source=source_id,
     )
-    pattern = (spec.get("import") or {}).get("parent_url_regex")
-    template = (spec.get("import") or {}).get("parent_natural_key")
+    rules = spec["import"]
+    pattern = rules.get("parent_url_regex")
+    template = rules.get("parent_natural_key")
+    prefix = str(rules.get("scope_natural_key_prefix") or "")
     for row in rows:
+        url = str(row["source_url"])
+        parent = parents.get(url)
+        ref = filing_ref_from_url(url, pattern) if pattern else None
+        if parent is None and ref and template:
+            key = _fill(str(template), {"ref": ref, "parent": ref})
+            if key in scoped and _in_scope(key, prefix):
+                parent = scoped[key]
+        if parent is None:
+            continue
         if dry_run:
             counts["linked"] += 1
             continue
-        parent_id = None
-        ref = filing_ref_from_url(row["source_url"], pattern) if pattern else None
-        if ref is None and template and row["source_document_ref"]:
-            matched = re.match(r"(?P<ref>[^/]+)", str(row["source_document_ref"]))
-            ref = matched.group("ref") if matched else None
-        if ref and template:
-            parent_id = _record_id_for(session, source_id, _fill(template, {"ref": ref, "parent": ref}))
+        existing = first(
+            session,
+            """
+            SELECT status, parent_record_id, document_version_id
+              FROM workflow.harvest_item
+             WHERE scope_key = :scope AND source_url = :url
+            """,
+            scope=scope_key,
+            url=url,
+        )
+        if existing and existing["status"] == "stored" and existing["document_version_id"]:
+            if existing["parent_record_id"] is None:
+                exec_(
+                    session,
+                    """
+                    UPDATE workflow.harvest_item
+                       SET parent_record_id = :parent
+                     WHERE scope_key = :scope AND source_url = :url
+                       AND parent_record_id IS NULL
+                    """,
+                    parent=parent,
+                    scope=scope_key,
+                    url=url,
+                )
+                counts["parents_filled"] += 1
+            counts["skipped"] += 1
+            continue
         bind_download(
             session,
             scope_key=scope_key,
-            url=row["source_url"],
+            url=url,
             status="stored",
             method="get",
             sha256=row["raw_sha256"],
             document_version_id=row["document_version_id"],
             filing_ref=ref,
-            parent_record_id=parent_id,
+            parent_record_id=parent,
             url_pattern=pattern,
         )
         counts["linked"] += 1
 
 
-def _record_id_for(session, source_id, natural_key: str | None) -> int | None:
-    if not natural_key:
-        return None
-    row = first(
-        session,
-        """
-        SELECT source_record_id FROM raw.source_record
-         WHERE source_id = :source AND natural_key = :key
-         ORDER BY source_record_id
-         LIMIT 1
-        """,
-        source=source_id,
-        key=natural_key,
-    )
-    return int(row["source_record_id"]) if row else None
+def _parents_for_scope(session, spec, source_id, store) -> tuple[dict[str, int], dict[str, int]]:
+    """URL and natural key to the source record that cites them, for this scope."""
+    del store
+    rules = spec.get("import") or {}
+    resolution = rules.get("parent_resolution") or {}
+    prefix = str(rules.get("scope_natural_key_prefix") or "")
+    record_type = resolution.get("record_type")
+    sql = """
+        SELECT sr.source_record_id, sr.natural_key, ro.storage_uri, ro.sha256
+          FROM raw.source_record sr
+          JOIN raw.raw_object ro ON ro.sha256 = sr.raw_sha256
+         WHERE sr.source_id = :source
+    """
+    params: dict[str, Any] = {"source": source_id}
+    if record_type:
+        sql += " AND sr.record_type = :rtype"
+        params["rtype"] = record_type
+    rows = all_(session, sql, **params)
+    parents: dict[str, int] = {}
+    scoped: dict[str, int] = {}
+    seen: set[str] = set()
+    id_field = str(resolution.get("id_field") or "")
+    scope_field = str(resolution.get("scope_field") or "")
+    scope_value = str(resolution.get("scope_value") or "")
+    url_fields = list(resolution.get("url_fields") or [])
+    natural = str(resolution.get("natural_key") or "")
+    list_key = resolution.get("list_key")
+    by_key = {str(row["natural_key"]): int(row["source_record_id"]) for row in rows}
+    for row in rows:
+        digest = str(row["sha256"])
+        key = str(row["natural_key"])
+        record_id = int(row["source_record_id"])
+        if prefix and not _in_scope(key, prefix):
+            continue
+        if digest in seen and not resolution:
+            continue
+        data = read_storage_uri(str(row["storage_uri"]))
+        if not data:
+            if not resolution and _in_scope(key, prefix):
+                scoped.setdefault(key, record_id)
+            continue
+        try:
+            payload = json.loads(data)
+        except json.JSONDecodeError:
+            if _in_scope(key, prefix):
+                scoped[key] = record_id
+                for url in _HTTP.findall(data.decode("utf-8", "replace")):
+                    parents.setdefault(url, record_id)
+            continue
+        if not resolution:
+            if _in_scope(key, prefix):
+                scoped[key] = record_id
+                for url in _HTTP.findall(data.decode("utf-8", "replace")):
+                    parents.setdefault(url, record_id)
+            continue
+        seen.add(digest)
+        items = _resolution_items(payload, list_key)
+        for item in items:
+            if scope_field and scope_value and scope_value not in _values_at(item, scope_field):
+                continue
+            ident = _values_at(item, id_field) if id_field else []
+            item_key = key
+            if ident and natural:
+                leaf = id_field.split(".")[-1]
+                item_key = _fill(natural, {leaf: ident[0], "id": ident[0], "ref": ident[0], "parent": ident[0]})
+            item_id = by_key.get(item_key)
+            if item_id is None or not _in_scope(item_key, prefix):
+                continue
+            scoped[item_key] = item_id
+            for field in url_fields:
+                for url in _values_at(item, field):
+                    if url.startswith("http"):
+                        parents.setdefault(url, item_id)
+    return parents, scoped
 
 
-def _media(filename: str) -> str:
-    suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
-    return {
-        "pdf": "application/pdf",
-        "html": "text/html",
-        "json": "application/json",
-        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    }.get(suffix, "application/octet-stream")
+def _resolution_items(payload, list_key) -> list[dict]:
+    if list_key and isinstance(payload, dict) and isinstance(payload.get(list_key), list):
+        return [item for item in payload[list_key] if isinstance(item, dict)]
+    if isinstance(payload, dict):
+        return [payload]
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    return []
+
+
+def _values_at(record: dict, field: str) -> list[str]:
+    current: list[Any] = [record]
+    for part in field.split("."):
+        nxt: list[Any] = []
+        for item in current:
+            if isinstance(item, dict):
+                value = item.get(part)
+                if isinstance(value, list):
+                    nxt.extend(value)
+                elif value is not None:
+                    nxt.append(value)
+            elif isinstance(item, list):
+                for child in item:
+                    if isinstance(child, dict) and child.get(part) is not None:
+                        value = child[part]
+                        if isinstance(value, list):
+                            nxt.extend(value)
+                        else:
+                            nxt.append(value)
+        current = nxt
+    found: list[str] = []
+    for item in current:
+        if isinstance(item, str) and item:
+            found.append(item)
+        elif isinstance(item, (int, float)) and not isinstance(item, bool):
+            found.append(str(item))
+    return found
