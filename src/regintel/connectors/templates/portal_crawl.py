@@ -259,18 +259,18 @@ def crawl_portal(
     else:
         cap = profile.full_cap
     try:
-        selected = kept if cap is None else kept[:cap]
-        queue = list(selected)
+        queue = list(kept)
         seen = set(queue)
         opened = 0
         while queue:
-            if cap is not None and opened >= cap:
-                break
             number = queue.pop(0)
-            opened += 1
             if _already_stored(session, source_id, profile.natural_key(number)):
                 skipped.append(number)
+                _expand_stored(session, source_id, profile, number, seen, queue)
                 continue
+            if cap is not None and opened >= cap:
+                break
+            opened += 1
             url = profile.application_url(number)
             assert_public_ui_url(url)
             check_request(policy, "GET", url)
@@ -287,7 +287,7 @@ def crawl_portal(
                         "host": profile.host,
                     }
                 )
-            for exhibit in parsed["exhibits"]:
+            for exhibit in _exhibit_urls(parsed.get("exhibits") or []):
                 assert_public_ui_url(exhibit)
                 check_request(policy, "GET", exhibit)
                 limiter.acquire()
@@ -402,17 +402,77 @@ def _blocked_gap(profile: PortalProfile, reason: str) -> dict:
 
 
 def _already_stored(session: Session, source_id, natural_key: str) -> bool:
+    """A raw row is not done until something mapped it.
+
+    Provenance is written when the parser's mapping ran. An imported capture
+    that never became a filing must be opened again, not skipped forever.
+    """
     row = first(
         session,
         """
-        SELECT source_record_id FROM raw.source_record
-         WHERE source_id = :source AND natural_key = :key
+        SELECT sr.source_record_id
+          FROM raw.source_record sr
+         WHERE sr.source_id = :source AND sr.natural_key = :key
+           AND EXISTS (
+                SELECT 1 FROM evidence.provenance p
+                 WHERE p.source_record_id = sr.source_record_id
+           )
          LIMIT 1
         """,
         source=source_id,
         key=natural_key,
     )
     return row is not None
+
+
+def _exhibit_urls(exhibits) -> list[str]:
+    urls: list[str] = []
+    for item in exhibits:
+        if isinstance(item, str) and item:
+            urls.append(item)
+        elif isinstance(item, dict) and item.get("url"):
+            urls.append(str(item["url"]))
+    return urls
+
+
+def _stored_capture(session: Session, source_id, natural_key: str) -> str | None:
+    """Bytes already saved for this record. No request."""
+    from regintel.fetch.store import read_storage_uri
+
+    row = first(
+        session,
+        """
+        SELECT ro.storage_uri
+          FROM raw.source_record sr
+          JOIN raw.raw_object ro ON ro.sha256 = sr.raw_sha256
+         WHERE sr.source_id = :source AND sr.natural_key = :key
+         ORDER BY sr.source_record_id DESC
+         LIMIT 1
+        """,
+        source=source_id,
+        key=natural_key,
+    )
+    if row is None:
+        return None
+    data = read_storage_uri(str(row["storage_uri"]))
+    if not data:
+        return None
+    return data.decode("utf-8", "replace")
+
+
+def _expand_stored(session, source_id, profile, number: str, seen: set, queue: list) -> None:
+    """Follow file numbers already present in a stored capture."""
+    if profile.enumeration != "follow_rendered_links":
+        return
+    text = _stored_capture(session, source_id, profile.natural_key(number))
+    if not text:
+        return
+    parsed = profile.parse(text, profile.application_url(number))
+    extra, _counts = profile.select(list(parsed.get("file_numbers") or []))
+    for item in extra:
+        if item not in seen:
+            seen.add(item)
+            queue.append(item)
 
 
 def _remember(session: Session, run_id, keys: list[str]) -> None:

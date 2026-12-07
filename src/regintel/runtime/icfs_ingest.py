@@ -61,7 +61,7 @@ def ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, t
     from regintel.connectors.templates.portal_crawl import crawl_portal, profile_from_spec
 
     def persist(ingest_id, parsed, raw):
-        return _persist_icfs(session, platform, spec, ingest_id, parsed, raw)
+        return _persist_icfs(session, platform, spec, ingest_id, parsed, raw, store=store)
 
     return crawl_portal(
         session,
@@ -77,12 +77,17 @@ def ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, t
     )
 
 
-def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes) -> str | None:
+def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes, store=None) -> str | None:
     source_id = platform.sources[spec["source"]["key"]]
     version_id = platform.versions[spec["scope"]["key"]]
     file_number = parsed["file_number"]
-    raw_sha = sha256_text(raw.decode("utf-8", "replace"))
-    ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(raw), "text/html")
+    text = raw.decode("utf-8", "replace")
+    media = "application/json" if text.lstrip()[:1] in {"{", "["} else "text/html"
+    if store is not None:
+        raw_sha = _store_bytes(session, store, raw, media)
+    else:
+        raw_sha = sha256_text(text)
+        ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(raw), media)
     record_id, created = insert_source_record_ex(
         session,
         source_id=source_id,

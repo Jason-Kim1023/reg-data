@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 from datetime import UTC, datetime
 
@@ -106,6 +107,141 @@ def looks_like_js_shell(text: str) -> bool:
     if "<script" not in lowered:
         return False
     return "servicenow" in lowered or "webpack" in lowered or "ng-app" in lowered or len(text) > 50_000
+
+
+def parse_icfs_record(text: str, url: str = "") -> dict:
+    """Parse a rendered page or a JSON capture of the portal's own responses.
+
+    A capture is the page URL, the XHR bodies, the link list, and the exhibit
+    map. It has no HTML. The same fields come out of either form.
+    """
+    stripped = text.lstrip()
+    if stripped.startswith("{") or stripped.startswith("["):
+        try:
+            payload = json.loads(stripped)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            return parse_icfs_capture(payload, url)
+    return parse_icfs_page(text, url)
+
+
+def parse_icfs_capture(payload: dict, url: str = "") -> dict:
+    """Read one JSON capture. Applicant, FRN, and exhibits stay inside the payload."""
+    page_url = str(payload.get("url") or url or "")
+    blob = json.dumps(payload)
+    numbers: list[str] = []
+    for found in FILE_NUMBER_RE.findall(f"{page_url}\n{blob}"):
+        if found not in numbers:
+            numbers.append(found)
+    frn = ""
+    calls: list[str] = []
+    for label, href in _link_pairs(payload):
+        if not frn:
+            matched = FRN_RE.search(href) or FRN_RE.search(label)
+            if matched:
+                frn = matched.group(1)
+        call = CALL_RE.search(href)
+        if call and call.group(1).upper() != "NUMBER":
+            calls.append(call.group(1))
+    if not frn:
+        found = FRN_RE.findall(blob)
+        frn = found[0] if found else ""
+    return {
+        "file_number": numbers[0] if numbers else "",
+        "file_numbers": numbers,
+        "frn": frn,
+        "call_sign": calls[0] if calls else "",
+        "applicant_name": _applicant_from_capture(payload),
+        "exhibits": _exhibit_values(payload, blob),
+        "sys_ids": SYS_RE.findall(blob)[:4],
+        "url": page_url,
+    }
+
+
+def _link_pairs(payload: dict) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    for item in payload.get("links") or []:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            pairs.append((str(item[0]), str(item[1])))
+        elif isinstance(item, dict):
+            label = str(item.get("label") or item.get("text") or "")
+            href = str(item.get("href") or item.get("url") or "")
+            pairs.append((label, href))
+    return pairs
+
+
+def _applicant_from_capture(payload: dict) -> str:
+    found: list[str] = []
+
+    def walk(value, key: str | None = None) -> None:
+        if isinstance(value, dict):
+            for child_key, child in value.items():
+                if child_key in {"applicant_name", "applicant"} and isinstance(child, str):
+                    cleaned = _clean(child)
+                    if cleaned and cleaned.casefold() not in _SKIP_APPLICANT_LINES:
+                        found.append(cleaned)
+                else:
+                    walk(child, child_key)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child, key)
+        elif isinstance(value, str) and key in {"body", "post"}:
+            text = value.strip()
+            if text.startswith("{") or text.startswith("["):
+                try:
+                    walk(json.loads(text))
+                except json.JSONDecodeError:
+                    return
+            else:
+                label = APPLICANT_LABEL_RE.search(text)
+                if label:
+                    cleaned = _clean(label.group(1))
+                    if cleaned:
+                        found.append(cleaned)
+
+    walk(payload)
+    return found[0] if found else ""
+
+
+def _exhibit_values(payload: dict, blob: str) -> list[dict]:
+    found: list[dict] = []
+    seen: set[str] = set()
+
+    def add(url: str, filename: str = "", path: str = "") -> None:
+        if not url or url in seen or not str(url).startswith("http"):
+            return
+        seen.add(url)
+        found.append({"url": url, "filename": filename, "path": path})
+
+    for key in ("exhibits", "exhibit_map", "files"):
+        block = payload.get(key)
+        if isinstance(block, dict):
+            for name, value in block.items():
+                if isinstance(value, str):
+                    add(value, filename=str(name))
+                elif isinstance(value, dict):
+                    add(
+                        str(value.get("url") or ""),
+                        filename=str(value.get("filename") or name),
+                        path=str(value.get("path") or ""),
+                    )
+        elif isinstance(block, list):
+            for item in block:
+                if isinstance(item, str):
+                    add(item)
+                elif isinstance(item, dict):
+                    add(
+                        str(item.get("url") or ""),
+                        filename=str(item.get("filename") or ""),
+                        path=str(item.get("path") or ""),
+                    )
+    for label, href in _link_pairs(payload):
+        if EXHIBIT_RE.search(href):
+            add(href, filename="" if label in {"", "Download"} else label)
+    for href in EXHIBIT_RE.findall(blob):
+        add(href)
+    return found
 
 
 def parse_icfs_page(text: str, url: str = "") -> dict:

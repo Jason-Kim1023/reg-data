@@ -63,3 +63,13 @@ class ObjectStore:
 
 def store_for(settings: Settings) -> ObjectStore:
     return ObjectStore(settings.object_store_url)
+
+
+def read_storage_uri(uri: str) -> bytes | None:
+    """Read a file:// object. memory:// and missing paths have no bytes to reuse."""
+    if not uri or not uri.startswith("file://"):
+        return None
+    path = Path(uri[len("file://") :])
+    if path.is_file():
+        return path.read_bytes()
+    return None
