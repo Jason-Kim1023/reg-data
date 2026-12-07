@@ -57,3 +57,8 @@ Stop on a CAPTCHA, a login wall, or a browser 403 or challenge. Record the gap w
 - **2026-12-06.** Matching a downloaded file to a filing afterwards by name or content put attachments on the wrong filings. Bind the URL to the bytes when GET or Playwright saves them.
 - **2026-12-06.** Astranis Projects USA LLC (ICFS FRN 0032990756) and Astranis Space Technologies Corp. (ECFS) are affiliates, not one party. Exact FRN merges are automatic when the names normalize the same. A resemblance that is not the same normalized name waits for review and is never `same_as`.
 - **2026-12-07.** One company with no FRN was a new party on every filing. `regintel resolve parties` merges current parties that share a normalized name and at most one FRN. It supersedes the duplicates and moves identifiers and relationships. Two FRNs under one name stay split. Re-import uses the same finder, and the FRN next to the applicant wins over the first FRN link on the page.
+- **2026-12-07.** The merge commits every 2,000 parties and resumes from the rows that are still current. A name of two characters or fewer is not merged. A resemblance is queued only when the names share a token. A public-company suffix (`plc`, `ventures`, and the same class) is an organization. Apply migration `0010_party_name_lookup` first.
+
+```
+regintel resolve parties --batch-size 2000
+```

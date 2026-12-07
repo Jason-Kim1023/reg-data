@@ -1,0 +1,13 @@
+title: Partial btree on party normalized_name
+target: canonical.party_v
+kind: index
+change_size: small
+why: >
+  Applicant lookup scanned every current party. A partial btree on
+  normalized_name serves equality. The existing trigram index stays for
+  resemblance. No new column.
+alternatives:
+  - Keep scanning every party in Python
+  - Add a stored hash column
+columns:
+  - normalized_name

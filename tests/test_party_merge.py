@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy import text
 
 from regintel.cli.main import main
+from regintel.connectors.parties import classify_party
 from regintel.ingest.canonical import (
     add_identifier,
     as_ts,
@@ -169,3 +170,56 @@ def test_resolve_parties_dry_run_writes_nothing(db, capsys):
         text("SELECT count(*) FROM canonical.party_v WHERE superseded_at IS NULL")
     ).scalar_one()
     assert current == 2
+    queued = db.execute(
+        text("SELECT count(*) FROM resolution.assertion WHERE superseded_at IS NULL")
+    ).scalar_one()
+    assert queued == 0
+
+
+def test_a_two_character_name_is_not_merged(db):
+    platform = seed_platform(db)
+    prov = insert_provenance(
+        db,
+        source_id=platform.sources["fcc.icfs"],
+        source_record_id=None,
+        method="human",
+        source_identifier="short",
+    )
+    _party(db, platform, prov, "CN", "cn")
+    _party(db, platform, prov, "CN", "cn")
+    assert resolve_parties(db)["merged"] == 0
+    current = db.execute(
+        text("SELECT count(*) FROM canonical.party_v WHERE superseded_at IS NULL AND normalized_name = 'cn'")
+    ).scalar_one()
+    assert current == 2
+    stored = {
+        row[0]
+        for row in db.execute(text("SELECT entity_id FROM canonical.party_v WHERE superseded_at IS NULL"))
+    }
+    fresh = find_or_create_party(db, name="CN", authority_id=platform.authority_id)
+    assert fresh not in stored
+
+
+def test_merge_resumes_in_batches(db):
+    platform = seed_platform(db)
+    prov = insert_provenance(
+        db,
+        source_id=platform.sources["fcc.icfs"],
+        source_record_id=None,
+        method="human",
+        source_identifier="batches",
+    )
+    _party(db, platform, prov, "North Carrier, LLC", "north carrier")
+    _party(db, platform, prov, "North Carrier Inc", "north carrier")
+    _party(db, platform, prov, "South Carrier, LLC", "south carrier")
+    _party(db, platform, prov, "South Carrier Inc", "south carrier")
+    assert resolve_parties(db, batch_size=1)["merged"] == 2
+    current = db.execute(
+        text("SELECT count(*) FROM canonical.party_v WHERE superseded_at IS NULL")
+    ).scalar_one()
+    assert current == 2
+
+
+def test_a_public_company_suffix_is_an_organization():
+    assert classify_party("Example Ventures Plc") == ("organization", False)
+    assert classify_party("Jane Q Public") == ("person", True)

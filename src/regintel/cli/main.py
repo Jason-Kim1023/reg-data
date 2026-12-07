@@ -291,6 +291,12 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     resolve_parties.add_argument("--scheme", default="fcc.frn", help="identifier scheme used to detect conflicting FRNs")
+    resolve_parties.add_argument(
+        "--batch-size",
+        type=int,
+        default=2000,
+        help="commit after this many merges or review rows so a stopped run can resume",
+    )
     resolve_parties.add_argument("--dry-run", action="store_true")
 
     schema = sub.add_parser(
@@ -385,17 +391,19 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
         if args.cmd == "resolve":
-            from regintel.resolution.entities import merge_duplicate_parties, resolve_parties
+            from regintel.resolution.entities import resolve_parties
             from regintel.workflow.engine import audit
 
-            if args.dry_run:
-                payload = merge_duplicate_parties(session, scheme=args.scheme, dry_run=True)
-                payload["ok"] = True
-                payload["dry_run"] = True
-            else:
-                payload = resolve_parties(session, scheme=args.scheme)
-                payload["ok"] = True
-                payload["dry_run"] = False
+            payload = resolve_parties(
+                session,
+                scheme=args.scheme,
+                batch_size=args.batch_size,
+                dry_run=bool(args.dry_run),
+                commit=not bool(args.dry_run),
+            )
+            payload["ok"] = True
+            payload["dry_run"] = bool(args.dry_run)
+            if not args.dry_run:
                 audit(
                     session,
                     "regintel",

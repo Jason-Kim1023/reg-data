@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -171,23 +172,6 @@ def _is_spec_affiliate(left: dict, right: dict, rules: list[dict]) -> bool:
     return False
 
 
-def _party_rows(session: Session, scheme: str) -> list[dict]:
-    rows = all_(
-        session,
-        """
-        SELECT p.entity_id, p.normalized_name, p.display_name, p.provenance_id, p.version_id,
-               e.created_at, i.value AS frn, i.identifier_id
-          FROM canonical.party_v p
-          JOIN canonical.entity e ON e.entity_id = p.entity_id
-          LEFT JOIN canonical.identifier i
-            ON i.entity_id = p.entity_id AND i.scheme = :scheme AND i.superseded_at IS NULL
-         WHERE p.superseded_at IS NULL
-        """,
-        scheme=scheme,
-    )
-    return [dict(row) for row in rows]
-
-
 def _group_parties(rows: list[dict]) -> dict[UUID, dict]:
     grouped: dict[UUID, dict] = {}
     for row in rows:
@@ -227,6 +211,16 @@ def find_or_create_party(
     return ensure_entity(session, "Party", jurisdiction=jurisdiction, authority_id=authority_id)
 
 
+_MIN_NAME_CHARS = 3
+_DEFAULT_BATCH = 2000
+_BLOCK_CAP = 500
+
+
+def _name_is_specific(name: str) -> bool:
+    """A one- or two-character name is not enough to merge on."""
+    return len(name.strip()) >= _MIN_NAME_CHARS
+
+
 def _party_for_name_and_frn(session: Session, *, name: str, frn: str, scheme: str) -> UUID | None:
     norm = normalize_name(name)
     if frn:
@@ -243,13 +237,26 @@ def _party_for_name_and_frn(session: Session, *, name: str, frn: str, scheme: st
             owner_norm = str((owner_row or {}).get("normalized_name") or "").strip()
             if not owner_norm or owner_norm == norm:
                 return owner
-    if not norm:
+    if not _name_is_specific(norm):
         return None
-    parties = [
-        party
-        for party in _group_parties(_party_rows(session, scheme)).values()
-        if party["normalized_name"] == norm
-    ]
+    rows = all_(
+        session,
+        """
+        SELECT p.entity_id, p.normalized_name, p.display_name, p.provenance_id,
+               e.created_at, i.value AS frn
+          FROM canonical.party_v p
+          JOIN canonical.entity e ON e.entity_id = p.entity_id
+          LEFT JOIN canonical.identifier i
+            ON i.entity_id = p.entity_id
+           AND i.scheme = :scheme
+           AND i.superseded_at IS NULL
+         WHERE p.superseded_at IS NULL
+           AND p.normalized_name = :norm
+        """,
+        scheme=scheme,
+        norm=norm,
+    )
+    parties = list(_group_parties([dict(row) for row in rows]).values())
     if not parties:
         return None
     distinct = {value for party in parties for value in party["frns"]}
@@ -269,35 +276,116 @@ def _party_for_name_and_frn(session: Session, *, name: str, frn: str, scheme: st
     return chosen[0]["entity_id"]
 
 
-def merge_duplicate_parties(session: Session, *, scheme: str = "fcc.frn", dry_run: bool = False) -> dict[str, int]:
+_ELIGIBLE_NAMES = """
+WITH sized AS (
+  SELECT p.normalized_name,
+         count(DISTINCT p.entity_id) AS parties,
+         count(DISTINCT i.value) AS identifiers
+    FROM canonical.party_v p
+    LEFT JOIN canonical.identifier i
+      ON i.entity_id = p.entity_id
+     AND i.scheme = :scheme
+     AND i.superseded_at IS NULL
+   WHERE p.superseded_at IS NULL
+     AND char_length(btrim(p.normalized_name)) >= :min_len
+   GROUP BY p.normalized_name
+)
+SELECT normalized_name
+  FROM sized
+ WHERE parties > 1
+   AND identifiers <= 1
+ ORDER BY normalized_name
+ LIMIT :lim
+"""
+
+_ELIGIBLE_COUNT = """
+WITH sized AS (
+  SELECT p.normalized_name,
+         count(DISTINCT p.entity_id) AS parties,
+         count(DISTINCT i.value) AS identifiers
+    FROM canonical.party_v p
+    LEFT JOIN canonical.identifier i
+      ON i.entity_id = p.entity_id
+     AND i.scheme = :scheme
+     AND i.superseded_at IS NULL
+   WHERE p.superseded_at IS NULL
+     AND char_length(btrim(p.normalized_name)) >= :min_len
+   GROUP BY p.normalized_name
+)
+SELECT COALESCE(SUM(parties - 1), 0) AS merged, COUNT(*) AS groups
+  FROM sized
+ WHERE parties > 1
+   AND identifiers <= 1
+"""
+
+
+def _commit(session: Session, enabled: bool) -> None:
+    if enabled:
+        session.commit()
+
+
+def merge_duplicate_parties(
+    session: Session,
+    *,
+    scheme: str = "fcc.frn",
+    dry_run: bool = False,
+    batch_size: int = _DEFAULT_BATCH,
+    commit: bool = True,
+) -> dict[str, int]:
     """Supersede extra parties that share a normalized name and at most one FRN.
 
     The survivor keeps the FRN when one of the group has it, otherwise the
     oldest party. Identifiers and current relationships move to the survivor.
-    A name with two FRNs stays split. Fuzzy names are not merged here.
+    A name of two characters or fewer is not merged. Two FRNs under one name
+    stay split. Each batch commits, so a stopped run resumes from the parties
+    that are still current.
     """
-    groups: dict[str, list[dict]] = {}
-    for party in _group_parties(_party_rows(session, scheme)).values():
-        if not party["normalized_name"]:
-            continue
-        groups.setdefault(party["normalized_name"], []).append(party)
+    size = max(1, int(batch_size))
+    if dry_run:
+        row = first(session, _ELIGIBLE_COUNT, scheme=scheme, min_len=_MIN_NAME_CHARS) or {}
+        return {"merged": int(row.get("merged") or 0), "groups": int(row.get("groups") or 0)}
     merged = 0
     groups_merged = 0
-    for members in groups.values():
-        if len(members) < 2:
-            continue
-        distinct = {value for party in members for value in party["frns"]}
-        if len(distinct) > 1:
-            continue
-        groups_merged += 1
-        with_frn = [party for party in members if party["frns"]]
-        pool = with_frn or members
-        pool.sort(key=lambda party: (party["created_at"], party["entity_id"].int))
-        survivor = pool[0]["entity_id"]
-        for party in members:
-            if party["entity_id"] == survivor:
+    while True:
+        names = [
+            str(row["normalized_name"])
+            for row in all_(session, _ELIGIBLE_NAMES, scheme=scheme, min_len=_MIN_NAME_CHARS, lim=size)
+        ]
+        if not names:
+            break
+        members = all_(
+            session,
+            """
+            SELECT p.entity_id, p.normalized_name, p.display_name, p.provenance_id,
+                   e.created_at, i.value AS frn
+              FROM canonical.party_v p
+              JOIN canonical.entity e ON e.entity_id = p.entity_id
+              LEFT JOIN canonical.identifier i
+                ON i.entity_id = p.entity_id
+               AND i.scheme = :scheme
+               AND i.superseded_at IS NULL
+             WHERE p.superseded_at IS NULL
+               AND p.normalized_name = ANY(CAST(:names AS text[]))
+            """,
+            scheme=scheme,
+            names=names,
+        )
+        by_name: dict[str, list[dict]] = {}
+        for party in _group_parties([dict(row) for row in members]).values():
+            by_name.setdefault(str(party["normalized_name"]), []).append(party)
+        pending = 0
+        for group in by_name.values():
+            distinct = {value for party in group for value in party["frns"]}
+            if len(group) < 2 or len(distinct) > 1:
                 continue
-            if not dry_run:
+            groups_merged += 1
+            with_frn = [party for party in group if party["frns"]]
+            pool = with_frn or group
+            pool.sort(key=lambda party: (party["created_at"], party["entity_id"].int))
+            survivor = pool[0]["entity_id"]
+            for party in group:
+                if party["entity_id"] == survivor:
+                    continue
                 _repoint_party(session, party["entity_id"], survivor)
                 _assert(
                     session,
@@ -308,7 +396,14 @@ def merge_duplicate_parties(session: Session, *, scheme: str = "fcc.frn", dry_ru
                     features={"normalized_name": 1.0, "frn_conflict": 0.0},
                     decided_by="policy:exact_normalized_name",
                 )
-            merged += 1
+                merged += 1
+                pending += 1
+                if pending >= size:
+                    _commit(session, commit)
+                    pending = 0
+        _commit(session, commit and pending > 0)
+        if len(names) < size:
+            break
     return {"merged": merged, "groups": groups_merged}
 
 
@@ -401,87 +496,190 @@ def first_identifier(session: Session, entity_id: UUID, scheme: str, value: str)
     )
 
 
-def resolve_parties(
-    session: Session, specs: list[dict] | None = None, *, scheme: str = "fcc.frn"
-) -> dict[str, int]:
-    """Exact normalized name, and an FRN that agrees with that name, become one party.
+def _pair(left: UUID, right: UUID) -> tuple[UUID, UUID]:
+    return tuple(sorted((left, right), key=lambda item: item.int))
 
-    A resemblance that is not the same normalized name is queued. Affiliates
-    are linked with affiliated_with and are never same_as.
+
+def _review_parties(session: Session, scheme: str) -> list[dict]:
+    rows = all_(
+        session,
+        """
+        SELECT p.entity_id, p.display_name, p.normalized_name, p.provenance_id, p.attrs, p.address,
+               (SELECT i.value FROM canonical.identifier i
+                 WHERE i.entity_id = p.entity_id AND i.scheme = :scheme AND i.superseded_at IS NULL
+                 LIMIT 1) AS frn
+          FROM canonical.party_v p
+         WHERE p.superseded_at IS NULL
+           AND char_length(btrim(p.normalized_name)) >= :min_len
+        """,
+        scheme=scheme,
+        min_len=_MIN_NAME_CHARS,
+    )
+    return [dict(row) for row in rows]
+
+
+def _flush_reviews(session: Session, pending: int, *, batch_size: int, commit: bool, dry_run: bool) -> int:
+    if pending >= batch_size and not dry_run:
+        _commit(session, commit)
+        return 0
+    return pending
+
+
+def queue_party_reviews(
+    session: Session,
+    parties: list[dict],
+    rules: list[dict],
+    *,
+    batch_size: int = _DEFAULT_BATCH,
+    commit: bool = True,
+    dry_run: bool = False,
+    block_cap: int = _BLOCK_CAP,
+) -> dict[str, int]:
+    """Queue name resemblances inside a shared token, and link declared affiliates.
+
+    Pairs are compared only when they share a name token or an address token.
+    A token shared by more than ``block_cap`` parties is skipped. Exact-name
+    merges are already done. A resemblance is ``unresolved`` and is never merged.
     """
-    merged = merge_duplicate_parties(session, scheme=scheme)
-    parties = load_parties(session)
-    rules = affiliate_rules(specs)
+    size = max(1, int(batch_size))
     queued = 0
     affiliates = 0
+    pending = 0
     seen: set[tuple[UUID, UUID]] = set()
-    for i, left in enumerate(parties):
-        for right in parties[i + 1 :]:
-            if left["entity_id"] == right["entity_id"]:
-                continue
-            pair = tuple(sorted((left["entity_id"], right["entity_id"]), key=lambda u: u.int))
-            if pair in seen:
-                continue
-            left_names = _names(left)
-            right_names = _names(right)
-            sim = max(name_similarity(a, b) for a in left_names for b in right_names)
-            addr = address_similarity(left, right)
-            same_frn = bool(left.get("frn") and left.get("frn") == right.get("frn"))
-            if same_frn:
-                # Ingest should already have collapsed these. If two rows remain, merge.
-                _assert(
-                    session,
-                    entity_a=left["entity_id"],
-                    entity_b=right["entity_id"],
+
+    def remember(left: dict, right: dict, **assertion: Any) -> None:
+        nonlocal pending
+        pair = _pair(left["entity_id"], right["entity_id"])
+        if pair in seen or left["entity_id"] == right["entity_id"]:
+            return
+        seen.add(pair)
+        if not dry_run:
+            _assert(session, entity_a=left["entity_id"], entity_b=right["entity_id"], **assertion)
+        pending = _flush_reviews(session, pending + 1, batch_size=size, commit=commit, dry_run=dry_run)
+
+    by_frn: dict[str, list[dict]] = {}
+    for party in parties:
+        if party.get("frn"):
+            by_frn.setdefault(str(party["frn"]), []).append(party)
+    for group in by_frn.values():
+        for index, left in enumerate(group):
+            for right in group[index + 1 :]:
+                remember(
+                    left,
+                    right,
                     decision="same_as",
                     score=1.0,
-                    features={"frn_exact": 1.0, "name_sim": sim, "address_sim": addr},
+                    features={"frn_exact": 1.0},
                     decided_by="policy:auto_exact_frn",
                 )
-                seen.add(pair)
-                continue
-            if _is_spec_affiliate(left, right, rules):
-                _assert(
-                    session,
-                    entity_a=left["entity_id"],
-                    entity_b=right["entity_id"],
+
+    for rule in rules:
+        lefts = [party for party in parties if _matches_endpoint(party, rule["left"])]
+        rights = [party for party in parties if _matches_endpoint(party, rule["right"])]
+        for left in lefts:
+            for right in rights:
+                pair = _pair(left["entity_id"], right["entity_id"])
+                if pair in seen or left["entity_id"] == right["entity_id"]:
+                    continue
+                if not dry_run and left.get("provenance_id") is not None:
+                    link_relationship(
+                        session,
+                        rel_type="affiliated_with",
+                        from_id=left["entity_id"],
+                        to_id=right["entity_id"],
+                        provenance_id=left["provenance_id"],
+                        valid_from=datetime.now(UTC),
+                        basis="inferred",
+                        confidence=0.8,
+                        supporting=[right["provenance_id"]] if right.get("provenance_id") else None,
+                    )
+                remember(
+                    left,
+                    right,
                     decision="related",
                     score=0.8,
-                    features={"affiliate_family": 1.0, "frn_exact": 0.0, "name_sim": sim},
+                    features={"affiliate_family": 1.0, "frn_exact": 0.0},
                     decided_by="policy:affiliated_with",
                 )
-                link_relationship(
-                    session,
-                    rel_type="affiliated_with",
-                    from_id=left["entity_id"],
-                    to_id=right["entity_id"],
-                    provenance_id=left["provenance_id"],
-                    valid_from=datetime.now(UTC),
-                    basis="inferred",
-                    confidence=0.8,
-                    supporting=[right["provenance_id"]],
-                )
                 affiliates += 1
-                seen.add(pair)
-                continue
-            # A missing FRN, or only a name/address resemblance, is a review item. Never a merge.
-            if sim >= 0.66 or (addr >= 0.8 and sim >= 0.3):
+
+    blocks: dict[str, dict[UUID, dict]] = {}
+    for party in parties:
+        tokens: set[str] = set()
+        for label in _names(party):
+            tokens.update(tok for tok in name_tokens(label) if len(tok) >= 3)
+        for tok in name_tokens(_address_text(party)):
+            if len(tok) >= 4:
+                tokens.add(f"addr:{tok}")
+        for tok in tokens:
+            blocks.setdefault(tok, {})[party["entity_id"]] = party
+    for members in blocks.values():
+        group = list(members.values())
+        if len(group) < 2 or len(group) > block_cap:
+            continue
+        for index, left in enumerate(group):
+            for right in group[index + 1 :]:
+                pair = _pair(left["entity_id"], right["entity_id"])
+                if pair in seen:
+                    continue
+                left_names = _names(left)
+                right_names = _names(right)
+                sim = max(name_similarity(a, b) for a in left_names for b in right_names)
+                addr = address_similarity(left, right)
+                if sim < 0.66 and not (addr >= 0.8 and sim >= 0.3):
+                    continue
                 score = max(sim, addr * 0.9)
-                _assert(
-                    session,
-                    entity_a=left["entity_id"],
-                    entity_b=right["entity_id"],
+                remember(
+                    left,
+                    right,
                     decision="unresolved",
                     score=round(min(score, 0.99), 4),
                     features={"name_sim": round(sim, 4), "address_sim": round(addr, 4), "frn_exact": 0.0},
                     decided_by="queue:human",
                 )
                 queued += 1
-                seen.add(pair)
+    if pending and not dry_run:
+        _commit(session, commit)
+    return {"queued": queued, "affiliates": affiliates}
+
+
+def resolve_parties(
+    session: Session,
+    specs: list[dict] | None = None,
+    *,
+    scheme: str = "fcc.frn",
+    batch_size: int = _DEFAULT_BATCH,
+    commit: bool = True,
+    dry_run: bool = False,
+) -> dict[str, int]:
+    """Exact normalized name, and an FRN that agrees with that name, become one party.
+
+    A resemblance that is not the same normalized name is queued inside a shared
+    token block. Affiliates are linked with affiliated_with and are never same_as.
+    Batches commit, so a stopped run can be started again.
+    """
+    merged = merge_duplicate_parties(
+        session, scheme=scheme, dry_run=dry_run, batch_size=batch_size, commit=commit
+    )
+    parties = _review_parties(session, scheme)
+    review = queue_party_reviews(
+        session,
+        parties,
+        affiliate_rules(specs),
+        batch_size=batch_size,
+        commit=commit,
+        dry_run=dry_run,
+    )
     same_as = int(
         scalar(
             session,
             "SELECT count(*) FROM resolution.assertion WHERE decision = 'same_as' AND superseded_at IS NULL",
         )
+        or 0
     )
-    return {"queued": queued, "affiliates": affiliates, "same_as": same_as, "merged": int(merged["merged"])}
+    return {
+        "queued": int(review["queued"]),
+        "affiliates": int(review["affiliates"]),
+        "same_as": same_as,
+        "merged": int(merged["merged"]),
+    }
