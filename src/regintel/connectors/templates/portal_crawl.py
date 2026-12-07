@@ -15,9 +15,8 @@ from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from regintel.config import Settings, repo_root
+from regintel.config import Settings
 from regintel.db import exec_, first
-from regintel.extract.persist import store_pdf
 from regintel.fetch.browser import BrowserBlocked, PublicUiBrowser, WallClock, assert_public_ui_url
 from regintel.fetch.guard import RateLimiter, VirtualClock, check_request
 from regintel.fetch.http import httpx_transport, payload_byte_count
@@ -46,14 +45,29 @@ class PortalProfile:
     shell: Callable[[str], bool]
     service: str
     history_gap: dict
+    enumeration: str
+
+
+def _load_plugin(spec: dict):
+    import importlib
+
+    plugin = (spec.get("fetch") or {}).get("plugin") or {}
+    module_name = plugin.get("module")
+    if not module_name:
+        raise KeyError(f"{spec['source']['key']} fetch.plugin.module is required for a portal")
+    module = importlib.import_module(module_name)
+    return (
+        getattr(module, plugin.get("parse") or "parse"),
+        getattr(module, plugin.get("select") or "select"),
+        getattr(module, plugin.get("shell") or "shell"),
+    )
 
 
 def profile_from_spec(spec: dict) -> PortalProfile:
-    """Build the portal profile from a bound spec. Pace and service come from the spec."""
+    """Build the portal profile from a bound spec. The parser is the spec's plugin."""
     from urllib.parse import urlparse
 
-    from regintel.connectors.icfs_page import looks_like_js_shell, parse_icfs_page, select_file_numbers
-
+    parse, select, shell = _load_plugin(spec)
     service = str((spec.get("scope") or {}).get("filter", {}).get("subsystem") or "").upper()
     base = spec["access"]["base_url"].rstrip("/")
     home = spec["fetch"].get("home") or base
@@ -61,6 +75,10 @@ def profile_from_spec(spec: dict) -> PortalProfile:
     polite = spec["fetch"]["politeness"]
     limits = spec["fetch"].get("limits") or {}
     scope_key = spec["scope"]["key"]
+    enumeration = ((spec.get("fetch") or {}).get("enumeration") or {}).get("strategy") or "rendered_lists"
+    record_url = spec["fetch"].get("record_url") or "{base}?id=ibfs_application_summary&number={file_number}"
+    natural = spec["fetch"].get("natural_key") or "icfs:{file_number}"
+    declared_gap = ((spec.get("fetch") or {}).get("enumeration") or {}).get("gap") or {}
     return PortalProfile(
         source_key=spec["source"]["key"],
         spec_key=scope_key,
@@ -71,19 +89,21 @@ def profile_from_spec(spec: dict) -> PortalProfile:
         min_delay_ms=int(polite["min_delay_ms"]),
         sample_cap=int(limits.get("sample") or 20),
         full_cap=limits.get("full"),
-        application_url=lambda number, root=base: f"{root}?id=ibfs_application_summary&number={number}",
-        natural_key=lambda number: f"icfs:{number}",
-        parse=parse_icfs_page,
-        select=lambda numbers, code=service: select_file_numbers(numbers, code),
-        shell=looks_like_js_shell,
+        application_url=lambda number, template=record_url, root=base: template.format(
+            base=root, file_number=number
+        ),
+        natural_key=lambda number, template=natural: template.format(file_number=number),
+        parse=parse,
+        select=lambda numbers, code=service: select(numbers, code),
+        shell=shell,
         service=service,
+        enumeration=enumeration,
         history_gap={
-            "what": f"{service} history the rendered home lists do not show",
-            "why": (
-                f"{scope_key} opens {service} file numbers on the rendered public home lists "
-                "(Recent Filings, Recent Actions, Recent Public Notices) and downloads "
-                "their exhibits. It does not run an Advanced Search history crawl and "
-                "does not ingest other services shown beside them."
+            "what": declared_gap.get("what") or f"{service} history the rendered public pages do not show",
+            "why": declared_gap.get("why")
+            or (
+                f"{scope_key} uses enumeration {enumeration}. It opens public pages only. "
+                "It does not craft an internal query, and file numbers it never renders stay a gap."
             ),
             "host": host,
         },
@@ -104,6 +124,7 @@ def portal_plan(profile: PortalProfile, *, limit: int | None = None) -> dict:
         "home": profile.home_url,
         "pace": {"max_requests_per_min": profile.per_min, "min_delay_ms": profile.min_delay_ms},
         "crafted_queries": False,
+        "enumeration": profile.enumeration,
         "limit": limit,
     }
 
@@ -210,8 +231,8 @@ def crawl_portal(
     if profile.shell(home_text):
         gaps.append(
             {
-                "what": "ICFS home was an unrendered JavaScript shell",
-                "why": "The rendered page contained no SAT file numbers. No ServiceNow table or widget query was issued.",
+                "what": f"{profile.service} home was an unrendered JavaScript shell",
+                "why": "The rendered page contained no file numbers for this service. No internal query was issued.",
                 "host": profile.host,
             }
         )
@@ -223,7 +244,7 @@ def crawl_portal(
     if others:
         gaps.append(
             {
-                "what": "non-SAT file numbers on the ICFS home lists",
+                "what": f"other services on the {profile.service} home lists",
                 "why": (
                     f"{profile.spec_key} stores {profile.service} filings only. Left on the page: "
                     + ", ".join(f"{service} {count}" for service, count in sorted(others.items()))
@@ -239,7 +260,14 @@ def crawl_portal(
         cap = profile.full_cap
     try:
         selected = kept if cap is None else kept[:cap]
-        for number in selected:
+        queue = list(selected)
+        seen = set(queue)
+        opened = 0
+        while queue:
+            if cap is not None and opened >= cap:
+                break
+            number = queue.pop(0)
+            opened += 1
             if _already_stored(session, source_id, profile.natural_key(number)):
                 skipped.append(number)
                 continue
@@ -301,29 +329,38 @@ def crawl_portal(
                     )
                     continue
                 name = _attachment_name(blob.headers, exhibit)
-                path = repo_root() / ".data" / "tmp" / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(blob.body)
+                from regintel.ingest.documents import save_downloaded_body
+
                 try:
-                    store_pdf(
+                    saved = save_downloaded_body(
                         session,
-                        store,
+                        settings,
                         source_id=source_id,
-                        path=path,
-                        source_url=exhibit,
+                        scope_key=profile.scope_key,
+                        url=exhibit,
+                        body=blob.body,
+                        parent_record_id=parsed.get("_source_record_id"),
                         title=name,
                         doc_kind="exhibit",
-                        scope_key=profile.scope_key,
+                        method="get",
                         run_id=run_id,
                     )
                 except Exception as exc:
+                    saved = {"ok": False, "reason": f"{type(exc).__name__}: {exc}"[:300]}
+                if not saved.get("ok"):
                     gaps.append(
                         {
                             "what": f"exhibit not stored {exhibit}",
-                            "why": f"{type(exc).__name__}: {exc}"[:300],
+                            "why": saved.get("reason") or "not_stored",
                             "host": profile.host,
                         }
                     )
+            if profile.enumeration == "follow_rendered_links":
+                extra, _counts = profile.select(list(parsed.get("file_numbers") or []))
+                for item in extra:
+                    if item not in seen:
+                        seen.add(item)
+                        queue.append(item)
             written.append(parsed["file_number"])
             session.commit()
     except BrowserBlocked as denied:
@@ -357,7 +394,7 @@ def _attachment_name(headers, url: str) -> str:
 
 def _blocked_gap(profile: PortalProfile, reason: str) -> dict:
     return {
-        "what": f"ICFS page blocked ({reason})",
+        "what": f"{profile.service} page blocked ({reason})",
         "why": "Stopped. CAPTCHA, login, and HTTP 403 are not evaded.",
         "host": profile.host,
         "http_status": 403 if reason == "403" else None,

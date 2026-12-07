@@ -15,6 +15,128 @@ from regintel.fetch.store import store_for
 from regintel.workflow.engine import audit
 
 
+def save_downloaded_body(
+    session: Session,
+    settings: Settings,
+    *,
+    source_id: UUID,
+    scope_key: str,
+    url: str,
+    body: bytes,
+    parent_record_id: int | None = None,
+    filing_ref: str | None = None,
+    title: str | None = None,
+    doc_kind: str = "attachment",
+    method: str = "get",
+    run_id: UUID | None = None,
+) -> dict:
+    """Store bytes once and bind the harvest row to this URL and parent record.
+
+    Worker downloads, harvest run, and the portal crawler all call this. A second
+    save of the same URL reuses the document version.
+    """
+    if not body:
+        bind_download(
+            session,
+            scope_key=scope_key,
+            url=url,
+            status="gap",
+            method=method,
+            gap_reason="empty_body",
+            filing_ref=filing_ref,
+            parent_record_id=parent_record_id,
+        )
+        return {"ok": False, "reason": "empty_body", "url": url}
+    suffix = ".pdf" if body.startswith(b"%PDF") else suffix_for(url, body)
+    path = Path(tempfile_name(suffix))
+    path.write_bytes(body)
+    try:
+        store = store_for(settings)
+        label = title or filing_ref or path.name
+        if body.startswith(b"%PDF"):
+            version_id = store_pdf(
+                session,
+                store,
+                source_id=source_id,
+                path=path,
+                source_url=url,
+                title=label,
+                doc_kind=doc_kind,
+                scope_key=scope_key,
+                run_id=run_id,
+                source_document_ref=url,
+            )
+        else:
+            extracted = extract_office(path)
+            if extracted is None:
+                bind_download(
+                    session,
+                    scope_key=scope_key,
+                    url=url,
+                    status="gap",
+                    method=method,
+                    gap_reason="no_extractor",
+                    filing_ref=filing_ref,
+                    parent_record_id=parent_record_id,
+                )
+                return {"ok": False, "reason": "no_extractor", "url": url}
+            version_id = store_extracted(
+                session,
+                store,
+                source_id=source_id,
+                path=path,
+                extracted=extracted,
+                source_url=url,
+                title=label,
+                doc_kind=doc_kind,
+                scope_key=scope_key,
+                run_id=run_id,
+                source_document_ref=url,
+            )
+    finally:
+        path.unlink(missing_ok=True)
+    if version_id is None:
+        bind_download(
+            session,
+            scope_key=scope_key,
+            url=url,
+            status="gap",
+            method=method,
+            gap_reason="not_stored",
+            filing_ref=filing_ref,
+            parent_record_id=parent_record_id,
+        )
+        return {"ok": False, "reason": "not_stored", "url": url}
+    digest = sha256_bytes(body)
+    bind_download(
+        session,
+        scope_key=scope_key,
+        url=url,
+        status="stored",
+        method=method,
+        sha256=digest,
+        document_version_id=version_id,
+        filing_ref=filing_ref,
+        parent_record_id=parent_record_id,
+    )
+    return {
+        "ok": True,
+        "url": url,
+        "sha256": digest,
+        "document_version_id": version_id,
+        "parent_record_id": parent_record_id,
+    }
+
+
+def tempfile_name(suffix: str) -> str:
+    import tempfile
+
+    handle = tempfile.NamedTemporaryFile(prefix="regintel-", suffix=suffix, delete=False)
+    name = handle.name
+    handle.close()
+    return name
+
+
 def ingest_document_file(
     session: Session,
     settings: Settings,
@@ -66,6 +188,7 @@ def ingest_document_file(
                 status="gap",
                 gap_reason="no_extractor",
                 filing_ref=item.get("filing_ref"),
+                parent_record_id=item.get("parent_record_id"),
             )
             return {"ok": False, "reason": "no_extractor", "url": item["source_url"]}
         version_id = store_extracted(
@@ -87,6 +210,7 @@ def ingest_document_file(
             status="gap",
             gap_reason="not_stored",
             filing_ref=item.get("filing_ref"),
+            parent_record_id=item.get("parent_record_id"),
         )
         return {"ok": False, "reason": "not_stored", "url": item["source_url"]}
     bind_download(
@@ -98,6 +222,7 @@ def ingest_document_file(
         sha256=sha256_bytes(data),
         document_version_id=version_id,
         filing_ref=item.get("filing_ref"),
+        parent_record_id=item.get("parent_record_id"),
     )
     audit(
         session,

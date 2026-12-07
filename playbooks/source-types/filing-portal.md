@@ -6,6 +6,10 @@ When to use it: a JavaScript site whose public pages list applications and exhib
 
 A spec whose access kind is `browser_portal`. For ICFS SAT the scope key is `icfs.sat`.
 
+## Enumeration
+
+The spec declares `fetch.enumeration.strategy`. `rendered_lists` opens the public home lists. `follow_rendered_links` keeps opening file numbers that those public pages link, which is the full-history walk. It does not craft an internal query. `--limit` on `regintel crawl portal` stops the walk after that many records. Numbers the pages never show stay a coverage gap.
+
 ## Steps
 
 1. `regintel crawl portal --spec icfs.sat --dry-run` prints the home URL and the pace. It does not fetch. Check: `pace.max_requests_per_min` is 6 and `min_delay_ms` is 10000, and `crafted_queries` is false.

@@ -39,6 +39,15 @@ def test_probe_reads_the_fixture_when_live_http_is_off():
     assert "id_submission" in payload["field_names"]
 
 
+def test_portal_enumeration_and_record_url_come_from_the_spec():
+    from regintel.connectors.templates.portal_crawl import profile_from_spec
+
+    profile = profile_from_spec(find_spec("fcc.icfs:service=sat"))
+    assert profile.enumeration == "follow_rendered_links"
+    assert profile.natural_key("SAT-LOA-20261119-00459") == "icfs:SAT-LOA-20261119-00459"
+    assert "number=SAT-LOA-20261119-00459" in profile.application_url("SAT-LOA-20261119-00459")
+
+
 def test_engine_source_names_live_in_specs_not_in_python():
     root = Path(__file__).resolve().parents[2] / "src" / "regintel"
     offenders = []

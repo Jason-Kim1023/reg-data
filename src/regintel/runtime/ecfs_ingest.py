@@ -458,6 +458,15 @@ def ingest_ecfs_live(
                     session.commit()
                     pending = 0
             _remember_urls(cursor, page_urls)
+            stored_parents = dict(cursor.get("attachment_parents") or {})
+            for filing in page.filings:
+                parent = filing.get("_source_record_id")
+                if not parent:
+                    continue
+                for src in attachment_srcs(filing):
+                    stored_parents[src] = parent
+            if stored_parents:
+                cursor["attachment_parents"] = stored_parents
             window["next_offset"] = offset + ECFS_PAGE_LIMIT
             cursor["window_index"] = index
             cursor["windows"] = windows
@@ -476,6 +485,7 @@ def ingest_ecfs_live(
                     "page": True,
                     "filings": records_done,
                     "attachment_urls": list(cursor.get("attachment_urls") or []),
+                    "attachment_parents": dict(cursor.get("attachment_parents") or {}),
                     "live": True,
                 }
         cursor["window_index"] = index + 1
@@ -494,6 +504,7 @@ def ingest_ecfs_live(
             "page": True,
             "filings": records_done,
             "attachment_urls": list(cursor.get("attachment_urls") or []),
+            "attachment_parents": dict(cursor.get("attachment_parents") or {}),
             "live": True,
             "skipped": True,
         }
@@ -531,6 +542,7 @@ def ingest_ecfs_live(
         "frozen_end": cursor["frozen_end"],
         "delta": bool(cursor.get("delta")),
         "attachment_urls": list(cursor.get("attachment_urls") or []),
+        "attachment_parents": dict(cursor.get("attachment_parents") or {}),
     }
 
 
@@ -644,6 +656,9 @@ def ingest_ecfs(
         "filings": filing_count,
         "filer_upload_urls": len(filer_gaps),
         "attachment_urls": urls,
+        "attachment_parents": {
+            gap["url"]: gap["parent_record_id"] for gap in filer_gaps if gap.get("parent_record_id")
+        },
         "reported": reported,
         "reconcile": recon,
     }
@@ -737,6 +752,7 @@ def _one_filing(
         natural_key=f"ecfs:{sid}",
         raw=sid,
     )
+    filing["_source_record_id"] = record_id
     if not created and parties_only_names is None:
         return False
     prov = insert_provenance(
@@ -804,10 +820,10 @@ def _one_filing(
     for doc in filing.get("documents") or []:
         src = doc.get("src") or ""
         if is_filer_upload(src):
-            filer_gaps.append({"url": src, "stance": "browser_download"})
+            filer_gaps.append({"url": src, "stance": "browser_download", "parent_record_id": record_id})
             continue
         if src and not is_fcc_issued(src):
-            filer_gaps.append({"url": src, "stance": "out_of_host"})
+            filer_gaps.append({"url": src, "stance": "out_of_host", "parent_record_id": record_id})
     return True
 
 
