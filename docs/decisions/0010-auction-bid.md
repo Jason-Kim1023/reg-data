@@ -1,6 +1,6 @@
 # ADR 0010 — An auction bid needs its own concept
 
-Status: proposed. Gate: human. No migration in this change.
+Status: accepted. Jason approved this concept at 8:19 AM ET on 7 December 2026. The human gate is closed. This change records that approval. It does not add the table.
 
 ## Why
 
@@ -25,14 +25,18 @@ Award-specific lot columns stay in `source_columns`. The shared columns are the 
 
 ## Proposal
 
-A new concept `AuctionBid`, table `canonical.auction_bid_v`. This is `change_size: large`. `regintel schema review` gates it to a person. This ADR does not add the table. The results notices stay on the concepts in ADR 0007.
+A new concept `AuctionBid`, table `canonical.auction_bid_v`. This is `change_size: large`. `regintel schema review` gates it to a person. Jason approved it at 8:19 AM ET on 7 December 2026. This ADR does not add the table. The results notices stay on the concepts in ADR 0007.
 
 The bidder is the existing Party. The award is the existing Event, linked by `auction_id`. The bid is not an Authorization.
+
+A published amount token `REDACTED` is a null amount with `redacted` true. A zero is a real bid. Award-specific lot columns stay in `source_columns`. The shared columns are `auction_id`, `stage`, `round`, `bidder_name`, `amount`, `currency`, `band_or_lot`, `redacted`, and `source_columns`.
+
+FCC Public Reporting System round results use this same concept when they are loaded. `auction_id` is the auction number, `stage` is the round stage, `round` is the round, `bidder_name` is the bidder, `amount` is that round's bid, `currency` is USD, and `band_or_lot` is the license or market. The rest of the PRS columns stay in `source_columns`. The results-by-license file already loaded for Auction 105 is the grant, not those round rows.
 
 ## Alternatives
 
 - Authorization attrs, Event attrs, or Filing. Rejected above.
-- Leave the bid files unloaded. That is the current onboard. It stays until this proposal is accepted.
+- Leave the bid files unloaded. That was the onboard until this approval. The load is the next change.
 
 ## Overlap
 
