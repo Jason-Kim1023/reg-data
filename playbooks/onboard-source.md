@@ -13,8 +13,9 @@ The source (`fcc.ecfs:docket=26-302`, `icfs.sat`, `uls.microwave`) and `REGINTEL
 3. `regintel onboard <source>` enqueues and runs the flow. A parameterized source is `<source_key>:<name>=<value>`, for example `fcc.ecfs:docket=26-302`. Check: the JSON status is `completed`, or `waiting_approval` / `blocked` with a gate name.
 4. Follow the source-type playbook for records, attachments, and exhibits.
 5. `regintel audit attachments --scope <scope>`, then `regintel coverage --run <run_id>`, then `regintel report --run <run_id>`.
-6. `regintel coverage` with no `--run` shows every onboarded source on one list.
-7. `regintel search "<question>"` to confirm a stored chunk comes back with a page.
+6. `regintel coverage` with no `--run` is one list of every onboarded source: records loaded against the source total, and attachments total, downloaded, extracted, OCR'd, and gaps.
+7. Files or rows already fetched by an older loader go through `regintel import`. See `steps/import-existing.md`. An empty capture is a gap.
+8. `regintel search "<question>"` to confirm a stored chunk comes back with a page.
 
 ## Done
 

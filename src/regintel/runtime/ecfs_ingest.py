@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from regintel.config import Settings, repo_root
 from regintel.connectors.document_harvest import planned_browser_download_gap
 from regintel.connectors.ecfs import (
-    PHASE3_NONEXPRESS_TOTAL,
     attachment_srcs,
     build_filings_request,
     document_host,
@@ -61,7 +60,7 @@ from regintel.workflow.engine import audit
 EPOCH = datetime(2026, 12, 5, tzinfo=UTC)
 
 
-def _ecfs_url(docket: str, api_key: str, window: str, offset: int, limit: int) -> str:
+def _ecfs_url(docket: str, api_key: str, window: str, offset: int, limit: int, base_url: str) -> str:
     from urllib.parse import urlencode
 
     params = {
@@ -72,7 +71,19 @@ def _ecfs_url(docket: str, api_key: str, window: str, offset: int, limit: int) -
         "offset": str(offset),
         "limit": str(limit),
     }
-    return "https://publicapi.fcc.gov/ecfs/filings?" + urlencode(params)
+    return base_url.rstrip("?") + "?" + urlencode(params)
+
+
+def _filings_base(spec: dict) -> str:
+    base = (spec.get("fetch") or {}).get("base_url") or spec["access"]["base_url"]
+    path = ((spec.get("fetch") or {}).get("request") or {}).get("path") or "filings"
+    return base.rstrip("/") + "/" + str(path).lstrip("/")
+
+
+def _spec_for_docket(docket: str) -> dict:
+    from regintel.connectors.spec_loader import find_spec
+
+    return find_spec(f"ecfs.docket.{docket}")
 
 
 def _redact_url(url: str) -> str:
@@ -137,13 +148,17 @@ def ingest_ecfs_live(
     sleeper = sleep or time.sleep
     clock = now or (lambda: datetime.now(UTC))
     transport = transport or httpx_transport
-    source_id = platform.sources["fcc.ecfs"]
-    version_id = platform.versions["ecfs.docket.23-320"]
+    source_id = platform.sources[spec["source"]["key"]]
+    version_id = platform.versions[spec["scope"]["key"]]
     ingest_id = _ingest_run(session, version_id, run_id)
     api_key = ecfs_api_key(settings)
     docket = spec["scope"]["key"].split(".")[-1]
     scope_key = spec["scope"]["key"]
-    interval = float(settings.ecfs_min_interval_s)
+    interval = spec["fetch"]["politeness"]["min_delay_ms"] / 1000.0
+    from urllib.parse import urlparse
+
+    base = _filings_base(spec)
+    ecfs_host = urlparse(base).hostname or ""
     commit_every = max(1, int(settings.ecfs_commit_every))
     mode = _ecfs_history_mode(settings)
     checkpoint_id = ensure_checkpoint(
@@ -157,7 +172,6 @@ def ingest_ecfs_live(
     state = checkpoint_row(session, checkpoint_id)
     cursor = _cursor_dict(state.get("cursor"))
     records_done = int(state["records_done"] or 0)
-    ecfs_host = "publicapi.fcc.gov"
     interval_ms = int(round(interval * 1000)) if interval > 0 else 0
     # A test sleeper may not move the database clock. Remember a deadline this
     # caller already waited so the retry proceeds, while other workers still
@@ -244,7 +258,7 @@ def ingest_ecfs_live(
         raise last_error or EcfsPageError("ECFS request failed", retryable=True)
 
     def total_of(t0, t1) -> int:
-        url = _ecfs_url(docket, api_key, date_window_param(t0, t1), 0, 1)
+        url = _ecfs_url(docket, api_key, date_window_param(t0, t1), 0, 1, base)
         return _get(url).total
 
     if cursor.get("phase") == "done" and cursor.get("windows"):
@@ -348,7 +362,7 @@ def ingest_ecfs_live(
                 {
                     "what": f"ECFS window {window['start']}..{window['end']} still over the 10000 cap",
                     "why": "date window could not be split under the API cap",
-                    "host": "publicapi.fcc.gov",
+                    "host": ecfs_host,
                 }
             )
             cursor["window_index"] = index + 1
@@ -367,6 +381,7 @@ def ingest_ecfs_live(
                 date_window_param(parse_ecfs_instant(window["start"]), parse_ecfs_instant(window["end"])),
                 offset,
                 ECFS_PAGE_LIMIT,
+                base,
             )
             try:
                 page = _get(url)
@@ -376,7 +391,7 @@ def ingest_ecfs_live(
                         {
                             "what": f"ECFS parameter error at offset {offset}",
                             "why": str(exc),
-                            "host": "publicapi.fcc.gov",
+                            "host": ecfs_host,
                             "http_status": 200,
                         }
                     )
@@ -386,7 +401,7 @@ def ingest_ecfs_live(
                         {
                             "what": f"ECFS date window rejected at offset {offset}",
                             "why": str(exc),
-                            "host": "publicapi.fcc.gov",
+                            "host": ecfs_host,
                             "http_status": 400,
                         }
                     )
@@ -420,6 +435,7 @@ def ingest_ecfs_live(
                     proceedings,
                     filer_gaps,
                     filing_index,
+                    spec=spec,
                 )
                 if only_page:
                     if created:
@@ -542,18 +558,21 @@ def ingest_ecfs(
             transport,
             record_planned_gap=record_planned_gap,
         )
-    source_id = platform.sources["fcc.ecfs"]
-    version_id = platform.versions["ecfs.docket.23-320"]
+    source_id = platform.sources[spec["source"]["key"]]
+    version_id = platform.versions[spec["scope"]["key"]]
     ingest_id = _ingest_run(session, version_id, run_id)
     key = ecfs_api_key(settings)
+    docket = spec["_params"]["docket"]
+    fixtures = spec.get("fixtures") or {}
+    base = _filings_base(spec)
     method, url = build_filings_request(
-        docket="23-320", offset=0, limit=25, api_key=key, extra={"express_comment": "0"}
+        docket=docket, offset=0, limit=25, api_key=key, extra={"express_comment": "0"}, base_url=base
     )
     check_request(policy, method, url)
-    page_path = settings.fixtures_dir / "ecfs" / "filings_23-320_nonexpress_p1.json"
+    page_path = settings.fixtures_dir / fixtures["page"]
     payload = _load_json(page_path)
-    require_filter_echo(payload["filing"], {"proceedings.name": "23-320", "express_comment": "0"})
-    recon = reconcile_docket_aggregations(payload)
+    require_filter_echo(payload["filing"], {"proceedings.name": docket, "express_comment": "0"})
+    recon = reconcile_docket_aggregations(payload, docket)
     if not recon["ok"]:
         raise RuntimeError(f"ECFS aggregation reconcile failed: {recon}")
     raw = page_path.read_bytes()
@@ -567,43 +586,48 @@ def ingest_ecfs(
         fetched_at=datetime.now(UTC),
         sha=raw_sha,
     )
-    proc_payload = _load_json(settings.fixtures_dir / "ecfs" / "proceedings_23-320.json")
+    proc_path = settings.fixtures_dir / fixtures["proceedings"]
+    proc_payload = _load_json(proc_path) if proc_path.exists() else {}
     proceedings: dict[str, UUID] = {}
     for proc in proc_payload.get("proceeding") or []:
-        proceedings[str(proc["name"])] = _proceeding(session, platform, proc, raw_sha, ingest_id)
+        proceedings[str(proc["name"])] = _proceeding(session, platform, proc, raw_sha, ingest_id, spec=spec)
     filer_gaps: list[dict] = []
     filing_count = 0
     for index, filing in enumerate(payload["filing"]):
-        _one_filing(session, platform, filing, raw_sha, ingest_id, proceedings, filer_gaps, index)
+        _one_filing(session, platform, filing, raw_sha, ingest_id, proceedings, filer_gaps, index, spec=spec)
         filing_count += 1
-    named = {"Astranis Space Technologies Corp.", "Space Exploration Technologies Corp."}
-    q_path = settings.fixtures_dir / "ecfs" / "filings_q_Astranis.json"
-    q_payload = _load_json(q_path)
-    for filing in q_payload.get("filing") or []:
-        filers = [f.get("name") for f in filing.get("filers") or [] if isinstance(f, dict)]
-        if not any(name in named for name in filers):
+    for extra in fixtures.get("supplemental") or []:
+        when = {str(key): str(value) for key, value in (extra.get("when") or {}).items()}
+        if any(spec.get("_params", {}).get(key) != value for key, value in when.items()):
             continue
-        _one_filing(
-            session,
-            platform,
-            filing,
-            raw_sha,
-            ingest_id,
-            proceedings,
-            filer_gaps,
-            0,
-            parties_only_names=named,
-        )
-    express_path = repo_root() / "tests" / "golden" / "ecfs_express.json"
-    if express_path.exists():
-        express_payload = _load_json(express_path)
-        for filing in express_payload.get("filing") or []:
-            _one_filing(session, platform, filing, raw_sha, ingest_id, proceedings, filer_gaps, 0)
-            filing_count += 1
+        extra_path = (repo_root() if extra.get("root") == "repo" else settings.fixtures_dir) / extra["path"]
+        if not extra_path.exists():
+            continue
+        named = set(extra.get("party_names") or [])
+        for filing in (_load_json(extra_path).get("filing") or []):
+            if named:
+                filers = [f.get("name") for f in filing.get("filers") or [] if isinstance(f, dict)]
+                if not any(name in named for name in filers):
+                    continue
+            _one_filing(
+                session,
+                platform,
+                filing,
+                raw_sha,
+                ingest_id,
+                proceedings,
+                filer_gaps,
+                0,
+                parties_only_names=named or None,
+                spec=spec,
+            )
+            if not named:
+                filing_count += 1
+    reported = recon["expected"]
     _finish_ingest(
         session,
         ingest_id,
-        {"filings": filing_count, "reported_nonexpress": PHASE3_NONEXPRESS_TOTAL, "reconcile": recon},
+        {"filings": filing_count, "reported_nonexpress": reported, "reconcile": recon},
     )
     urls = [gap["url"] for gap in filer_gaps]
     gaps = [planned_browser_download_gap(urls)] if record_planned_gap and urls else []
@@ -611,22 +635,23 @@ def ingest_ecfs(
         session,
         run_id=run_id,
         source_id=source_id,
-        scope_key="ecfs.docket.23-320",
+        scope_key=spec["scope"]["key"],
         history_mode="sample",
-        summary={"filings_loaded": filing_count, "aggregation_nonexpress": PHASE3_NONEXPRESS_TOTAL},
+        summary={"filings_loaded": filing_count, "aggregation_nonexpress": reported},
         gaps=gaps,
     )
     return {
         "filings": filing_count,
         "filer_upload_urls": len(filer_gaps),
         "attachment_urls": urls,
-        "reported": PHASE3_NONEXPRESS_TOTAL,
+        "reported": reported,
         "reconcile": recon,
     }
 
 
-def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID) -> UUID:
-    source_id = platform.sources["fcc.ecfs"]
+def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID, spec: dict | None = None) -> UUID:
+    spec = spec or _spec_for_docket(str(proc["name"]))
+    source_id = platform.sources[spec["source"]["key"]]
     name = str(proc["name"])
     record_id, created = insert_source_record_ex(
         session,
@@ -648,7 +673,7 @@ def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID) ->
         source_record_id=record_id,
         method="template_rest",
         source_identifier=f"docket:{name}",
-        integration_version_id=platform.versions["ecfs.docket.23-320"],
+        integration_version_id=platform.versions[spec["scope"]["key"]],
     )
     entity = find_by_identifier(session, "fcc.docket", name)
     if entity is None:
@@ -692,8 +717,15 @@ def _one_filing(
     filer_gaps: list[dict],
     index: int,
     parties_only_names: set[str] | None = None,
+    spec: dict | None = None,
 ) -> bool:
-    source_id = platform.sources["fcc.ecfs"]
+    if spec is None:
+        names = []
+        for proc in filing.get("proceedings") or []:
+            if isinstance(proc, dict) and proc.get("name"):
+                names.append(str(proc["name"]))
+        spec = _spec_for_docket(names[0] if names else "")
+    source_id = platform.sources[spec["source"]["key"]]
     sid = str(filing["id_submission"])
     record_id, created = insert_source_record_ex(
         session,
@@ -713,7 +745,7 @@ def _one_filing(
         source_record_id=record_id,
         method="template_rest",
         source_identifier=f"ecfs:{sid}",
-        integration_version_id=platform.versions["ecfs.docket.23-320"],
+        integration_version_id=platform.versions[spec["scope"]["key"]],
     )
     short = ((filing.get("submissiontype") or {}).get("short")) or "OTHER"
     disseminated = _iso(filing.get("date_disseminated"))
@@ -749,7 +781,7 @@ def _one_filing(
             continue
         name = str(proc["name"])
         if name not in proceedings and proc.get("id_proceeding"):
-            proceedings[name] = _proceeding(session, platform, proc, raw_sha, ingest_id)
+            proceedings[name] = _proceeding(session, platform, proc, raw_sha, ingest_id, spec=spec)
         if name in proceedings:
             link_relationship(
                 session,
@@ -810,16 +842,17 @@ def _ecfs_party(session, platform, name: str, prov: UUID, valid_from: datetime) 
 
 
 def harvest_official_pdfs(
-    session, settings: Settings, platform: PlatformIds, store: ObjectStore
+    session, settings: Settings, platform: PlatformIds, spec: dict, store: ObjectStore
 ) -> list[str]:
     """FCC-issued docs.fcc.gov PDFs from fixtures.
 
     Filer-upload URLs are left for the planned browser_download harvest. This
     fixture path does not open them and does not treat that as the policy.
     """
-    source_id = platform.sources["fcc.ecfs"]
+    source_id = platform.sources[spec["source"]["key"]]
     stored: list[str] = []
-    meta = (settings.fixtures_dir / "ecfs" / "documents.meta.tsv").read_text(encoding="utf-8")
+    documents = (spec.get("fixtures") or {}).get("documents") or "ecfs/documents.meta.tsv"
+    meta = (settings.fixtures_dir / documents).read_text(encoding="utf-8")
     for line in meta.splitlines():
         if not line.strip():
             continue
@@ -843,14 +876,20 @@ def harvest_official_pdfs(
 
 def ingest_els_name_mentions(session: Session, settings: Settings, platform: PlatformIds) -> int:
     """Read the saved ELS RSS locally. This is not a connector fetch and is not onboard(fcc.els)."""
-    text = (settings.fixtures_dir / "els" / "rss_NewGrants.webfetch.txt").read_text(
+    from regintel.connectors.spec_loader import find_spec
+
+    spec = find_spec("fcc.els")
+    fixtures = spec.get("fixtures") or {}
+    text = (settings.fixtures_dir / fixtures.get("rss", "els/rss_NewGrants.webfetch.txt")).read_text(
         encoding="utf-8", errors="replace"
     )
     names = re.findall(r"to (.+?), experiment type:", text)
-    source_id = platform.sources["fcc.els"]
+    needles = [item.lower() for item in fixtures.get("name_substrings") or []]
+    source_id = platform.sources[spec["source"]["key"]]
     count = 0
     for name in names:
-        if "space exploration" not in name.lower() and "spacex" not in name.lower():
+        lowered = name.lower()
+        if needles and not any(needle in lowered for needle in needles):
             continue
         prov = insert_provenance(
             session,

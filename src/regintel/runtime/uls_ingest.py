@@ -42,11 +42,12 @@ EPOCH = datetime(2026, 12, 5, tzinfo=UTC)
 
 
 class UlsWriter:
-    def __init__(self, session: Session, platform: PlatformIds, store: ObjectStore, run_id: UUID):
+    def __init__(self, session: Session, platform: PlatformIds, store: ObjectStore, run_id: UUID, spec: dict):
         self.session = session
         self.platform = platform
-        self.source_id = platform.sources["fcc.uls"]
-        self.version_id = platform.versions["uls.microwave"]
+        self.spec = spec
+        self.source_id = platform.sources[spec["source"]["key"]]
+        self.version_id = platform.versions[spec["scope"]["key"]]
         self.ingest_id = _ingest_run(session, self.version_id, run_id)
         blob = b"uls-fixture"
         self.raw_sha = _store_bytes(session, store, blob, "text/plain")
@@ -362,7 +363,8 @@ FIXTURE_EXTRA_CAP = 20
 
 def uls_items(settings: Settings, spec: dict, *, include_golden: bool | None = None) -> list[dict]:
     allowed = set(spec["scope"]["filter"]["in"])
-    daily = settings.fixtures_dir / "uls" / "l_mw_fri"
+    directory = (spec.get("fixtures") or {}).get("directory") or ""
+    daily = settings.fixtures_dir / directory if directory else settings.fixtures_dir
     hd_width = field_count_for(spec, "HD") or 59
     en_width = field_count_for(spec, "EN") or 30
     items: list[dict] = []
@@ -398,8 +400,9 @@ def uls_items(settings: Settings, spec: dict, *, include_golden: bool | None = N
     # Synthetic SpaceX rows exist only for the offline acceptance fixture. Live runs must not see them.
     if include_golden is None:
         include_golden = not settings.live_http
-    if include_golden:
-        en_paths.append(repo_root() / "tests" / "golden" / "spacex_en.dat")
+    golden = (spec.get("fixtures") or {}).get("golden_member")
+    if include_golden and golden:
+        en_paths.append(repo_root() / golden)
     for path in en_paths:
         for rec in parse_member(read_text(path), "EN", en_width).records:
             if rec.get(6) not in {"L", "CL"}:

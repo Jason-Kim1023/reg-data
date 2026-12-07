@@ -18,6 +18,7 @@ The playbooks are written. Start at `playbooks/README.md`. FCC hosts, limits, an
 | Task | Playbook |
 |---|---|
 | Any onboarding | `playbooks/onboard-source.md` |
+| Already-fetched files or rows | `playbooks/steps/import-existing.md` |
 | A docket with filings and attachments (ECFS) | `playbooks/source-types/docket-comment-system.md` |
 | A JavaScript filing portal (ICFS) | `playbooks/source-types/filing-portal.md` |
 | A bulk database (ULS) | `playbooks/source-types/bulk-database.md` |
@@ -35,7 +36,8 @@ Run `regintel tools --json` to list every command.
 |---|---|
 | `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists |
 | `regintel qa`, `regintel search` | exists. Postgres full-text over `document_text_chunk`, with page and box. `qa` is the same command |
-| `regintel spec validate`, `spec probe` | PLANNED |
+| `regintel spec validate <target>`, `spec probe <target>` | exists. `validate` checks the spec file. `probe` reports one sample (fixtures unless `REGINTEL_LIVE_HTTP=1`) |
+| `regintel import <target> --raw-dir DIR` and `--from-database` | exists. Idempotent load of already-fetched files and existing `doc` rows. Empty captures are gaps. See `playbooks/steps/import-existing.md` |
 | `regintel schema review` | exists. Prints concepts, tables, and overlap for a proposed change. `--record` writes `ontology.schema_proposal` and `ontology.adr` |
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |

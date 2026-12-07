@@ -8,6 +8,24 @@ additionalProperties: false
 required: [spec_format_version, source, scope, access, fetch, update, records, mapping, provenance]
 properties:
   spec_format_version: {const: "1.0"}
+  parameters:
+    type: object
+    description: "Values supplied as source:name=value. {name} in the spec is replaced."
+    additionalProperties:
+      type: object
+      required: [description]
+      properties:
+        description: {type: string}
+        required: {type: boolean}
+        pattern: {type: string}
+  fixtures:
+    type: object
+    description: "Offline sample files and the parameter values CI seeds. Not used for a live full-history run."
+    additionalProperties: true
+  import:
+    type: object
+    description: "How already-fetched files and existing rows map into raw.source_record and workflow.harvest_item."
+    additionalProperties: true
   status:
     enum: [active, draft, parked]
     description: "parked = kept as a draft, excluded from the mock / current implementation slice (ELS as of 2026-12-05)."
@@ -17,6 +35,9 @@ properties:
     required: [key, authority, jurisdiction]
     properties:
       key: {type: string, pattern: "^[a-z0-9]+(\\.[a-z0-9_]+)+$"}
+      name: {type: string}
+      source_type:
+        enum: [licensing_db, filing_system, docket_system, registry, gazette, other]
       authority: {type: string}
       sub_authority: {type: string}
       jurisdiction: {type: string, pattern: "^[A-Z]{2}(-[A-Z0-9]{1,3})?$"}
@@ -118,6 +139,13 @@ properties:
     properties:
       template: {enum: [bulk_file, rest_paged, html_table, document_harvest, custom_plugin]}
       mode: {enum: [http, browser]}
+      home: {type: string}
+      limits:
+        type: object
+        additionalProperties: false
+        properties:
+          sample: {type: integer}
+          full: {type: ["integer", "null"]}
       files:
         type: array
         items:

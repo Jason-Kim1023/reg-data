@@ -191,7 +191,7 @@ def test_at4_ecfs_get_reconcile_and_filter_echo():
     assert denied.value.rule == "no_write_methods"
     page = json.loads((SAMPLES / "ecfs" / "filings_23-320_nonexpress_p1.json").read_text())
     require_filter_echo(page["filing"], {"proceedings.name": "23-320", "express_comment": "0"})
-    recon = reconcile_docket_aggregations(page)
+    recon = reconcile_docket_aggregations(page, "23-320")
     assert recon["ok"]
     assert recon["counts"]["proceedings_name"] == PHASE3_NONEXPRESS_TOTAL == 577
     orders = json.loads((SAMPLES / "ecfs" / "filings_23-320_orders.json").read_text())

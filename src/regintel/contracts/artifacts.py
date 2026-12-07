@@ -99,7 +99,7 @@ class Artifact(Frozen, Generic[P]):
     artifact_id: UUID = Field(default_factory=uuid4)
     artifact_type: str
     schema_version: str = CONTRACTS_VERSION
-    lineage_key: str                         # "fcc.uls/uls.microwave"
+    lineage_key: str                         # "source.key/scope.key"
     version: int = Field(ge=1)
     supersedes: UUID | None = None
     parent_ids: tuple[UUID, ...] = ()        # artifacts this one was derived from
@@ -128,7 +128,7 @@ class OnboardTargetKind(str, Enum):
     jurisdiction = "jurisdiction"            # "US", "DE"
     authority = "authority"                  # "FCC"
     source = "source"                        # "fcc.uls"
-    scope = "scope"                          # "fcc.uls/uls.microwave"
+    scope = "scope"                          # "source.key/scope.key"
 
 
 class OnboardRequest(Frozen):
@@ -213,7 +213,7 @@ class SourceDiscoverySpec(Frozen):
     observed_barriers: tuple[ObservedBarrier, ...] = ()
     known_limitations: tuple[Claim, ...] = ()
     related_sources: tuple[str, ...] = ()
-    candidate_scopes: tuple[str, ...] = ()   # "uls.microwave", "ecfs.docket.17-108", "icfs.sat"
+    candidate_scopes: tuple[str, ...] = ()   # bound scope keys the run may touch
     discovery_confidence: Confidence
 
 

@@ -5,7 +5,10 @@
 # If the VM is also blocked: do not circumvent; emit a CoverageReport gap and keep this spec parked.
 spec_format_version: "1.0"
 status: parked
-source: {key: fcc.els, authority: FCC, sub_authority: OET, jurisdiction: US}
+source: {key: fcc.els, name: "Experimental Licensing System", source_type: licensing_db, authority: FCC, sub_authority: OET, jurisdiction: US}
+fixtures:
+  rss: "els/rss_NewGrants.webfetch.txt"
+  name_substrings: ["space exploration", "spacex"]
 scope:
   key: els.part5
   description: "Part 5 experimental licenses and STAs: conventional (CN/CR/CM/ST/TC file types observed) and program licenses (file type PL, inferred) with their per-experiment notifications (Experiments Notification System)."

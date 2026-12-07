@@ -52,16 +52,16 @@ from regintel.workflow.engine import audit
 EPOCH = datetime(2026, 12, 5, tzinfo=UTC)
 
 
-def ingest_icfs_live(session, settings, platform, store, run_id, policy, transport) -> dict:
-    """Render the public ICFS UI through the portal_crawl template.
+def ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, transport, limit=None) -> dict:
+    """Render the public portal through the portal_crawl template.
 
-    icfs_page.py stays the parser. The template opens public pages only,
-    paces at 6/min and 10s, and skips a file number already stored.
+    The page parser stays with the connector. Pace, service, and home URL come
+    from the bound spec. A file number already stored is skipped.
     """
-    from regintel.connectors.templates.portal_crawl import crawl_portal, icfs_profile
+    from regintel.connectors.templates.portal_crawl import crawl_portal, profile_from_spec
 
     def persist(ingest_id, parsed, raw):
-        return _persist_icfs(session, platform, ingest_id, parsed, raw)
+        return _persist_icfs(session, platform, spec, ingest_id, parsed, raw)
 
     return crawl_portal(
         session,
@@ -71,14 +71,15 @@ def ingest_icfs_live(session, settings, platform, store, run_id, policy, transpo
         run_id,
         policy,
         transport,
-        profile=icfs_profile(),
+        profile=profile_from_spec(spec),
         persist=persist,
+        limit=limit,
     )
 
 
-def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> str | None:
-    source_id = platform.sources["fcc.icfs"]
-    version_id = platform.versions["icfs.sat"]
+def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes) -> str | None:
+    source_id = platform.sources[spec["source"]["key"]]
+    version_id = platform.versions[spec["scope"]["key"]]
     file_number = parsed["file_number"]
     raw_sha = sha256_text(raw.decode("utf-8", "replace"))
     ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(raw), "text/html")
@@ -160,15 +161,17 @@ def ingest_icfs(
     session: Session,
     settings: Settings,
     platform: PlatformIds,
+    spec: dict,
     store: ObjectStore,
     run_id: UUID,
     policy: FetchPolicy,
     transport=None,
+    limit=None,
 ) -> dict:
     if settings.live_http:
-        return ingest_icfs_live(session, settings, platform, store, run_id, policy, transport)
-    source_id = platform.sources["fcc.icfs"]
-    version_id = platform.versions["icfs.sat"]
+        return ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, transport, limit=limit)
+    source_id = platform.sources[spec["source"]["key"]]
+    version_id = platform.versions[spec["scope"]["key"]]
     ingest_id = _ingest_run(session, version_id, run_id)
     network_path = settings.fixtures_dir / "icfs" / "sat_loa_summary_network.json"
     network = _load_json(network_path)
@@ -310,14 +313,14 @@ def ingest_icfs(
         session,
         run_id=run_id,
         source_id=source_id,
-        scope_key="icfs.sat",
+        scope_key=spec["scope"]["key"],
         history_mode="sample",
         summary={"applications": 1, "exhibits": 2, "file_number": file_number},
         gaps=[
             {
                 "what": "SAT history the public UI does not list",
                 "why": (
-                    "No public bulk archive. icfs.sat loads SAT file numbers visible on the "
+                    "No public bulk archive. This scope loads file numbers visible on the "
                     "rendered public home lists and their exhibit downloads. It does not crawl "
                     "Advanced Search history. The 2017 IBFS open data is stale."
                 ),
