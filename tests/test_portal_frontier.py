@@ -160,3 +160,42 @@ def test_unmapped_raw_row_is_not_skipped(db):
     assert result["skipped"] == []
     assert result["applications"] == [_UNMAPPED]
     assert any(_UNMAPPED in url for url in opened)
+
+
+def test_incomplete_capture_is_not_stored_and_can_be_retried(db):
+    from sqlalchemy import text
+
+    settings, spec, platform, store, source_id, run_id, ingest_id = _prepare(db)
+    number = "SAT-LOA-20260101-00021"
+    assert profile_from_spec(spec).ready_selector == "text=Related Filings"
+    state = {"shell": True}
+
+    def transport(url: str) -> FetchResponse:
+        if "ibfs_home" in url:
+            return FetchResponse(200, {"content-type": "text/html"}, f"Home\n{number}\n".encode(), url)
+        if state["shell"]:
+            body = f"<html><script>servicenow</script>{number}</html>".encode()
+        else:
+            body = f"Applicant: Example Carrier\n{number}\n".encode()
+        return FetchResponse(200, {"content-type": "text/html"}, body, url)
+
+    def persist(ingest_id, parsed, raw):
+        return _persist_icfs(db, platform, spec, ingest_id, parsed, raw, store=store)
+
+    policy = icfs_fetch_policy(spec, (), True)
+    first = crawl_portal(
+        db, settings, platform, store, run_id, policy, transport,
+        profile=profile_from_spec(spec), persist=persist, limit=1,
+    )
+    assert first["applications"] == []
+    stored = db.execute(
+        text("SELECT count(*) FROM raw.source_record WHERE natural_key = :key"),
+        {"key": f"icfs:{number}"},
+    ).scalar_one()
+    assert stored == 0
+    state["shell"] = False
+    second = crawl_portal(
+        db, settings, platform, store, run_id, policy, transport,
+        profile=profile_from_spec(spec), persist=persist, limit=1,
+    )
+    assert second["applications"] == [number]

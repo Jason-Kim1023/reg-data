@@ -9,6 +9,7 @@ A CAPTCHA, a login wall, or HTTP 403 stops the crawl. Pace comes from the spec
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -46,6 +47,7 @@ class PortalProfile:
     service: str
     history_gap: dict
     enumeration: str
+    ready_selector: str | None
 
 
 def _load_plugin(spec: dict):
@@ -98,6 +100,7 @@ def profile_from_spec(spec: dict) -> PortalProfile:
         shell=shell,
         service=service,
         enumeration=enumeration,
+        ready_selector=_ready_selector(spec),
         history_gap={
             "what": declared_gap.get("what") or f"{service} history the rendered public pages do not show",
             "why": declared_gap.get("why")
@@ -108,6 +111,18 @@ def profile_from_spec(spec: dict) -> PortalProfile:
             "host": host,
         },
     )
+
+
+def _ready_selector(spec: dict) -> str | None:
+    """The spec's wait_for selector, else the first required page selector."""
+    steps = ((spec.get("fetch") or {}).get("request") or {}).get("browser_steps") or []
+    for step in steps:
+        if isinstance(step, dict) and step.get("action") == "wait_for" and step.get("selector"):
+            return str(step["selector"])
+    required = ((spec.get("fetch") or {}).get("page_signature") or {}).get("required_selectors") or []
+    if required:
+        return str(required[0])
+    return None
 
 
 def icfs_profile(spec: dict) -> PortalProfile:
@@ -178,7 +193,11 @@ def crawl_portal(
     if transport is None:
         from regintel.fetch.browser import playwright_render
 
-        renderer = playwright_render
+        ready = profile.ready_selector
+
+        def renderer(url: str, selector=ready):
+            return playwright_render(url, ready_selector=selector)
+
     else:
 
         def renderer(url: str):
@@ -278,6 +297,21 @@ def crawl_portal(
             text = page.body.decode("utf-8", "replace")
             parsed = profile.parse(text, url)
             parsed["file_number"] = number
+            if not _capture_ready(parsed, text, profile.ready_selector):
+                # The shell matched a file number before the summary rendered.
+                # Do not store it: a stored row would be skipped forever.
+                gaps.append(
+                    {
+                        "what": f"incomplete capture {number}",
+                        "why": (
+                            "The page had no applicant and no exhibits. "
+                            "It is not stored, so the next crawl can open it again."
+                        ),
+                        "host": profile.host,
+                        "retryable": True,
+                    }
+                )
+                continue
             missing = persist(ingest_id, parsed, page.body)
             if missing:
                 gaps.append(
@@ -399,6 +433,32 @@ def _blocked_gap(profile: PortalProfile, reason: str) -> dict:
         "host": profile.host,
         "http_status": 403 if reason == "403" else None,
     }
+
+
+def _selector_hit(selector: str | None, text: str) -> bool:
+    """True when the captured HTML still shows the spec's ready selector."""
+    if not selector:
+        return False
+    if selector.startswith("text="):
+        needle = selector[len("text=") :].strip().strip("'\"")
+        return bool(needle) and needle in text
+    quoted = re.search(r"""['"]([^'"]+)['"]""", selector)
+    if quoted:
+        return quoted.group(1) in text
+    return selector in text
+
+
+def _capture_ready(parsed: dict, text: str, selector: str | None) -> bool:
+    """A summary is stored once it has an applicant, an exhibit, or the ready marker.
+
+    A page saved before that marker, with no applicant and no exhibits, is not
+    stored. The next crawl opens it again.
+    """
+    if str(parsed.get("applicant_name") or "").strip():
+        return True
+    if _exhibit_urls(parsed.get("exhibits") or []):
+        return True
+    return _selector_hit(selector, text)
 
 
 def _already_stored(session: Session, source_id, natural_key: str) -> bool:

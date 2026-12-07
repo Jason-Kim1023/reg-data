@@ -185,11 +185,13 @@ def download_public_document(url: str, *, headless: bool) -> tuple[int, bytes, s
             browser.close()
 
 
-def playwright_render(url: str):
+def playwright_render(url: str, *, ready_selector: str | None = None):
     """Render one public page in headless Chromium.
 
     The browser loads whatever the page loads. This function does not call
-    the ServiceNow Table API or type a query.
+    an internal table API or type a query. When the spec names a ready
+    selector, the capture waits for it. A timeout still returns the HTML;
+    the caller treats a page with no applicant and no exhibits as a retry.
     """
     assert_public_ui_url(url)
     try:
@@ -224,12 +226,9 @@ def playwright_render(url: str):
             page.on("response", _on_response)
             response = page.goto(url, wait_until="domcontentloaded", timeout=90_000)
             status = response.status if response is not None else 0
-            if status != 403:
+            if status != 403 and ready_selector:
                 try:
-                    page.wait_for_selector(
-                        "text=/[A-Z]{3}-[A-Z0-9]{2,4}-\\d{8}-\\d{5}/",
-                        timeout=15_000,
-                    )
+                    page.wait_for_selector(ready_selector, timeout=30_000)
                 except Exception:
                     pass
             html = page.content().encode("utf-8")
