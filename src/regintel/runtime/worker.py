@@ -450,7 +450,11 @@ class Worker:
         save_checkpoint(
             session,
             checkpoint,
-            cursor={"phase": "done", "attachment_urls": urls},
+            cursor={
+                "phase": "done",
+                "attachment_urls": urls,
+                "attachment_parents": result.get("attachment_parents") or {},
+            },
             records_done=int(result.get("filings") or 0),
             status="completed",
             last_natural_key=None,

@@ -44,7 +44,12 @@ def plan_item(
     filename: str | None = None,
     parent_record_id: int | None = None,
 ) -> str:
-    """Remember a URL that should be downloaded. Does not touch a row already stored."""
+    """Remember a URL that should be downloaded.
+
+    A row that already exists keeps its status. A null parent or filing ref is
+    filled when this call knows them, so a later plan can repair a row that was
+    inserted before the parent record existed.
+    """
     ref = filing_ref or filing_ref_from_url(url)
     exec_(
         session,
@@ -54,7 +59,13 @@ def plan_item(
         ) VALUES (
             :scope, :url, :ref, :filename, 'planned', :parent
         )
-        ON CONFLICT (scope_key, source_url) DO NOTHING
+        ON CONFLICT (scope_key, source_url) DO UPDATE
+           SET parent_record_id = COALESCE(workflow.harvest_item.parent_record_id, EXCLUDED.parent_record_id),
+               filing_ref = COALESCE(workflow.harvest_item.filing_ref, EXCLUDED.filing_ref)
+         WHERE workflow.harvest_item.parent_record_id IS DISTINCT FROM
+               COALESCE(workflow.harvest_item.parent_record_id, EXCLUDED.parent_record_id)
+            OR workflow.harvest_item.filing_ref IS DISTINCT FROM
+               COALESCE(workflow.harvest_item.filing_ref, EXCLUDED.filing_ref)
         """,
         scope=scope_key,
         url=url,
@@ -116,9 +127,21 @@ def bind_download(
     )
 
 
+def _cursor_dict(value) -> dict:
+    if isinstance(value, str):
+        value = json.loads(value)
+    return dict(value or {})
+
+
 def plan_scope(session: Session, scope_key: str, urls: list[str] | None = None) -> dict:
-    """Plan explicit URLs plus any attachment URLs already stored on a checkpoint cursor."""
+    """Plan explicit URLs plus any attachment URLs already stored on a checkpoint cursor.
+
+    The checkpoint's attachment_parents map is the same parent each URL had when
+    the filing was stored. Worker enqueue and this planner both call plan_item,
+    so a parent recorded on the cursor is not dropped on the harvest path.
+    """
     found: list[str] = list(urls or [])
+    parents: dict[str, int] = {}
     rows = all_(
         session,
         """
@@ -128,21 +151,22 @@ def plan_scope(session: Session, scope_key: str, urls: list[str] | None = None) 
         scope=scope_key,
     )
     for row in rows:
-        cursor = row["cursor"]
-        if isinstance(cursor, str):
-            cursor = json.loads(cursor)
-        for url in (cursor or {}).get("attachment_urls") or []:
+        cursor = _cursor_dict(row["cursor"])
+        for url in cursor.get("attachment_urls") or []:
             if url not in found:
                 found.append(url)
+        for url, parent in (cursor.get("attachment_parents") or {}).items():
+            if parent is not None and url not in parents:
+                parents[str(url)] = int(parent)
     for url in found:
-        plan_item(session, scope_key=scope_key, url=url)
+        plan_item(session, scope_key=scope_key, url=url, parent_record_id=parents.get(url))
     audit(session, "regintel", "harvest.plan", scope_key, {"urls": len(found)})
     return {"scope": scope_key, "planned": len(found)}
 
 
 def pending_items(session: Session, scope_key: str, *, limit: int | None = None) -> list[dict]:
     sql = """
-        SELECT harvest_item_id, source_url, filing_ref, status
+        SELECT harvest_item_id, source_url, filing_ref, status, parent_record_id
           FROM workflow.harvest_item
          WHERE scope_key = :scope AND status = 'planned'
          ORDER BY created_at
@@ -156,7 +180,8 @@ def item_by_id(session: Session, item_id: str) -> dict | None:
     row = first(
         session,
         """
-        SELECT harvest_item_id, scope_key, source_url, filing_ref, status, raw_sha256
+        SELECT harvest_item_id, scope_key, source_url, filing_ref, status, raw_sha256,
+               parent_record_id
           FROM workflow.harvest_item
          WHERE harvest_item_id = :id
         """,
