@@ -26,7 +26,7 @@ The playbooks are written. Start at `playbooks/README.md`. FCC hosts, limits, an
 | A header-row file (FCC auction results, Ofcom award notice) | `playbooks/source-types/tabular-file.md`, `playbooks/sources/fcc.md`, `playbooks/sources/ofcom.md` |
 | Attachments, extraction, validation, blocks, repair | `playbooks/steps/*.md` |
 | FCC facts and past lessons | `playbooks/sources/fcc.md`, `playbooks/lessons-learned.md` |
-| Ofcom facts | `playbooks/sources/ofcom.md` |
+| Ofcom facts. Each results notice is `ofcom.spectrum_auction:auction=<id>` | `playbooks/sources/ofcom.md` |
 
 Source recipes: `specs/<regulator>/<source>.spec.yaml`.
 

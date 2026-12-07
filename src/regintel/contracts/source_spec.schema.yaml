@@ -18,6 +18,13 @@ properties:
         description: {type: string}
         required: {type: boolean}
         pattern: {type: string}
+        cases:
+          type: object
+          description: >
+            One entry per allowed value. `files` replaces fetch.files. Other
+            string fields become substitution parameters (`{award_title}`).
+            A new value with the same parser and mapping is another case.
+          additionalProperties: true
   fixtures:
     type: object
     description: "Offline sample files and the parameter values CI seeds. Not used for a live full-history run."
@@ -205,8 +212,9 @@ properties:
             day_tokens: {type: array, items: {type: string}}
             archive: {enum: [zip, gzip, none]}
             member_pattern: {type: string}
-            record: {type: string, description: "Record name these bytes parse into."}
-            fixture: {type: string, description: "File name under fixtures.directory when live HTTP is off."}
+            record: {type: string, description: "Record name these bytes parse into. Defaults to the spec's first record."}
+            fixture: {type: string, description: "Path under the fixtures directory when live HTTP is off. Falls back to fixtures.file."}
+            layout: {type: string, description: "Optional parser hint. The notice table layout needs no extra parser."}
       request:
         type: object
         properties:

@@ -84,11 +84,39 @@ def _check_params(spec: dict[str, Any], params: dict[str, str]) -> None:
 
 
 def bind_spec(spec: dict[str, Any], params: dict[str, str]) -> dict[str, Any]:
-    """Return a copy of the spec with parameters substituted into every string."""
+    """Return a copy of the spec with parameters substituted into every string.
+
+    A parameter may name `cases`. The selected case replaces `fetch.files` and
+    its other string fields become parameters, so one spec can carry a file URL
+    per award. A new award that uses the same parser is another case.
+    """
+    params = dict(params)
     _check_params(spec, params)
-    bound = substitute(copy.deepcopy(spec), params)
+    spec = _apply_parameter_cases(spec, params)
+    bound = substitute(spec, params)
     bound["_params"] = dict(params)
     return bound
+
+
+def _apply_parameter_cases(spec: dict[str, Any], params: dict[str, str]) -> dict[str, Any]:
+    spec = copy.deepcopy(spec)
+    for name, value in list(params.items()):
+        meta = (spec.get("parameters") or {}).get(name) or {}
+        cases = meta.get("cases") if isinstance(meta, dict) else None
+        if not isinstance(cases, dict) or not cases:
+            continue
+        chosen = cases.get(value)
+        if not isinstance(chosen, dict):
+            known = ", ".join(sorted(str(key) for key in cases))
+            raise KeyError(f"parameter {name}={value!r} is not one of {known}")
+        files = chosen.get("files")
+        if files:
+            spec.setdefault("fetch", {})["files"] = copy.deepcopy(files)
+        for key, item in chosen.items():
+            if key == "files" or isinstance(item, (dict, list)):
+                continue
+            params[key] = str(item)
+    return spec
 
 
 def resolve_spec(target: str, specs: list[dict[str, Any]]) -> dict[str, Any]:

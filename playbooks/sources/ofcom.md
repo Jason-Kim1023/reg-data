@@ -19,9 +19,65 @@ The completed **700 MHz and 3.6–3.8 GHz** award. The regulation 121 notice is 
 
 The fee is the winner's total (`price_scope = bidder`). It repeats on each range. The grain of a loaded row is one range, so the source total is **10**, not 4.
 
-The parameter is locked to `700mhz-2021`. `tabular_file` reads one file URL. A second award is a second spec.
+The principal-stage CSV and the assignment-stage CSV are bid files. This onboard does not GET them. Assignment-stage prices for 3.6 GHz are the published token `REDACTED`. They are not the licence fee. Copies of the text received on 2026-12-07 are under `samples/ofcom/700mhz-2021/`.
 
-The principal-stage CSV (44 data rows) and the assignment-stage CSV (19 data rows) are bid files. This onboard does not GET them. Assignment-stage prices for 3.6 GHz are the published token `REDACTED`. They are not the licence fee. Copies of the text received on 2026-12-07 are under `samples/ofcom/700mhz-2021/`.
+## One spec, one case per award
+
+`ofcom.spectrum_auction:auction=<id>`. `parameters.auction.cases` replaces `fetch.files` and fills `{award_title}`, `{granted_on}`, and `{service}`. A new award whose results notice is the same winner / ranges / licence-fee table is another case and a fixture. It does not need a parser change. `fetch.files` is a list, so a later award can name more than one results file. Bid and round files stay off that list. A round bid is not a licence grant, and it does not fit Authorization, Event, or Filing. A Bid concept is a schema proposal, not a migration in this change.
+
+Checked against the index on 2026-12-07: <https://www.ofcom.org.uk/spectrum/spectrum-awards>. The index is the list. A row is loaded only when a current results file (winner, ranges, licence fee) was fetched.
+
+| Award | Index year | What Ofcom publishes | Loaded |
+|---|---|---|---|
+| mmWave (26 GHz and 40 GHz) | 2025, completed | Results notice PDF, plus bid PDFs | `mmwave-2025`, the results notice only |
+| 700 MHz and 3.6-3.8 GHz | 2021, completed | Results notice PDF, principal-stage CSV, assignment-stage CSV | `700mhz-2021`, the results notice only |
+| 800 MHz and 2.6 GHz | 2013, completed | Final-results PDF (regulation 111) | `800mhz-2.6ghz-2013` |
+| 2.3 GHz and 3.4-3.6 GHz | 2018, completed | Daily principal-stage round prices (HTML). The regulation 111 PDF cited in the 2021 2100 MHz consultation returns 404 | not loaded |
+| 870-876 MHz and 915-921 MHz | 2014, completed | Licence-exempt statement, not an auction of licences | not loaded |
+| 600 MHz | 2013, completed | Statement awarding one interim DTT licence to Arqiva | not loaded |
+| 542-550 MHz Cardiff and 758-766 MHz Manchester | 2008, completed | Regulations notice | not loaded |
+| 1452-1492 MHz (L Band) | 2008, completed | Award-design statements. No winners file found | not loaded |
+| 10, 28, 32 and 40 GHz | 2007, completed | Award-design statements. No winners file found | not loaded |
+| 1785-1805 MHz, Northern Ireland | 2007, completed | Award-design statement and regulations notice. No winners file found | not loaded |
+| 412-414 MHz / 422-424 MHz | 2006, completed | Award-design statement. No winners file found | not loaded |
+| 1781.7-1785 / 1876.7-1880 MHz | 2006, completed | Award-design statement. No winners file found | not loaded |
+| 3.4 GHz fixed wireless access | 2003, completed | Named on the index. No current results page found | not loaded |
+| 28 GHz broadband fixed wireless access | 2000, completed | Described on the above-5 GHz page as a 2000 Radiocommunications Agency auction. No winners-and-fees file found | not loaded |
+| Third generation (3G) mobile | 2000, completed | Named on the index. The 2021 2100 MHz consultation cites the Radiocommunications Agency archive | not loaded |
+| 790-862 MHz; 2500-2690 MHz; Digital Dividend Review | 2009 and 2008 | Index status is closed, superseded by the 800 MHz and 2.6 GHz award | not loaded |
+| 1.4 GHz (1492-1517 MHz) | future | Auction expected in the first half of 2027 | not loaded |
+
+### URLs for the three loaded awards
+
+`mmwave-2025`. Page: <https://www.ofcom.org.uk/spectrum/spectrum-awards/award-of-26-ghz-and-40-ghz-mmwave-spectrum-by-auction>. Results file (loaded): <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750>. Bid PDFs, not loaded: principal stage <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---principal-stage-bids-and-results.pdf?v=407419>, assignment stage <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---assignment-stage-bids-and-results.pdf?v=407420>, bidding-data notice <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120---auction-bidding-data.pdf?v=407417>.
+
+`700mhz-2021`. Page: <https://www.ofcom.org.uk/spectrum/spectrum-awards/700-mhz-and-3.6-3.8-ghz-auction>. Results file (loaded): the regulation 121 notice below. Bid files, not loaded: principal CSV <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059>, assignment CSV <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058>.
+
+`800mhz-2.6ghz-2013`. Results file (loaded): <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392> (1 March 2013). The licence fee is the last amount. Base price and additional prices are also printed. Design pages, not the results file: <https://www.ofcom.org.uk/spectrum/spectrum-awards/award-800mhz-2.6ghz>, <https://www.ofcom.org.uk/spectrum/spectrum-awards/combined-award>.
+
+### Pages for awards that are not loaded
+
+2.3 and 3.4 GHz daily round prices: <https://www.ofcom.org.uk/spectrum/spectrum-awards/daily-updates2>. The 14 July 2021 consultation cites <https://www.ofcom.org.uk/__data/assets/pdf_file/0018/112932/Regulation-111-Final-outcome-of-award.pdf>, which returned 404 on 2026-12-07. Do not use the section 400 accounts as the results file.
+
+870-876 / 915-921: <https://www.ofcom.org.uk/spectrum/frequencies/870-915>.
+
+600 MHz: <https://www.ofcom.org.uk/spectrum/spectrum-awards/600mhz-award>.
+
+Cardiff and Manchester: <https://www.ofcom.org.uk/spectrum/spectrum-awards/notice524>.
+
+L Band: <https://www.ofcom.org.uk/spectrum/spectrum-awards/1452_1492> and <https://www.ofcom.org.uk/spectrum/spectrum-awards/1452-1492>.
+
+10, 28, 32 and 40 GHz: <https://www.ofcom.org.uk/spectrum/spectrum-awards/10ghz> and <https://www.ofcom.org.uk/spectrum/spectrum-awards/10-40ghz>. Current holdings, after trades, are on <https://www.ofcom.org.uk/spectrum/frequencies/above-5ghz>. That page is not the award notice.
+
+1785-1805 MHz: <https://www.ofcom.org.uk/spectrum/spectrum-awards/availspec> and <https://www.ofcom.org.uk/spectrum/spectrum-awards/award1785>.
+
+412-414 / 422-424 MHz: <https://www.ofcom.org.uk/spectrum/spectrum-awards/spectrum_award>.
+
+1781.7-1785 / 1876.7-1880 MHz: <https://www.ofcom.org.uk/spectrum/spectrum-awards/1781>.
+
+28 GHz broadband fixed wireless, as described in 2017: <https://www.ofcom.org.uk/spectrum/frequencies/above-5ghz>.
+
+3G archive cited by Ofcom on 14 July 2021: <https://webarchive.nationalarchives.gov.uk/20080715010941/http://www.ofcom.org.uk/static/archive/spectrumauctions>. The consultation is <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-2-6-weeks/221990-proposed-annual-licence-fees-for-2100-mhz-spectrum/associated-documents/supporting-documents/1900_2100-mhz-condoc.pdf?v=326645>.
 
 ## The file this onboard GETs
 
@@ -48,7 +104,7 @@ The same command completes every waiting `BLOCKED_NEEDS_HUMAN` onboard for `ofco
 
 The award page states no rate limit. The client copies the ULS politeness: 600 per minute, no minimum delay. The tabular GET does not set a user agent. The playbook for this template says not to.
 
-`robots.txt` allows `/spectrum/frequencies/`, `/spectrum/spectrum-awards/`, and `/siteassets/`. It disallows `/episerver/`, `/utils/`, `/externalcontentview/`, `/listed-events-consent-form`, and query strings on `/siteassets/resources/documents/consultations/`. The notice is not in those paths.
+`robots.txt` read on 2026-12-07 disallows `/episerver/`, `/utils/`, `/externalContentView/`, `/listed-events-consent-form`, `/search-results`, `/*?query=`, and `/*?SelectedContentFilter=`. It allows `/*.js` and `/*.css`. The results PDFs are not in those paths. The `?v=` on a siteassets URL is not one of those query disallow rules.
 
 From the cloud-agent network, `GET` of `www.ofcom.org.uk` returned **403** and a Cloudflare interstitial (`cf-mitigated: challenge`, title "Just a moment"). Headless Chrome returned the same page. Playwright is not installed. That is a stop. The onboard records `registry.access_observation` and a coverage gap and does not retry. A network that receives the PDF loads it.
 
@@ -85,6 +141,20 @@ Auction 105 is already a `tabular_file` source. Its auction id is read from the 
 regintel spec validate 'ofcom.spectrum_auction:auction=700mhz-2021'
 regintel spec probe 'ofcom.spectrum_auction:auction=700mhz-2021'
 regintel onboard 'ofcom.spectrum_auction:auction=700mhz-2021'
+regintel onboard 'ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013'
+regintel onboard 'ofcom.spectrum_auction:auction=mmwave-2025'
 ```
 
-A scripted GET that stops on the Cloudflare challenge leaves the run waiting. The PDF a desktop browser already saved is loaded with the command in `steps/import-existing.md`. The two bid CSVs are not this spec's file.
+A scripted GET that stops on the Cloudflare challenge leaves the run waiting. The PDF a desktop browser already saved is loaded with the command in `steps/import-existing.md`. Pass that award's results-file URL as `--source-url`. Bid CSVs and bid PDFs are not this spec's file.
+
+```bash
+regintel import 'ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013' \
+  --file /path/to/4g-final-results.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392' \
+  --obtained-via browser_download
+
+regintel import 'ofcom.spectrum_auction:auction=mmwave-2025' \
+  --file /path/to/regulation-120-results-of-the-mmwave-auction.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750' \
+  --obtained-via browser_download
+```
