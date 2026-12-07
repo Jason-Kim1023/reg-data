@@ -75,6 +75,7 @@ def store_pdf(
     retrieved_at: datetime | None = None,
     scope_key: str = "documents",
     run_id: UUID | None = None,
+    source_document_ref: str | None = None,
 ) -> UUID | None:
     data = path.read_bytes()
     kind = classify_bytes(data)
@@ -83,7 +84,10 @@ def store_pdf(
         return None
     sha, uri = store.put(data, "application/pdf")
     ensure_raw_object(session, sha, uri, len(data), "application/pdf")
-    ref, rendition = canonical_document_ref(path.name)
+    if source_document_ref:
+        ref, rendition = source_document_ref, False
+    else:
+        ref, rendition = canonical_document_ref(path.name)
     label = title or ref
     if rendition:
         label = f"{label} (Rcd rendition)"
@@ -147,7 +151,35 @@ def store_pdf(
     return version_id
 
 
-def _write_text(session: Session, version_id: UUID, extracted: Extraction) -> None:
+def supersede_text(
+    session: Session,
+    version_id: UUID,
+    extracted: Extraction,
+    *,
+    method: str,
+    extractor: str,
+) -> None:
+    """Retire the active markdown and store a new extraction. One active row remains."""
+    exec_(
+        session,
+        """
+        UPDATE doc.document_text
+           SET role = 'retired', superseded_at = now()
+         WHERE document_version_id = :version AND role = 'active' AND superseded_at IS NULL
+        """,
+        version=version_id,
+    )
+    _write_text(session, version_id, extracted, method=method, extractor=extractor)
+
+
+def _write_text(
+    session: Session,
+    version_id: UUID,
+    extracted: Extraction,
+    *,
+    method: str = "native",
+    extractor: str = "pymupdf",
+) -> None:
     for page in extracted.pages:
         exec_(
             session,
@@ -156,8 +188,12 @@ def _write_text(session: Session, version_id: UUID, extracted: Extraction) -> No
                 document_version_id, page, width_pt, height_pt, native_char_count,
                 text_coverage, is_scanned, ocr_needed, method_used, native_quality
             ) VALUES (
-                :version, :page, :x1, :y1, :chars, :coverage, false, false, 'native', :quality
+                :version, :page, :x1, :y1, :chars, :coverage, :scanned, false, :method, :quality
             )
+            ON CONFLICT (document_version_id, page) DO UPDATE
+               SET method_used = EXCLUDED.method_used,
+                   is_scanned = EXCLUDED.is_scanned,
+                   native_char_count = EXCLUDED.native_char_count
             """,
             version=version_id,
             page=page.page,
@@ -165,6 +201,8 @@ def _write_text(session: Session, version_id: UUID, extracted: Extraction) -> No
             y1=page.y1,
             chars=page.char_count,
             coverage=1.0 if page.char_count else 0.0,
+            scanned=method == "ocr",
+            method=method if method in {"native", "ocr", "vision"} else "native",
             quality=extracted.quality_score,
         )
     text_id = uuid4()
@@ -175,12 +213,15 @@ def _write_text(session: Session, version_id: UUID, extracted: Extraction) -> No
             document_text_id, document_version_id, extractor, extractor_version, method, role,
             markdown, markdown_sha256, quality_score, language, page_count, char_count, validation_status
         ) VALUES (
-            :id, :version, 'pymupdf', 'native', 'native', 'active',
+            :id, :version, :extractor, :extractor_version, :method, 'active',
             :markdown, :sha, :quality, 'en', :pages, :chars, 'validated'
         )
         """,
         id=text_id,
         version=version_id,
+        extractor=extractor,
+        extractor_version=method,
+        method=method if method in {"native", "ocr", "vision", "hybrid"} else "native",
         markdown=extracted.markdown,
         sha=extracted.markdown_sha256,
         quality=extracted.quality_score,

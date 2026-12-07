@@ -4,33 +4,71 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from urllib.parse import urlparse, urlunparse
 
 import psycopg
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+_DEFAULT_ADMIN = "postgresql://regintel:regintel@127.0.0.1:5432/regintel"
+_DEFAULT_TEST = "postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel_test"
+
 os.environ.setdefault("REGINTEL_ALLOW_DEMO_KEY", "1")
 os.environ.setdefault("REGINTEL_LIVE_HTTP", "0")
 os.environ.setdefault("AGENT_RUNTIME", "fixture")
 os.environ.setdefault("REGINTEL_HISTORY_MODE", "sample")
 os.environ.setdefault("OBJECT_STORE_URL", "file:///tmp/regintel-objects")
-os.environ.setdefault(
-    "DATABASE_URL",
-    "postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel_test",
-)
+
+
+def _libpq(url: str) -> str:
+    for prefix in ("postgresql+psycopg://", "postgresql+psycopg2://"):
+        if url.startswith(prefix):
+            return "postgresql://" + url[len(prefix) :]
+    return url
+
+
+def test_url_from_admin(admin: str) -> str:
+    """SQLAlchemy URL for regintel_test on the same server as the admin DSN."""
+    parsed = urlparse(_libpq(admin))
+    return urlunparse(("postgresql+psycopg", parsed.netloc, "/regintel_test", "", "", ""))
+
+
+def admin_from_database_url(url: str) -> str:
+    """Admin DSN on the host and port of DATABASE_URL, database name regintel."""
+    parsed = urlparse(_libpq(url))
+    if parsed.scheme not in {"postgresql", "postgres"} or not parsed.netloc:
+        return _DEFAULT_ADMIN
+    return urlunparse(("postgresql", parsed.netloc, "/regintel", "", "", ""))
 
 
 def admin_dsn() -> str:
     """Admin connection used to create the test database.
 
-    REGINTEL_ADMIN_DSN overrides the host and port. The default stays on
-    127.0.0.1:5432, which is the compose mapping.
+    REGINTEL_ADMIN_DSN wins. Otherwise the host and port come from
+    DATABASE_URL. With neither set, the default is 127.0.0.1:5432, the
+    compose mapping. A 5433-only host sets one of those variables.
     """
-    return os.environ.get(
-        "REGINTEL_ADMIN_DSN",
-        "postgresql://regintel:regintel@127.0.0.1:5432/regintel",
-    )
+    explicit = os.environ.get("REGINTEL_ADMIN_DSN")
+    if explicit:
+        return explicit
+    database_url = os.environ.get("DATABASE_URL")
+    if database_url:
+        return admin_from_database_url(database_url)
+    return _DEFAULT_ADMIN
+
+
+def psql_dsn() -> str:
+    """libpq URL for the test database, from DATABASE_URL."""
+    return _libpq(os.environ.get("DATABASE_URL", _DEFAULT_TEST))
+
+
+os.environ.setdefault(
+    "DATABASE_URL",
+    test_url_from_admin(os.environ["REGINTEL_ADMIN_DSN"])
+    if os.environ.get("REGINTEL_ADMIN_DSN")
+    else _DEFAULT_TEST,
+)
 
 
 def _ensure_database() -> str:

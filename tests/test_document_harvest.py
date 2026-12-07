@@ -7,7 +7,12 @@ from pathlib import Path
 import pytest
 import yaml
 
-from regintel.connectors.document_harvest import decide_document_access, host_stance, refuse_evasion
+from regintel.connectors.document_harvest import (
+    decide_document_access,
+    host_stance,
+    refuse_evasion,
+    vm_needs_allowlist,
+)
 from regintel.connectors.spec_loader import find_spec
 from regintel.fetch.guard import EgressDenied
 from regintel.policy.loader import load_policy
@@ -40,10 +45,18 @@ def test_document_access_ladder_never_evades():
         assert decision.action == "gap"
         assert decision.evade is False
 
-    for action in ("rotate_ip", "spoof_client", "borrowed_cookie"):
+    for action in ("rotate_ip", "spoof_client", "borrowed_cookie", "imitate_human", "hide_automation"):
         with pytest.raises(EgressDenied) as denied:
             refuse_evasion(action)
         assert denied.value.rule == "no_access_bypass"
+
+
+def test_vm_allowlist_gate_waits_for_the_production_network():
+    notes = [{"mode": "headless", "status": 403, "challenge": None}]
+    assert vm_needs_allowlist("box", notes, stored=False) is False
+    assert vm_needs_allowlist("vm", notes, stored=True) is False
+    assert vm_needs_allowlist("vm", notes, stored=False) is True
+    assert vm_needs_allowlist("vm", [{"mode": "get", "status": 403}], stored=False) is False
 
 
 def test_specs_use_harvest_modes():
@@ -84,7 +97,11 @@ def test_standing_policy_onboards_without_asking():
     assert policy.operations["human_check_ins"] == "none"
     assert policy.definition_of_done["completion_report"] == "one"
     assert policy.worker["queue"] == "postgres_skip_locked"
-    assert policy.worker["status"] == "planned"
+    assert policy.worker["status"] == "built"
+    assert policy.worker["supervision"] == "systemd"
+    assert policy.worker["browser_mode"] == "headless"
+    assert policy.worker["agent_runtime"] == "grok_cli"
+    assert policy.worker["external_assistant"] == "not_used"
 
     assert evaluate_gate(policy, "backfill_start", {}).decision == "auto"
     assert evaluate_gate(policy, "access_policy", {"fetch_mode": "browser"}).decision == "auto"

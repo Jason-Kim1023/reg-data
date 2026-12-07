@@ -26,6 +26,20 @@ class Settings:
     policy_path: Path
     ecfs_min_interval_s: float
     ecfs_commit_every: int
+    browser_mode: str
+    worker_lease_s: int
+    worker_retry_s: float
+    notify_sink: str
+    notify_url: str
+    notify_file: str
+    notify_email: str
+    smtp_host: str
+    smtp_port: int
+    smtp_from: str
+    grok_bin: str
+    grok_model: str
+    grok_timeout_s: int
+    browser_403_streak: int
 
     @property
     def fixture_mode(self) -> bool:
@@ -56,4 +70,18 @@ def load_settings() -> Settings:
         policy_path=Path(os.environ.get("REGINTEL_POLICY", str(root / "policy" / "autonomy_policy.yaml"))),
         ecfs_min_interval_s=float(os.environ.get("REGINTEL_ECFS_MIN_INTERVAL_S", "7.2")),
         ecfs_commit_every=max(1, int(os.environ.get("REGINTEL_ECFS_COMMIT_EVERY", "2000"))),
+        browser_mode=os.environ.get("REGINTEL_BROWSER_MODE", "headless"),
+        worker_lease_s=max(5, int(os.environ.get("REGINTEL_WORKER_LEASE_S", "300"))),
+        worker_retry_s=float(os.environ.get("REGINTEL_WORKER_RETRY_S", "1")),
+        notify_sink=os.environ.get("REGINTEL_NOTIFY_SINK", "log"),
+        notify_url=os.environ.get("REGINTEL_NOTIFY_URL", ""),
+        notify_file=os.environ.get("REGINTEL_NOTIFY_FILE", ""),
+        notify_email=os.environ.get("REGINTEL_NOTIFY_EMAIL", ""),
+        smtp_host=os.environ.get("REGINTEL_SMTP_HOST", ""),
+        smtp_port=int(os.environ.get("REGINTEL_SMTP_PORT", "25")),
+        smtp_from=os.environ.get("REGINTEL_SMTP_FROM", ""),
+        grok_bin=os.environ.get("REGINTEL_GROK_BIN", "grok"),
+        grok_model=os.environ.get("REGINTEL_GROK_MODEL", "grok-4.6"),
+        grok_timeout_s=max(1, int(os.environ.get("REGINTEL_GROK_TIMEOUT_S", "600"))),
+        browser_403_streak=int(os.environ.get("REGINTEL_BROWSER_403_STREAK", "3")),
     )

@@ -517,7 +517,7 @@ def test_smoke_sql(engine):
     import conftest
 
     conftest.truncate(engine)
-    url = "postgresql://regintel:regintel@127.0.0.1:5432/regintel_test"
+    url = conftest.psql_dsn()
     completed = subprocess.run(
         ["psql", url, "-f", str(ROOT / "tests" / "smoke_test.sql")],
         check=False,
@@ -540,7 +540,8 @@ def test_schema_table_count(engine):
                 """
             )
         ).scalar_one()
-    assert int(count) == 67
+    # 67 in the Phase 4 baseline, plus workflow.host_slot and workflow.completion.
+    assert int(count) == 69
 
 
 def _within(observed: int, expected: int, pct: float = 2.0) -> bool:

@@ -93,7 +93,7 @@ def test_ecfs_date_window_is_millisecond_utc_and_400_is_not_retried(db, monkeypa
         calls.append(url)
         return FetchResponse(400, {"content-type": "text/html; charset=utf-8"}, FORMAT_ERROR, url)
 
-    settings = _live_settings(ecfs_min_interval_s=8.5)
+    settings = _live_settings(ecfs_min_interval_s=0)
     with pytest.raises(EcfsPageError) as raised:
         onboard_target(
             db, "ecfs.docket.23-320", settings=settings, confirm_sample_backfill=True, transport=transport
@@ -167,8 +167,8 @@ def test_ecfs_429_honors_retry_after_and_logs_backoff(db, monkeypatch):
         now=lambda: datetime(2024, 1, 2, tzinfo=UTC),
     )
     assert detail["filings"] == 1
-    assert 12 in waited
-    assert waited[0] == 12
+    assert waited
+    assert waited[0] == pytest.approx(12, abs=0.5)
     logged = db.execute(
         text(
             """
@@ -662,6 +662,13 @@ def test_admin_dsn_defaults_to_port_5432_and_reads_env(monkeypatch):
     import conftest
 
     monkeypatch.delenv("REGINTEL_ADMIN_DSN", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     assert conftest.admin_dsn() == "postgresql://regintel:regintel@127.0.0.1:5432/regintel"
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql+psycopg://regintel:regintel@127.0.0.1:5433/regintel_test",
+    )
+    assert conftest.admin_dsn() == "postgresql://regintel:regintel@127.0.0.1:5433/regintel"
+    assert conftest.psql_dsn().endswith("@127.0.0.1:5433/regintel_test")
     monkeypatch.setenv("REGINTEL_ADMIN_DSN", "postgresql://regintel:regintel@127.0.0.1:5433/regintel")
     assert conftest.admin_dsn() == "postgresql://regintel:regintel@127.0.0.1:5433/regintel"

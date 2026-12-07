@@ -591,7 +591,8 @@ class DocumentExtractionResult(Frozen):
 
 
 # ---------------------------------------------------------------------------
-# Agent runtime (AgentRunner port). CLI argv/flags are to-confirm; do not invent them.
+# Agent runtime. Production is the Grok CLI subprocess in regintel.agents.runtime.
+# The argv contract and the flags that are assumptions are documented there.
 # ---------------------------------------------------------------------------
 class AgentRunRequest(Frozen):
     agent: AgentName

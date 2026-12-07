@@ -15,8 +15,9 @@ imitate a human, hide automation, or reuse someone else's cookies. On the box
 network (2026-12-06) www.fcc.gov/ecfs/document returned Akamai 403 to plain GET,
 headless Playwright, and headed Playwright under Xvfb. That host stays
 browser_download pending a re-test from the production VM network. A browser
-403 is a coverage gap. The ECFS harvest is specified and not yet executed;
-fixture and live ingest record that as a planned gap.
+403 is a coverage gap. `regintel worker` runs this ladder and records the
+observation for its network. The synchronous ingest path still records a
+planned gap until a document job does.
 """
 
 from __future__ import annotations
@@ -26,7 +27,18 @@ from urllib.parse import urlparse
 
 from regintel.fetch.guard import EgressDenied
 
-EVASION_ACTIONS = frozenset({"rotate_ip", "spoof_client", "borrowed_cookie", "borrowed_cookies"})
+EVASION_ACTIONS = frozenset(
+    {
+        "rotate_ip",
+        "spoof_client",
+        "spoof_user_agent",
+        "borrowed_cookie",
+        "borrowed_cookies",
+        "imitate_human",
+        "hide_automation",
+    }
+)
+NETWORKS = frozenset({"box", "webfetch", "vm", "browser", "other"})
 CHALLENGES = frozenset({"captcha", "login", "challenge"})
 
 BROWSER_DOWNLOAD_PLANNED_WHY = (
@@ -50,6 +62,31 @@ class HarvestDecision:
     @property
     def evade(self) -> bool:
         return False
+
+
+def observation_egress(network: str) -> str:
+    """Egress column is the network the attempt ran on."""
+    return network if network in NETWORKS else "other"
+
+
+def observation_note(network: str, mode: str) -> str:
+    return f"network={network}; mode={mode}; client=automated; spoof=no"
+
+
+def vm_needs_allowlist(network: str, notes: list[dict], *, stored: bool) -> bool:
+    """True when the production VM's own browser got 403 and nothing was stored.
+
+    The box network records a gap and waits for the VM re-test. A hand-driven
+    desktop session is not an input to this decision.
+    """
+    if stored or network != "vm":
+        return False
+    for note in notes:
+        mode = str(note.get("mode") or "")
+        status = int(note.get("status") or 0)
+        if mode in {"browser", "headless", "headed"} and status in (401, 403):
+            return True
+    return False
 
 
 def refuse_evasion(action: str) -> None:

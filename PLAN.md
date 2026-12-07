@@ -32,6 +32,6 @@ Encoded in `policy/autonomy_policy.yaml` (and `design/autonomy_policy.yaml`).
 - Retries, timeouts, restarts, resume, and pacing are automatic.
 - A human is required for a hard access block, spend, or a large ontology change. A medium extension gets one pilot sign-off. Small source-specific attributes proceed.
 - Done means: records versus the source total, attachment coverage, a coverage report, and one completion report. No intermediate check-in.
-- Follow-up: an always-on worker on the Postgres `SKIP LOCKED` queue, browser harvest included, with no interactive session.
+- The always-on worker is `regintel worker` on a Linux VM. systemd is its supervisor. Playwright runs in-process (headless, then headed under a private Xvfb when configured). `AGENT_RUNTIME=grok_cli` invokes the Grok CLI as a subprocess; CI uses `fixture`. Completion goes to a log, file, webhook, or email sink. The current box and `regintel worker --ensure` are a test bench, not the design. Deploy notes are in the README.
 
 Deviations and open items are in the README and the pull request.

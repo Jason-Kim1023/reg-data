@@ -37,7 +37,7 @@ Out of this slice: live ELS crawling; a full embedding bake-off; Temporal. Filer
 - httpx / polars for bulk; Playwright in a container for ICFS
 - Document extract: pymupdf + docling (native), **ocrmypdf + Tesseract in the image now**, Grok vision as audited fallback
 - Object storage: S3 API (MinIO in the mock)
-- Agents: `AgentRunner` port — `FixtureRunner` in CI, `XAIAPIRunner` / `GrokCLIRunner` when configured. Do not invent Grok CLI flags that have not been verified.
+- Agents: `AgentRuntime.complete` — `FixtureRuntime` in CI, `GrokCLIRuntime` on the VM. The production runtime is the bare-metal Grok CLI as a subprocess (`AGENT_RUNTIME=grok_cli`), not a chat assistant. The argv contract, and which flags are assumptions, is in `src/regintel/agents/runtime.py`.
 
 ## What to port from `/workspace/regintel/design`
 
@@ -100,8 +100,9 @@ AgentRunner.run(AgentRunRequest) -> AgentRunResult
   runtime = fixture | xai_api | grok_cli
 ```
 
-- **CI:** `FixtureRunner` only. No live Grok calls, no live FCC fetches beyond what a recorded fixture already contains (optional: a tightly capped ULS/ECFS smoke against public official feeds if the job is explicitly marked as such — default off).
-- **Local / VM:** xAI API or headless Grok Baremetal CLI behind the same port. Log every invocation to `audit.agent_run` (and `audit.llm_call` when tokens are used). CLI flags stay **to-confirm** — do not invent them.
+- **CI:** `AGENT_RUNTIME=fixture` only. No live Grok calls, no live FCC fetches beyond what a recorded fixture already contains (optional: a tightly capped ULS/ECFS smoke against public official feeds if the job is explicitly marked as such — default off).
+- **VM:** `AGENT_RUNTIME=grok_cli`. The worker spawns the Grok CLI. Configurable binary (`REGINTEL_GROK_BIN`, default `grok`), model (`REGINTEL_GROK_MODEL`, default `grok-4.6`), and timeout (`REGINTEL_GROK_TIMEOUT_S`, default 600). Prompts and outputs are stored and referenced from `audit.agent_run.logs_sha256`; `audit.llm_call` stores the prompt hash, model, tokens, and status. Schema inference, page understanding, extraction fallback, ontology proposals, and summaries all use this interface.
+- **Invocation (documented flags):** `grok --no-auto-update --cwd DIR -m MODEL --output-format json --prompt-file FILE --max-turns 1 --disallowed-tools Bash,WebFetch,WebSearch`. The short headless page documents `--no-auto-update`, `-m`, `--cwd`, and `--output-format`. `--prompt-file`, `--max-turns`, and `--disallowed-tools` are taken from the longer headless user guide and are **assumptions** until the VM's binary is checked. The assumed JSON object has `text` and `usage.input_tokens` / `usage.output_tokens`. Exit 0 is success. The timeout is the worker's, not a CLI flag. The API key is never an argument. `--always-approve` and `--yolo` are not used.
 - Every agent step emits one artifact that validates against its contract, or the step fails.
 
 ## History and coverage
@@ -113,7 +114,7 @@ AgentRunner.run(AgentRunRequest) -> AgentRunResult
 - Pace at the published or legal limit. Where a source has no published limit, do not add a courtesy cap. Back off on 429 / Retry-After or other server pushback. Do not add keys or accounts to exceed a published limit; ask for a higher limit.
 - Retries, timeouts, restarts, resume, and pacing are automatic.
 - Human gates are only: a hard access block (CAPTCHA, login wall, or a 403/challenge to the browser itself), anything that spends money, and a large ontology change (a new or redefined shared concept). During the pilot a medium ontology extension gets one quick sign-off. Small source-specific attributes are automatic.
-- Follow-up, not built here: an always-on worker and a durable Postgres `SKIP LOCKED` queue that runs the whole onboard, browser harvest included, with no interactive session.
+- The always-on worker is `regintel worker` on a Linux VM. systemd (`Restart=always`) is its supervisor. Playwright is in-process: headless first, then headed under a private Xvfb when `REGINTEL_BROWSER_MODE` is `headed` or `headless_then_headed`. Completion goes to `REGINTEL_NOTIFY_SINK` (`log`, `file`, `webhook`, or `email`). `regintel worker --ensure` is a pidfile convenience for the current test box, not the VM design. The worker does not depend on an external assistant, a desktop-automation service, a scheduled routine, or a human relay.
 - Document runs are resumable and idempotent. Checkpoint the attachment cursor. A re-run matches `doc.document_version` on raw sha256 and does not insert a second active markdown row for the same bytes.
 
 ## Acceptance tests

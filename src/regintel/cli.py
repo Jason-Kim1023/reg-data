@@ -53,8 +53,59 @@ def main(argv: list[str] | None = None) -> int:
     qa = sub.add_parser("qa", help="answer from document_text_chunk via FixtureRunner")
     qa.add_argument("question")
 
+    enqueue = sub.add_parser("enqueue", help="queue an onboard for regintel worker")
+    enqueue.add_argument("target", help="scope key, for example ecfs.docket.23-320")
+    enqueue.add_argument("--max-filings", type=int, default=None, help="cap records for this run")
+    enqueue.add_argument("--max-documents", type=int, default=None, help="cap attachment jobs for this run")
+
+    worker = sub.add_parser("worker", help="claim queued jobs until stopped")
+    worker.add_argument("--once", action="store_true", help="claim and finish a single job, then exit")
+    worker.add_argument("--id", default=None, help="worker id recorded on the lease")
+    worker.add_argument(
+        "--ensure",
+        action="store_true",
+        help="test-box convenience: start the background worker when the pidfile is not live. Production liveness is systemd",
+    )
+    worker.add_argument(
+        "--pidfile",
+        default=None,
+        help="pidfile path (default /workspace/regintel/worker.pid)",
+    )
+
+    sub.add_parser("status", help="queue depth, running jobs, progress, and gaps")
+
     args = parser.parse_args(argv)
     settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
+    if args.cmd == "worker":
+        from pathlib import Path
+
+        from regintel.runtime.supervise import (
+            adopt_pidfile,
+            default_log,
+            default_pidfile,
+            ensure_worker,
+            pid_is_worker,
+            read_pid,
+        )
+
+        pidfile = Path(args.pidfile) if args.pidfile else default_pidfile()
+        if args.ensure:
+            print(
+                json.dumps(
+                    ensure_worker(pidfile=pidfile, log_path=default_log(), worker_id=args.id)
+                )
+            )
+            return 0
+        if not args.once:
+            current = read_pid(pidfile)
+            if current is not None and pid_is_worker(current) and current != os.getpid():
+                print(json.dumps({"status": "running", "pid": current}))
+                return 0
+            adopt_pidfile(pidfile)
+        from regintel.runtime.worker import Worker
+
+        Worker(settings, worker_id=args.id).run(once=args.once)
+        return 0
     engine = settings_engine(settings)
     with session_scope(engine) as session:
         if args.cmd == "onboard":
@@ -97,6 +148,22 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps([r.__dict__ for r in payload], indent=2, default=str))
             if any(r.status in {"failed", "blocked"} for r in payload):
                 return 1
+            return 0
+        if args.cmd == "enqueue":
+            from regintel.runtime.worker import enqueue_onboard
+
+            print(json.dumps(enqueue_onboard(
+                session,
+                args.target,
+                settings=settings,
+                filing_cap=args.max_filings,
+                document_cap=args.max_documents,
+            ), indent=2))
+            return 0
+        if args.cmd == "status":
+            from regintel.runtime.worker import status_report
+
+            print(json.dumps(status_report(session), indent=2, default=str))
             return 0
         from regintel.agents.runner import FixtureRunner
 

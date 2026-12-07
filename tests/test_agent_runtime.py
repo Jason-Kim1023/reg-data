@@ -1,0 +1,190 @@
+"""Grok CLI contract, fixture audit rows, browser mode order, and notify sinks."""
+
+from __future__ import annotations
+
+import json
+import os
+import stat
+from dataclasses import replace
+from pathlib import Path
+
+from sqlalchemy import text
+
+from regintel.agents.notify import deliver_notice
+from regintel.agents.runtime import AgentTask, grok_argv, runtime_for
+from regintel.config import load_settings
+from regintel.fetch.browser import browser_modes, download_attempts
+
+
+def test_grok_argv_keeps_the_prompt_off_the_command_line():
+    argv = grok_argv(
+        binary="/usr/local/bin/grok",
+        model="grok-4.6",
+        working_dir="/tmp/regintel-agent",
+        prompt_file="/tmp/regintel-agent/prompt.txt",
+    )
+    assert argv[:2] == ["/usr/local/bin/grok", "--no-auto-update"]
+    assert "--prompt-file" in argv
+    assert "--max-turns" in argv
+    assert "--disallowed-tools" in argv
+    assert "Bash,WebFetch,WebSearch" in argv
+    assert "--always-approve" not in argv
+    assert "--yolo" not in argv
+    assert "-p" not in argv
+    joined = " ".join(argv)
+    assert "prompt body" not in joined
+
+
+def test_grok_cli_audits_prompt_and_output(db, tmp_path: Path):
+    binary = tmp_path / "grok"
+    binary.write_text(
+        "#!/bin/sh\n"
+        "printf '%s' '{\"text\":\"counted\",\"stopReason\":\"end_turn\","
+        "\"usage\":{\"input_tokens\":4,\"output_tokens\":2}}'\n",
+        encoding="utf-8",
+    )
+    binary.chmod(binary.stat().st_mode | stat.S_IEXEC)
+    settings = replace(
+        load_settings(),
+        agent_runtime="grok_cli",
+        grok_bin=str(binary),
+        grok_model="grok-4.6",
+        grok_timeout_s=10,
+        object_store_url=f"file://{tmp_path / 'objects'}",
+    )
+    prompt = "Summarize the onboard. Do not browse."
+    result = runtime_for(settings).complete(db, AgentTask(task="summary", prompt=prompt))
+    assert result.ok is True
+    assert result.text == "counted"
+    assert result.tokens_in == 4
+    assert result.tokens_out == 2
+    run = db.execute(
+        text(
+            """
+            SELECT runtime, exit_code, logs_sha256, tokens_in, tokens_out
+              FROM audit.agent_run
+             WHERE runtime = 'grok_cli'
+             ORDER BY started_at DESC
+             LIMIT 1
+            """
+        )
+    ).mappings().one()
+    assert run["exit_code"] == 0
+    assert run["logs_sha256"] == result.output_sha256
+    stored = json.loads((tmp_path / "objects" / run["logs_sha256"][:2] / run["logs_sha256"][2:4] / run["logs_sha256"]).read_text())
+    assert stored["prompt"] == prompt
+    assert stored["output"] == "counted"
+    call = db.execute(
+        text(
+            """
+            SELECT provider, model, prompt_hash, status, tokens_out
+              FROM audit.llm_call
+             ORDER BY llm_call_id DESC
+             LIMIT 1
+            """
+        )
+    ).mappings().one()
+    assert call["provider"] == "xai"
+    assert call["model"] == "grok-4.6"
+    assert call["prompt_hash"] == result.prompt_hash
+    assert call["status"] == "ok"
+    assert call["tokens_out"] == 2
+
+
+def test_grok_cli_rejects_unexpected_stdout(db, tmp_path: Path):
+    binary = tmp_path / "grok"
+    binary.write_text("#!/bin/sh\nprintf '%s' 'not-json'\n", encoding="utf-8")
+    binary.chmod(binary.stat().st_mode | stat.S_IEXEC)
+    settings = replace(
+        load_settings(),
+        agent_runtime="grok_cli",
+        grok_bin=str(binary),
+        object_store_url=f"file://{tmp_path / 'objects'}",
+    )
+    result = runtime_for(settings).complete(db, AgentTask(task="page_understanding", prompt="page"))
+    assert result.ok is False
+    assert result.error == "grok stdout was not the assumed JSON object"
+    status = db.execute(text("SELECT status FROM audit.llm_call ORDER BY llm_call_id DESC LIMIT 1")).scalar()
+    assert status == "error"
+
+
+def test_fixture_runtime_audits_every_task(db):
+    runtime = runtime_for(load_settings())
+    assert runtime.runtime == "fixture"
+    for task in (
+        "schema_inference",
+        "page_understanding",
+        "extraction_fallback",
+        "ontology_proposal",
+        "summary",
+    ):
+        result = runtime.complete(db, AgentTask(task=task, prompt=task))
+        assert result.ok is True
+        assert result.prompt_hash
+    count = db.execute(text("SELECT count(*) FROM audit.llm_call WHERE provider = 'fixture'")).scalar()
+    assert int(count) == 5
+
+
+def test_browser_mode_is_headless_unless_headed_is_configured(monkeypatch):
+    assert browser_modes("headless") == ["headless"]
+    assert browser_modes("headed") == ["headed"]
+    assert browser_modes("headless_then_headed") == ["headless", "headed"]
+    calls: list[bool] = []
+
+    def fake_download(url: str, *, headless: bool):
+        calls.append(headless)
+        if headless:
+            return 200, b"%PDF-1.4", None
+        raise AssertionError("headed ran after a headless PDF")
+
+    monkeypatch.setattr("regintel.fetch.browser.download_public_document", fake_download)
+    status, body, _challenge, notes = download_attempts("https://www.fcc.gov/ecfs/document/1/1", "headless_then_headed")
+    assert status == 200
+    assert body.startswith(b"%PDF")
+    assert calls == [True]
+    assert [note["mode"] for note in notes] == ["headless"]
+
+
+def test_headed_attempt_uses_a_private_display(monkeypatch):
+    entered: list[str] = []
+
+    class _Display:
+        def __enter__(self):
+            entered.append("xvfb")
+            return ":99"
+
+        def __exit__(self, *_args):
+            return False
+
+    def fake_download(url: str, *, headless: bool):
+        assert headless is False
+        return 403, b"denied", None
+
+    monkeypatch.setattr("regintel.fetch.display.private_xvfb", lambda: _Display())
+    monkeypatch.setattr("regintel.fetch.browser.download_public_document", fake_download)
+    _status, _body, _challenge, notes = download_attempts("https://www.fcc.gov/ecfs/document/1/1", "headed")
+    assert entered == ["xvfb"]
+    assert notes == [{"mode": "headed", "status": 403, "challenge": None}]
+
+
+def test_notify_sinks_are_log_file_webhook_or_email(tmp_path: Path, capsys):
+    base = load_settings()
+    log_settings = replace(base, notify_sink="log")
+    assert deliver_notice(log_settings, {"scope_key": "ecfs.docket.23-320"}) == "log"
+    assert "ecfs.docket.23-320" in capsys.readouterr().out
+
+    path = tmp_path / "completion.jsonl"
+    file_settings = replace(base, notify_sink="file", notify_file=str(path))
+    assert deliver_notice(file_settings, {"scope_key": "icfs.sat"}) == "file"
+    assert json.loads(path.read_text())["scope_key"] == "icfs.sat"
+
+    posted: list[str] = []
+    hook = replace(base, notify_sink="webhook", notify_url="https://example.test/hook")
+    assert deliver_notice(hook, {"ok": True}, post=lambda url, notice: posted.append(url)) == "webhook"
+    assert posted == ["https://example.test/hook"]
+
+    sent: list[str] = []
+    mail = replace(base, notify_sink="email", notify_email="ops@example.test", smtp_host="localhost")
+    assert deliver_notice(mail, {"scope_key": "uls"}, send_email=lambda settings, notice: sent.append(settings.notify_email)) == "email"
+    assert sent == ["ops@example.test"]
+    assert os.environ.get("REGINTEL_NOTIFY_SINK", "log") in {"log", "file", "webhook", "email"}

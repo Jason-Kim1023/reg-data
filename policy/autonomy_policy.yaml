@@ -135,12 +135,20 @@ definition_of_done:
   completion_report: one
   intermediate_human_check_ins: none
 
-worker:                # follow-up. Not built in this change.
-  status: planned
+worker:                # regintel worker on a Linux VM. No external assistant.
+  status: built
+  command: regintel worker
+  supervision: systemd          # Restart=always. --ensure is only the test-box convenience.
+  browser: in_process_playwright
+  browser_mode: headless        # headed under a private Xvfb only when configured
+  headed_display: xvfb_when_configured
+  agent_runtime: grok_cli       # fixture in CI. Not a chat and not Grok Bot.
+  notify: configurable_sink     # log, file, webhook, or email
   shape: always_on_worker
   queue: postgres_skip_locked
   runs: whole_onboard_including_browser_harvest
   interactive_session: not_required
+  external_assistant: not_used
 
 
 promotion:             # human -> auto, per (gate, connector_type), measured from workflow.gate_metric

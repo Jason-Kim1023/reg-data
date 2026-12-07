@@ -100,7 +100,7 @@ CREATE TABLE registry.access_observation (
   source_id             uuid NOT NULL REFERENCES registry.source ON DELETE CASCADE,
   host                  text NOT NULL,
   url                   text,
-  egress                text NOT NULL CHECK (egress IN ('box','webfetch','vm','other')),
+  egress                text NOT NULL CHECK (egress IN ('box','webfetch','vm','browser','other')),
   http_status           int,
   outcome               text NOT NULL CHECK (outcome IN ('ok','http_block','login_required','captcha','robots_disallow','rate_limited','error')),
   observed_at           timestamptz NOT NULL DEFAULT now(),
@@ -332,12 +332,13 @@ CREATE TABLE workflow.job (
   job_id                bigserial PRIMARY KEY,
   step_id               uuid NOT NULL REFERENCES workflow.workflow_step ON DELETE CASCADE,
   queue                 text NOT NULL DEFAULT 'default', -- 'agents', 'ingest', 'browser'
-  status                text NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','claimed','succeeded','failed','dead')),
+  status                text NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','claimed','succeeded','failed','dead','waiting')),
   priority              int NOT NULL DEFAULT 0,
   scheduled_at          timestamptz NOT NULL DEFAULT now(),  -- timers and backoff
   attempts              int NOT NULL DEFAULT 0,
   max_attempts          int NOT NULL DEFAULT 5,
   idempotency_key       text NOT NULL UNIQUE,
+  payload               jsonb NOT NULL DEFAULT '{}',
   claimed_by            text,
   lease_expires_at      timestamptz,
   heartbeat_at          timestamptz,
@@ -348,6 +349,28 @@ CREATE TABLE workflow.job (
 -- the claim query: WHERE status='ready' AND scheduled_at<=now() ORDER BY priority DESC, scheduled_at FOR UPDATE SKIP LOCKED
 CREATE INDEX job_claim_idx ON workflow.job (queue, priority DESC, scheduled_at) WHERE status = 'ready';
 CREATE INDEX job_lease_idx ON workflow.job (lease_expires_at) WHERE status = 'claimed';
+
+-- One row per host. Workers share it so a published interval is global, not per process.
+CREATE TABLE workflow.host_slot (
+  host                  text PRIMARY KEY,
+  min_interval_ms       int NOT NULL CHECK (min_interval_ms >= 0),
+  next_allowed_at       timestamptz NOT NULL DEFAULT now()
+);
+
+-- The single completion record for an onboard. One row per workflow run.
+CREATE TABLE workflow.completion (
+  completion_id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  run_id                uuid NOT NULL UNIQUE REFERENCES workflow.workflow_run,
+  source_id             uuid REFERENCES registry.source,
+  scope_key             text NOT NULL,
+  records_loaded        bigint NOT NULL DEFAULT 0,
+  records_reported      bigint,
+  attachments           jsonb NOT NULL DEFAULT '{}',
+  coverage_report_id    uuid,
+  parked                jsonb NOT NULL DEFAULT '[]',
+  notify_hook           text,
+  created_at            timestamptz NOT NULL DEFAULT now()
+);
 
 CREATE TABLE workflow.gate_decision (
   gate_decision_id      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -381,7 +404,7 @@ CREATE TABLE workflow.backfill_checkpoint (         -- resumable full-history (p
   sample_limit          bigint,                          -- set in sample mode
   last_natural_key      text,
   last_source_timestamp timestamptz,
-  status                text NOT NULL DEFAULT 'running' CHECK (status IN ('running','paused','completed','failed')),
+  status                text NOT NULL DEFAULT 'running' CHECK (status IN ('running','paused','completed','failed','capped')),
   error                 text,
   started_at            timestamptz NOT NULL DEFAULT now(),
   updated_at            timestamptz NOT NULL DEFAULT now()

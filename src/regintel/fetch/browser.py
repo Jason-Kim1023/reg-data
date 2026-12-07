@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from regintel.fetch.guard import RateLimiter, VirtualClock
 from regintel.fetch.http import FetchResponse
@@ -98,6 +99,90 @@ class PublicUiBrowser:
 def icfs_limiter(clock: VirtualClock | WallClock | None) -> RateLimiter:
     """Spec politeness: at most 6 requests a minute and at least 10 seconds apart."""
     return RateLimiter(6, 10_000, clock)
+
+
+def browser_modes(mode: str) -> list[str]:
+    """Headless is first. Headed under Xvfb runs only when the mode asks for it."""
+    if mode == "headless":
+        return ["headless"]
+    if mode == "headed":
+        return ["headed"]
+    if mode == "headless_then_headed":
+        return ["headless", "headed"]
+    raise ValueError(f"unknown browser mode {mode}")
+
+
+def download_attempts(url: str, mode: str) -> tuple[int, bytes, str | None, list[dict]]:
+    """In-process Playwright. Headless first. Headed uses a private Xvfb.
+
+    A PDF from headless stops the ladder. Headed runs only when `mode` is
+    `headed` or `headless_then_headed`. A 403, CAPTCHA, or login on the last
+    attempt is returned as-is. This does not switch mode to get around a block
+    that the configuration did not already allow, and it does not set a user
+    agent or hide automation.
+    """
+    from regintel.fetch.display import private_xvfb
+
+    notes: list[dict] = []
+    status, body, challenge = 0, b"", None
+    for name in browser_modes(mode):
+        if name == "headed":
+            with private_xvfb():
+                status, body, challenge = download_public_document(url, headless=False)
+        else:
+            status, body, challenge = download_public_document(url, headless=True)
+        notes.append({"mode": name, "status": int(status), "challenge": challenge})
+        if int(status) == 200 and body.startswith(b"%PDF") and not challenge:
+            break
+    return status, body, challenge, notes
+
+
+def download_public_document(url: str, *, headless: bool) -> tuple[int, bytes, str | None]:
+    """Open a public page and use its Download control.
+
+    Headed mode expects the caller to have set DISPLAY, which `download_attempts`
+    does with a private Xvfb. This function does not attach to a desktop session
+    and does not set a custom user agent, extra headers, or an automation-hiding flag.
+    """
+    assert_public_ui_url(url)
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise RuntimeError(
+            "browser download needs the browser extra: "
+            "pip install -e '.[browser]' && python -m playwright install chromium"
+        ) from exc
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=headless)
+        try:
+            page = browser.new_page()
+            response = page.goto(url, wait_until="domcontentloaded", timeout=90_000)
+            status = response.status if response is not None else 0
+            html = page.content().encode("utf-8")
+            reason = block_reason(status, html, page.url)
+            if reason == "403":
+                return 403, html, None
+            if reason == "captcha":
+                return status or 403, html, "captcha"
+            if reason == "login":
+                return status or 401, html, "login"
+            # The public page renders a visible <a download="file.pdf"> once the
+            # viewer is ready. A hidden "Download ECFS Document" link is not it.
+            link = page.locator("a[download]")
+            try:
+                link.first.wait_for(state="visible", timeout=30_000)
+            except Exception:
+                html = page.content().encode("utf-8")
+                return status or 200, html, None
+            with page.expect_download(timeout=90_000) as pending:
+                link.first.click()
+            download = pending.value
+            target = download.path()
+            data = b"" if not target else Path(target).read_bytes()
+            return 200 if data.startswith(b"%PDF") else status or 200, data, None
+        finally:
+            browser.close()
 
 
 def playwright_render(url: str):

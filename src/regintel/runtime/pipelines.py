@@ -14,6 +14,7 @@ from regintel.config import Settings, repo_root
 from regintel.connectors.document_harvest import planned_browser_download_gap
 from regintel.connectors.ecfs import (
     PHASE3_NONEXPRESS_TOTAL,
+    attachment_srcs,
     build_filings_request,
     document_host,
     is_fcc_issued,
@@ -683,7 +684,20 @@ def _cursor_dict(value) -> dict:
 
 
 def ingest_ecfs_live(
-    session, settings, platform, spec, store, run_id, policy, transport, *, sleep=None, now=None
+    session,
+    settings,
+    platform,
+    spec,
+    store,
+    run_id,
+    policy,
+    transport,
+    *,
+    sleep=None,
+    now=None,
+    only_plan: bool = False,
+    only_page: tuple[int, int] | None = None,
+    record_planned_gap: bool = True,
 ) -> dict:
     """Page ECFS by frozen date windows. Each page is stored and committed on its own.
 
@@ -706,6 +720,7 @@ def ingest_ecfs_live(
     )
     from regintel.fetch.http import httpx_transport, payload_byte_count
     from regintel.workflow.engine import audit, checkpoint_row, ensure_checkpoint, save_checkpoint
+    from regintel.workflow.queue import release_host_slot, reserve_host_slot
 
     sleeper = sleep or time.sleep
     clock = now or (lambda: datetime.now(UTC))
@@ -730,35 +745,64 @@ def ingest_ecfs_live(
     state = checkpoint_row(session, checkpoint_id)
     cursor = _cursor_dict(state.get("cursor"))
     records_done = int(state["records_done"] or 0)
-    last_request = {"t": None}
+    ecfs_host = "publicapi.fcc.gov"
+    interval_ms = int(round(interval * 1000)) if interval > 0 else 0
+    # A test sleeper may not move the database clock. Remember a deadline this
+    # caller already waited so the retry proceeds, while other workers still
+    # see next_allowed_at in the future.
+    paid_until: dict[str, datetime | None] = {"t": None}
 
-    def _pace() -> None:
-        if interval <= 0 or last_request["t"] is None:
-            return
-        wait = interval - (time.monotonic() - last_request["t"])
-        if wait > 0:
-            sleeper(wait)
+    def _await_slot() -> None:
+        while True:
+            wait_until = reserve_host_slot(session, ecfs_host, interval_ms)
+            session.commit()
+            if wait_until is None:
+                return
+            paid = paid_until["t"]
+            if paid is not None and wait_until <= paid:
+                return
+            remaining = (wait_until - datetime.now(UTC)).total_seconds()
+            if remaining > 0:
+                sleeper(remaining)
+            paid_until["t"] = wait_until
 
-    def _backoff(url: str, status: int, attempt: int, retry_after: float | None) -> None:
+    def _release_slot(attempt: int, status: int, retry_after: float | None, *, audit_backoff: bool) -> None:
         base = interval if interval > 0 else 0.0
-        seconds = backoff_seconds(attempt, retry_after, base=base)
-        audit(
+        seconds = max(base, backoff_seconds(attempt, retry_after, base=base))
+        release_host_slot(
             session,
-            "connector:ecfs",
-            "fetch.backoff",
-            _redact_url(url),
-            {"seconds": seconds, "status": status, "attempt": attempt, "retry_after": retry_after},
+            ecfs_host,
+            interval_ms,
+            retry_after_s=seconds if audit_backoff else None,
         )
-        if seconds > 0:
-            sleeper(seconds)
+        session.commit()
+        if audit_backoff:
+            audit(
+                session,
+                "connector:ecfs",
+                "fetch.backoff",
+                _redact_url(url_for_audit["url"]),
+                {
+                    "seconds": seconds,
+                    "status": status,
+                    "attempt": attempt,
+                    "retry_after": retry_after,
+                },
+            )
+
+    url_for_audit = {"url": ""}
 
     def _get(url: str):
         last_error: EcfsPageError | None = None
+        url_for_audit["url"] = url
         for attempt in range(4):
-            _pace()
+            _await_slot()
             check_request(policy, "GET", url)
-            response = transport(url)
-            last_request["t"] = time.monotonic()
+            try:
+                response = transport(url)
+            except Exception:
+                _release_slot(attempt, 0, None, audit_backoff=False)
+                raise
             log_fetch(
                 session,
                 source_id=source_id,
@@ -772,16 +816,19 @@ def ingest_ecfs_live(
             )
             if response.status == 429:
                 last_error = EcfsPageError("429", retryable=True)
-                _backoff(url, 429, attempt, parse_retry_after(response.headers))
+                _release_slot(attempt, 429, parse_retry_after(response.headers), audit_backoff=True)
                 continue
             try:
-                return decode_ecfs_response(response.status, response.headers, response.body)
+                decoded = decode_ecfs_response(response.status, response.headers, response.body)
             except EcfsPageError as exc:
                 last_error = exc
                 if exc.format_error or exc.parameter_error or not exc.retryable:
+                    _release_slot(attempt, response.status, None, audit_backoff=False)
                     raise
-                _backoff(url, response.status, attempt, None)
+                _release_slot(attempt, response.status, None, audit_backoff=True)
                 continue
+            _release_slot(attempt, response.status, None, audit_backoff=False)
+            return decoded
         raise last_error or EcfsPageError("ECFS request failed", retryable=True)
 
     def total_of(t0, t1) -> int:
@@ -796,6 +843,7 @@ def ingest_ecfs_live(
             "resumed": "checkpoint_done",
             "frozen_end": cursor.get("frozen_end"),
             "delta": bool(cursor.get("delta")),
+            "attachment_urls": list(cursor.get("attachment_urls") or []),
         }
 
     if not cursor.get("frozen_end"):
@@ -864,6 +912,14 @@ def ingest_ecfs_live(
         )
         session.commit()
 
+    if only_plan:
+        return {
+            "windows": cursor["windows"],
+            "frozen_end": cursor.get("frozen_end"),
+            "live": True,
+            "planned": True,
+        }
+
     gaps: list[dict] = []
     filer_gaps: list[dict] = []
     proceedings: dict[str, UUID] = {}
@@ -871,6 +927,8 @@ def ingest_ecfs_live(
     window_index = int(cursor.get("window_index") or 0)
     pending = 0
     for index in range(window_index, len(windows)):
+        if only_page is not None and index != only_page[0]:
+            continue
         window = windows[index]
         total = int(window["total"])
         if total > 10_000:
@@ -889,6 +947,8 @@ def ingest_ecfs_live(
             if item >= int(window.get("next_offset") or 0)
         ]
         for offset in offsets:
+            if only_page is not None and offset != only_page[1]:
+                continue
             url = _ecfs_url(
                 docket,
                 api_key,
@@ -934,8 +994,12 @@ def ingest_ecfs_live(
             # Stay on this page offset until every filing in it is stored, so a
             # mid-page commit resumes by re-reading the page and skipping rows.
             window["next_offset"] = offset
+            page_urls = []
             for filing_index, filing in enumerate(page.filings):
-                _one_filing(
+                for src in attachment_srcs(filing):
+                    if src not in page_urls:
+                        page_urls.append(src)
+                created = _one_filing(
                     session,
                     platform,
                     filing,
@@ -945,8 +1009,13 @@ def ingest_ecfs_live(
                     filer_gaps,
                     filing_index,
                 )
-                records_done += 1
-                pending += 1
+                if only_page:
+                    if created:
+                        records_done += 1
+                        pending += 1
+                else:
+                    records_done += 1
+                    pending += 1
                 if pending >= commit_every:
                     cursor["window_index"] = index
                     cursor["windows"] = windows
@@ -960,6 +1029,7 @@ def ingest_ecfs_live(
                     )
                     session.commit()
                     pending = 0
+            _remember_urls(cursor, page_urls)
             window["next_offset"] = offset + ECFS_PAGE_LIMIT
             cursor["window_index"] = index
             cursor["windows"] = windows
@@ -973,6 +1043,13 @@ def ingest_ecfs_live(
             )
             session.commit()
             pending = 0
+            if only_page is not None:
+                return {
+                    "page": True,
+                    "filings": records_done,
+                    "attachment_urls": list(cursor.get("attachment_urls") or []),
+                    "live": True,
+                }
         cursor["window_index"] = index + 1
         save_checkpoint(
             session,
@@ -984,7 +1061,16 @@ def ingest_ecfs_live(
         )
         session.commit()
 
-    if filer_gaps:
+    if only_page is not None:
+        return {
+            "page": True,
+            "filings": records_done,
+            "attachment_urls": list(cursor.get("attachment_urls") or []),
+            "live": True,
+            "skipped": True,
+        }
+
+    if record_planned_gap and filer_gaps:
         gaps.append(planned_browser_download_gap([gap["url"] for gap in filer_gaps]))
     cursor["phase"] = "done"
     save_checkpoint(
@@ -1016,6 +1102,7 @@ def ingest_ecfs_live(
         "live": True,
         "frozen_end": cursor["frozen_end"],
         "delta": bool(cursor.get("delta")),
+        "attachment_urls": list(cursor.get("attachment_urls") or []),
     }
 
 
@@ -1028,9 +1115,21 @@ def ingest_ecfs(
     run_id: UUID,
     policy: FetchPolicy,
     transport=None,
+    *,
+    record_planned_gap: bool = True,
 ) -> dict:
     if settings.live_http:
-        return ingest_ecfs_live(session, settings, platform, spec, store, run_id, policy, transport)
+        return ingest_ecfs_live(
+            session,
+            settings,
+            platform,
+            spec,
+            store,
+            run_id,
+            policy,
+            transport,
+            record_planned_gap=record_planned_gap,
+        )
     source_id = platform.sources["fcc.ecfs"]
     version_id = platform.versions["ecfs.docket.23-320"]
     ingest_id = _ingest_run(session, version_id, run_id)
@@ -1094,7 +1193,8 @@ def ingest_ecfs(
         ingest_id,
         {"filings": filing_count, "reported_nonexpress": PHASE3_NONEXPRESS_TOTAL, "reconcile": recon},
     )
-    gaps = [planned_browser_download_gap([gap["url"] for gap in filer_gaps])]
+    urls = [gap["url"] for gap in filer_gaps]
+    gaps = [planned_browser_download_gap(urls)] if record_planned_gap and urls else []
     write_coverage(
         session,
         run_id=run_id,
@@ -1104,7 +1204,13 @@ def ingest_ecfs(
         summary={"filings_loaded": filing_count, "aggregation_nonexpress": PHASE3_NONEXPRESS_TOTAL},
         gaps=gaps,
     )
-    return {"filings": filing_count, "filer_upload_urls": len(filer_gaps), "reconcile": recon}
+    return {
+        "filings": filing_count,
+        "filer_upload_urls": len(filer_gaps),
+        "attachment_urls": urls,
+        "reported": PHASE3_NONEXPRESS_TOTAL,
+        "reconcile": recon,
+    }
 
 
 def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID) -> UUID:
@@ -1174,7 +1280,7 @@ def _one_filing(
     filer_gaps: list[dict],
     index: int,
     parties_only_names: set[str] | None = None,
-) -> None:
+) -> bool:
     source_id = platform.sources["fcc.ecfs"]
     sid = str(filing["id_submission"])
     record_id, created = insert_source_record_ex(
@@ -1188,7 +1294,7 @@ def _one_filing(
         raw=sid,
     )
     if not created and parties_only_names is None:
-        return
+        return False
     prov = insert_provenance(
         session,
         source_id=source_id,
@@ -1258,6 +1364,16 @@ def _one_filing(
             continue
         if src and not is_fcc_issued(src):
             filer_gaps.append({"url": src, "stance": "out_of_host"})
+    return True
+
+
+def _remember_urls(cursor: dict, urls: list[str]) -> None:
+    known = list(cursor.get("attachment_urls") or [])
+    for url in urls:
+        if url not in known:
+            known.append(url)
+    if known:
+        cursor["attachment_urls"] = known
 
 
 def _ecfs_party(session, platform, name: str, prov: UUID, valid_from: datetime) -> UUID:

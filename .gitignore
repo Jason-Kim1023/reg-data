@@ -5,6 +5,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .data/
+/regintel/worker.pid
+/regintel/worker.log
+/regintel/worker.env
+/regintel/*.lock
 *.egg-info/
 dist/
 build/
