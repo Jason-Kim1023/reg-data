@@ -8,13 +8,13 @@ A spec whose access kind is `browser_portal`. For ICFS SAT the scope key is `icf
 
 ## Enumeration
 
-The spec declares `fetch.enumeration.strategy`. `rendered_lists` opens the public home lists. `follow_rendered_links` keeps opening file numbers that those public pages link, which is the full-history walk. It does not craft an internal query. `--limit` on `regintel crawl portal` stops the walk after that many records. Numbers the pages never show stay a coverage gap.
+The spec declares `fetch.enumeration.strategy`. `rendered_lists` opens the public home lists. `follow_rendered_links` keeps opening file numbers that those public pages link, which is the full-history walk. It does not craft an internal query. `--limit` on `regintel crawl portal` stops after that many records are opened. A number already mapped is not opened again and does not count toward `--limit`. Its stored capture still contributes the file numbers it links, with no new request. A raw row that was never mapped is not treated as done. Numbers the pages never show stay a coverage gap.
 
 ## Steps
 
 1. `regintel crawl portal --spec icfs.sat --dry-run` prints the home URL and the pace. It does not fetch. Check: `pace.max_requests_per_min` is 6 and `min_delay_ms` is 10000, and `crafted_queries` is false.
 2. `regintel crawl portal --spec icfs.sat` renders the public home, then each SAT file number's public summary, then downloads exhibit URLs with plain GET. With `REGINTEL_LIVE_HTTP=0` it stops with `live_http_disabled`. Check: `raw.source_record` has `icfs:<file number>`, and `raw.fetch` has a row per page.
-3. Run it again after a restart. File numbers already stored are `skipped` and their summary pages are not opened again. A new file number on the home list is still opened.
+3. Run it again after a restart. File numbers already mapped are `skipped` and their summary pages are not opened again. Linked numbers in the stored capture are still queued. A new file number on the home list is still opened. `--limit` counts only pages this run opens.
 
 ## Done
 

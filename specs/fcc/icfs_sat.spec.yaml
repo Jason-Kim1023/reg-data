@@ -64,7 +64,7 @@ fetch:
   natural_key: "icfs:{file_number}"
   plugin:
     module: regintel.connectors.icfs_page
-    parse: parse_icfs_page
+    parse: parse_icfs_record
     select: select_file_numbers
     shell: looks_like_js_shell
   enumeration:
