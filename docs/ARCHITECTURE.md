@@ -106,7 +106,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | `ingest document <file> --item <id>` | Store a file against a ledger item; version and link it | file, item → `doc.*` rows | `worker._store_attachment`, `ingest_ecfs_docs.py` (exists) |
 | `extract run <document>` | Re-extract one stored document (native PDF or office) | document id → text version, chunks, locators | `extract/pdf.py`, `extract/office.py`, `persist.py` (exists) |
 | `extract ocr`, `extract backfill-locators` | OCR empty PDF text with Tesseract word boxes; fill missing locators | scope → updated text versions, locator rows | `extract/ocr.py`, `extract/service.py` (exists) |
-| `resolve entities <scope>` | Exact-ID merges; name-only to a review queue | scope → merges, queue | `resolution/entities.py` (exists, hard-coded; make generic) |
+| `resolve entities <scope>` | Exact-ID merges; name-only to a review queue; affiliates from the spec | scope → merges, queue | `resolution/entities.py` (exists) |
 
 ### Check and use
 

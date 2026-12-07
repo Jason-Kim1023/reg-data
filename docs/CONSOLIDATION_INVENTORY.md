@@ -43,7 +43,7 @@ The repo's design is sound. The failure is that every time a planned path was bl
 | `fetch/display.py` | Private Xvfb | `run_ecfs_docs.sh` starts its own | **KEEP**, delete the shell wrapper |
 | `extract/pdf.py`, `persist.py` | Native text, chunks, writes `doc.*` | `ocr_db.py`, `ingest_ecfs_docs.py` | **KEEP**, absorb the OCR and non-PDF paths (above) |
 | `ingest/canonical.py` (848) | Bitemporal writes | `patch_live_bug4_canonical.diff` | **KEEP.** `clamp_valid_to` already fixes the bug the patch fixed |
-| `resolution/entities.py` | Exact-ID merges, name queue | none | **KEEP, fix:** still hard-codes SpaceX FRN and "astranis" (live NOTES issue 9). Make it generic |
+| `resolution/entities.py` | Exact-ID merges, name queue | none | **DONE.** Exact FRN still merges. `affiliated_with` pairs come from spec `mapping.relationships`. No party name is hard-coded in Python |
 | `search/qa.py` | `regintel qa` | none | **REPLACE.** It is bound to a fixture (`document_ref="FCC-24-52A1"`, `del question`). It does not search. The tool `search` is needed |
 | `agents/runtime.py`, `runner.py`, `notify.py` | Grok CLI runner (`--max-turns 1`, tools denied), fixture runner, notify sink | none | **KEEP, change in PR 7:** worker Grok steps may call an allow-listed set of `regintel` tools (decided 2026-12-06; not one-shot). Verify argv flags against the installed CLI and test with a fake. See ARCHITECTURE §6 and §11 |
 | `validation/drift.py` | Drift detection | none | **KEEP.** Coverage, audit, completion move beside it |
