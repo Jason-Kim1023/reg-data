@@ -20,13 +20,29 @@ Link the ECFS documents that are already in Postgres. This writes `workflow.harv
 regintel import 'fcc.ecfs:docket=23-320' --from-database
 ```
 
-Load ICFS pages and exhibits from the directory the old crawler wrote. Point `--raw-dir` at that directory. The spec expects `applications/<file-number>/page.html` and `applications/<file-number>/exhibits/*`. An empty or missing page is a `gap` row (`empty_capture` or `missing_capture`) and the command continues.
+Load ICFS from the crawler's JSON captures. Each `apps/<n>.json` is the portal URL, the raw API responses, the link list, and the exhibit map. It is not an HTML page. Files live under `files/`. A `manifest.json` (or `files` inside that manifest) may give the original URL for each file. When the capture already names the URL, the file name or the last segment of the URL is enough. The import runs the spec's parser and mapping, stores each file with `save_downloaded_body` under that URL, and commits in batches. A natural key that was already mapped is skipped. An empty capture is a gap and does not become a raw row the crawler will skip forever.
 
 ```bash
-regintel import 'fcc.icfs:service=sat' --raw-dir /path/to/icfs-captures
+regintel import 'fcc.icfs:service=sat' --raw-dir /workspace/regintel-data/raw/icfs
 ```
 
-Run either command again. Source records with the same bytes, harvest URLs, and document versions stay as they are.
+A directory that still has `applications/<file-number>/page.html` is read too. A page that is only a wrapper around the JSON, with no applicant in the HTML, does not map the applicant. Re-import from `apps/*.json`.
+
+Run either command again. Mapped natural keys and harvest URLs already stored are `skipped`, not `linked` a second time.
+
+Repair ECFS parent links and keep each document on the docket whose filing cites its URL:
+
+```bash
+regintel import 'fcc.ecfs:docket=23-320' --from-database
+regintel import 'fcc.ecfs:docket=26-302' --from-database
+regintel import 'fcc.ecfs:docket=26-310' --from-database
+regintel import 'fcc.ecfs:docket=26-280' --from-database
+regintel harvest plan --scope ecfs.docket.23-320
+regintel harvest plan --scope ecfs.docket.26-302
+regintel harvest plan --scope ecfs.docket.26-310
+regintel harvest plan --scope ecfs.docket.26-280
+regintel coverage
+```
 
 ## Check
 

@@ -87,6 +87,31 @@ def insert_provenance(
     return pid
 
 
+def record_by_natural_key(session: Session, source_id, natural_key: str):
+    """The source row for this key, preferring one that already has provenance.
+
+    Same key and different bytes is still one record. Import uses this so a
+    second copy of a filing is not inserted.
+    """
+    return first(
+        session,
+        """
+        SELECT sr.source_record_id, sr.raw_sha256, ro.storage_uri,
+               (SELECT count(*) FROM evidence.provenance p
+                 WHERE p.source_record_id = sr.source_record_id) AS mapped
+          FROM raw.source_record sr
+          JOIN raw.raw_object ro ON ro.sha256 = sr.raw_sha256
+         WHERE sr.source_id = :source AND sr.natural_key = :key
+         ORDER BY (SELECT count(*) FROM evidence.provenance p
+                    WHERE p.source_record_id = sr.source_record_id) DESC,
+                  sr.source_record_id
+         LIMIT 1
+        """,
+        source=source_id,
+        key=natural_key,
+    )
+
+
 def insert_source_record_ex(
     session: Session,
     *,

@@ -21,7 +21,7 @@ from regintel.connectors.ecfs import (
     require_filter_echo,
 )
 from regintel.connectors.parties import classify_party
-from regintel.db import first, scalar
+from regintel.db import exec_, first, scalar
 from regintel.extract.persist import store_pdf
 from regintel.fetch.guard import (
     FetchPolicy,
@@ -40,6 +40,7 @@ from regintel.ingest.canonical import (
     insert_source_record_ex,
     link_relationship,
     normalize_name,
+    record_by_natural_key,
     sha256_text,
     write_filing,
     write_party,
@@ -722,6 +723,65 @@ def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID, sp
     return entity
 
 
+def _has_provenance(session, record_id: int) -> bool:
+    row = first(
+        session,
+        "SELECT 1 AS ok FROM evidence.provenance WHERE source_record_id = :id LIMIT 1",
+        id=record_id,
+    )
+    return row is not None
+
+
+def map_ecfs_filing(session, *, platform, spec, ingest_id, parsed, raw, store=None) -> dict:
+    """Map one filing dict from an import file. One natural key, one source row."""
+    if not isinstance(parsed, dict) or not parsed.get("id_submission"):
+        return {"record_id": None, "mapped": False, "skipped": False, "gap": "no_record_key"}
+    docket = str((spec.get("_params") or {}).get("docket") or "")
+    names = [
+        str(proc.get("name"))
+        for proc in (parsed.get("proceedings") or [])
+        if isinstance(proc, dict) and proc.get("name")
+    ]
+    if docket and names and docket not in names:
+        return {"record_id": None, "mapped": False, "skipped": True, "gap": None}
+    sid = str(parsed["id_submission"])
+    source_id = platform.sources[spec["source"]["key"]]
+    existing = record_by_natural_key(session, source_id, f"ecfs:{sid}")
+    if existing is not None and int(existing["mapped"]):
+        return {
+            "record_id": int(existing["source_record_id"]),
+            "mapped": False,
+            "skipped": True,
+            "gap": None,
+        }
+    body = raw if isinstance(raw, (bytes, bytearray)) else json.dumps(parsed).encode()
+    raw_sha = _store_bytes(session, store, body, "application/json") if store is not None else sha256_text(sid)
+    override = int(existing["source_record_id"]) if existing is not None else None
+    if override is not None and store is not None:
+        exec_(
+            session,
+            "UPDATE raw.source_record SET raw_sha256 = :sha WHERE source_record_id = :id",
+            sha=raw_sha,
+            id=override,
+        )
+    wrote = _one_filing(
+        session,
+        platform,
+        parsed,
+        raw_sha,
+        ingest_id,
+        {},
+        [],
+        0,
+        spec=spec,
+        record_id_override=override,
+    )
+    record_id = parsed.get("_source_record_id")
+    if not wrote:
+        return {"record_id": record_id, "mapped": False, "skipped": True, "gap": None}
+    return {"record_id": record_id, "mapped": True, "skipped": False, "gap": None}
+
+
 def _one_filing(
     session,
     platform,
@@ -733,6 +793,7 @@ def _one_filing(
     index: int,
     parties_only_names: set[str] | None = None,
     spec: dict | None = None,
+    record_id_override: int | None = None,
 ) -> bool:
     if spec is None:
         names = []
@@ -742,18 +803,21 @@ def _one_filing(
         spec = _spec_for_docket(names[0] if names else "")
     source_id = platform.sources[spec["source"]["key"]]
     sid = str(filing["id_submission"])
-    record_id, created = insert_source_record_ex(
-        session,
-        source_id=source_id,
-        ingest_run_id=ingest_id,
-        raw_sha=raw_sha,
-        locator={"json_pointer": f"/filing/{index}", "id_submission": sid},
-        record_type="filing",
-        natural_key=f"ecfs:{sid}",
-        raw=sid,
-    )
+    if record_id_override is not None:
+        record_id, created = record_id_override, False
+    else:
+        record_id, created = insert_source_record_ex(
+            session,
+            source_id=source_id,
+            ingest_run_id=ingest_id,
+            raw_sha=raw_sha,
+            locator={"json_pointer": f"/filing/{index}", "id_submission": sid},
+            record_type="filing",
+            natural_key=f"ecfs:{sid}",
+            raw=sid,
+        )
     filing["_source_record_id"] = record_id
-    if not created and parties_only_names is None:
+    if not created and parties_only_names is None and _has_provenance(session, record_id):
         return False
     prov = insert_provenance(
         session,
