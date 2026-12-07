@@ -131,6 +131,10 @@ def parse_icfs_capture(payload: dict, url: str = "") -> dict:
     page_url = str(payload.get("url") or url or "")
     blob = json.dumps(payload)
     numbers: list[str] = []
+    explicit = str(payload.get("file_number") or "").strip()
+    if explicit:
+        # Legacy file numbers contain "/", which FILE_NUMBER_RE does not match.
+        numbers.append(explicit)
     for found in FILE_NUMBER_RE.findall(f"{page_url}\n{blob}"):
         if found not in numbers:
             numbers.append(found)
@@ -181,6 +185,15 @@ def _applicant_from_capture(payload: dict) -> str:
                     cleaned = _clean(child)
                     if cleaned and cleaned.casefold() not in _SKIP_APPLICANT_LINES:
                         found.append(cleaned)
+                elif (
+                    child_key in {"applicant_name", "applicant"}
+                    and isinstance(child, dict)
+                    and isinstance(child.get("display_value"), str)
+                ):
+                    # Form fields: {"display_value": "Example Carrier, LLC", ...}
+                    cleaned = _clean(child["display_value"])
+                    if cleaned and cleaned.casefold() not in _SKIP_APPLICANT_LINES:
+                        found.append(cleaned)
                 else:
                     walk(child, child_key)
         elif isinstance(value, list):
@@ -223,7 +236,7 @@ def _exhibit_values(payload: dict, blob: str) -> list[dict]:
                 elif isinstance(value, dict):
                     add(
                         str(value.get("url") or ""),
-                        filename=str(value.get("filename") or name),
+                        filename=str(value.get("filename") or value.get("file") or name),
                         path=str(value.get("path") or ""),
                     )
         elif isinstance(block, list):
