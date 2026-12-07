@@ -2,15 +2,17 @@
 
 Phase 4 slice of the Autonomous Regulatory Intelligence Platform. One `onboard(target)` path loads a sample of ULS microwave, ECFS docket 23-320, and ICFS SAT from fixtures into bitemporal Postgres, extracts document text to versioned Markdown, and records a cross-source relationship with evidence. ELS Part 5 stays parked.
 
-The approved design files are copied, not rewritten:
+The approved design snapshot is git tag `design-approved-v1`. The runtime copies are the only ones in the tree:
 
-| Approved file | Runtime copy |
+| What | Where |
 |---|---|
-| `design/schema.sql` | `migrations/baseline/schema.sql` (Alembic revision `0001_baseline`) |
-| `design/artifacts.py` | `src/regintel/contracts/artifacts.py` |
-| `design/autonomy_policy.yaml` | `policy/autonomy_policy.yaml` |
-| `design/*spec.yaml` | `specs/fcc/` |
-| `design/smoke_test.sql` | `tests/smoke_test.sql` |
+| Schema | `migrations/baseline/schema.sql` (Alembic revision `0001_baseline`) |
+| Artifact models | `src/regintel/contracts/artifacts.py` |
+| Autonomy policy | `policy/autonomy_policy.yaml` |
+| Source specs | `specs/fcc/` |
+| Smoke SQL | `tests/smoke_test.sql` |
+
+How the repo is built and how a session should act: `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/ENGINEERING.md`. FCC hosts and limits: `playbooks/sources/fcc.md`.
 
 ## Setup
 

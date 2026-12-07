@@ -214,8 +214,17 @@ def test_at4_demo_key_refused_outside_mock(monkeypatch):
     assert ecfs_api_key(load_settings()) == "DEMO_KEY"
 
 
+# Phase 3 pymupdf probe totals (2026-12-05). The probe script and its JSON
+# were removed; these independent counts stay so stored native text is
+# checked against a measurement that is not extract_pdf itself.
+_PROBE_NATIVE_CHARS = {
+    "DA-25-613A1": 15199,
+    "DA-25-613A1-rcd": 15219,
+    "FCC-24-52A1": 2354872,
+}
+
+
 def test_at5_documents_markdown_rendition_and_attachment_coverage(db):
-    probe = json.loads((SAMPLES / "extract_probe_results.json").read_text())
     settings = load_settings()
     result = onboard_target(db, "ecfs.docket.23-320", settings=settings, confirm_sample_backfill=True)
     assert result.status == "completed"
@@ -246,11 +255,7 @@ def test_at5_documents_markdown_rendition_and_attachment_coverage(db):
           JOIN doc.document_text t ON t.document_version_id = v.document_version_id AND t.role = 'active'
         """,
     )
-    expected = {
-        "DA-25-613A1": probe["ecfs/DA-25-613A1.pdf"]["total_chars"],
-        "DA-25-613A1-rcd": probe["ecfs/DA-25-613A1_Rcd.pdf"]["total_chars"],
-        "FCC-24-52A1": probe["ecfs/FCC-24-52A1.pdf"]["total_chars"],
-    }
+    expected = _PROBE_NATIVE_CHARS
     # Both renditions share source_document_ref. Match native counts to either probe total.
     da_totals = []
     for row in texts:

@@ -1,3 +1,5 @@
+> Frozen 2026-12-07. Planning history only. Current rules are `docs/ENGINEERING.md`, `docs/ARCHITECTURE.md`, and `AGENTS.md`.
+
 # Phase 4 brief — minimal end-to-end slice
 
 For a coding agent working in **https://github.com/Jason-Kim1023/reg-data**. Design-only files already live on the box at `/workspace/regintel/design/`. **Do not push to GitHub** unless Jason explicitly asks.

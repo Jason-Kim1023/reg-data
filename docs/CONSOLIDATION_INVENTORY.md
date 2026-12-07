@@ -1,6 +1,6 @@
 # Consolidation inventory
 
-Status: **proposal for approval. Nothing has been moved, deleted or refactored.**
+Status: **in progress.** PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. Later rows are still open.
 Surveyed 2026-12-06: `pr5-src` (PR #5 tree), `main-src` (older hand-synced copy), `live/` (scratch scripts that actually loaded the data).
 This file is a working document for the consolidation PRs. Delete it when the last PR (see `ARCHITECTURE.md` §9) merges.
 
@@ -20,13 +20,13 @@ The repo's design is sound. The failure is that every time a planned path was bl
 
 | Duplicate | Copies | Fate |
 |---|---|---|
-| Approved design files | `design/*` is byte-identical to `policy/`, `specs/fcc/`, `src/regintel/contracts/`, `migrations/baseline/schema.sql`, `tests/smoke_test.sql` (all 10 files checked with `cmp`) | **DELETE `design/`.** Tag the approved snapshot (`design-approved-v1`) so it stays recoverable. Runtime copies are the single source of truth |
-| ULS samples | `samples/l_mw_fri.zip` + `samples/l_mw_fri/` + `samples/uls/l_mw_fri/` (same for `l_mi_fri`) | **KEEP one:** `samples/uls/<name>/`. Delete the zips and the top-level dirs after tests are repointed |
+| Approved design files | `design/*` was byte-identical to the runtime copies (10 files, `cmp`) | **DONE.** Deleted. Tag `design-approved-v1` keeps the snapshot |
+| ULS samples | zips and top-level `samples/l_mw_fri/` and `samples/l_mi_fri/` duplicated `samples/uls/` | **DONE.** Only `samples/uls/<name>/` remains |
 | OCR | `runtime/worker.py::try_ocr` (needs `ocrmypdf`, usually absent, so silently skipped) vs `live/docs/ocr_db.py` (Tesseract directly, works, writes word boxes) | **MERGE INTO** `extract/ocr.py` (live version wins) |
 | Non-PDF attachments | `worker.handle_document` records "attachment was not a PDF" as a gap vs `live/docs/ingest_ecfs_docs.py` (docx/rtf/txt/doc via LibreOffice) | **MERGE INTO** `extract/` (live version wins) |
 | Attachment storage | `worker._store_attachment` vs `live/docs/ingest_ecfs_docs.py::store_other/link` | **MERGE INTO** `ingest/documents.py` (one function) |
 | Locators | `extract/locators.py` + `tests/test_locators.py` (uncommitted) vs `live/docs/backfill_chunk_loc.py` (re-implements the same mapping to run in bulk) | **KEEP** `locators.py`. **MERGE** the backfill loop into `regintel extract backfill-locators`. Delete the script |
-| Probe | `extract_probe.py` + `samples/extract_probe_results.json` | **DELETE** (Phase 3 one-off) |
+| Probe | `extract_probe.py` + `samples/extract_probe_results.json` | **DONE.** Deleted. Acceptance totals are constants in `tests/test_acceptance.py` |
 
 ## 3. Repo code (`src/regintel/`)
 
@@ -50,7 +50,7 @@ The repo's design is sound. The failure is that every time a planned path was bl
 | `workflow/*`, `policy/loader.py`, `db.py`, `config.py`, `api/app.py`, `contracts/*` | Engine, gates, queue, config | none | **KEEP** |
 | `cli.py` | `onboard`, `qa`, `enqueue`, `worker`, `status` | none | **KEEP, grow** into the tool surface (ARCHITECTURE §4) |
 | `deploy/*`, `Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml` | VM unit, bench env, CI | none | **KEEP.** `box-worker.env.example` goes with `supervise.py` |
-| `PLAN.md`, `PHASE4_BRIEF.md`, `fcc_source_research.md` | Planning docs | none | **MOVE TO** `docs/history/` (PLAN, BRIEF) and `playbooks/sources/fcc.md` (research, rewritten as lessons) |
+| `PLAN.md`, `PHASE4_BRIEF.md`, `fcc_source_research.md` | Planning docs | none | **DONE.** Frozen in `docs/history/`. Facts a session follows are `playbooks/sources/fcc.md` |
 | `README.md` | Setup + architecture + worker, 174 lines | Overlaps new docs | **KEEP, shrink** to what/quickstart/links |
 
 ## 4. `live/` scripts: what was battle-tested

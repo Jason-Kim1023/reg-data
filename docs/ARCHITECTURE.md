@@ -138,7 +138,7 @@ Playbooks are short markdown files (about a page each) that tell Grok what to do
 | `playbooks/steps/validation-and-done.md` | Coverage, content audit, completion report | TODO |
 | `playbooks/steps/access-blocks.md` | CAPTCHA, login, 403: stop, record, report | TODO |
 | `playbooks/steps/repair-and-drift.md` | Drift, repair loop, when to park | TODO |
-| `playbooks/sources/fcc.md` | FCC hosts, rate limits, Akamai behavior, per-network observations | TODO (from `fcc_source_research.md`) |
+| `playbooks/sources/fcc.md` | FCC hosts, rate limits, Akamai behavior, per-network observations | written (facts). Long research is frozen in `docs/history/fcc_source_research.md` |
 | `playbooks/lessons-learned.md` | Dated lessons, newest first, each linking the fix | TODO (seed from 23-320) |
 
 Each PR that creates or changes a tool writes the matching playbook section in the same PR.
@@ -213,7 +213,7 @@ Full per-file table: `CONSOLIDATION_INVENTORY.md`.
 
 ## 9. Migration sequence
 
-Small PRs, each leaves tests green and deletes what it replaces. Docs PR first. PRs 1+ are stacked after #4 and #5, which keep waiting on Jason's merge (#4 first).
+Small PRs, each leaves tests green and deletes what it replaces. Docs PR (#7) and the document-capture and worker PRs (#4, #5) are on `main`. PRs 1–10 each merge to `main` before the next one starts.
 
 | # | PR | Result |
 |---|---|---|
@@ -256,3 +256,9 @@ Jason decided:
 2. **No desktop browser.** The production target is a headless Linux VM. The access ladder is GET, then Playwright (headless, then headed under Xvfb), then stop, record a gap, and open `gate:fcc_access_request`. There is no hand-driven or computer-use download rung. The first VM step is a document-harvest re-test on a few 23-320 URLs (`registry.access_observation`, egress=`vm`). The 23-320 desktop harvest is history only. Detail is in §6.
 3. **Acceptance docket.** A small ECFS docket, chosen at PR-9 (§10).
 4. **Search is Postgres full-text.** The `search` tool starts as Postgres full-text over chunks, with page citations. Embeddings are deferred to a later PR.
+
+### Adjustments while executing (2026-12-07)
+
+5. **`design/` removed after tag `design-approved-v1`.** The tag points at the commit that still contains the byte-identical `design/` tree. Runtime copies are the source of truth.
+6. **FCC research stays as history.** `fcc_source_research.md` moved to `docs/history/` unchanged. `playbooks/sources/fcc.md` is the facts page a session reads. One long file rewritten in place would have dropped the dated observations.
+7. **Hygiene test location.** New guardrail tests live under `tests/unit/`. Existing tests stay where they are until the structure PR. The check forbids `.bak` / `.orig` / `.diff`, versioned `*2.py` and `*_v2*` names outside `migrations/`, byte-identical config files under `policy/`, `specs/`, `migrations/`, and `contracts/`, and a return of `design/`, `live/`, or `main-src/`.

@@ -13,7 +13,7 @@ You load regulator data (records and every attachment) into Postgres, make the d
 
 ## Playbooks (`playbooks/`)
 
-All are **TODO**, to be written in the consolidation PRs. Until they exist, follow `docs/ARCHITECTURE.md` §6 and `docs/ENGINEERING.md` §2.
+Most are **TODO**, to be written in the consolidation PRs. Until a playbook exists, follow `docs/ARCHITECTURE.md` §6 and `docs/ENGINEERING.md` §2. FCC hosts, limits, and dated access notes are in `playbooks/sources/fcc.md` now. The long research note is frozen in `docs/history/fcc_source_research.md`.
 
 | Task | Playbook |
 |---|---|
@@ -23,7 +23,7 @@ All are **TODO**, to be written in the consolidation PRs. Until they exist, foll
 | A bulk database (ULS) | `playbooks/source-types/bulk-database.md` |
 | A paged API | `playbooks/source-types/rest-api.md` |
 | Attachments, extraction, validation, blocks, repair | `playbooks/steps/*.md` |
-| FCC facts and past lessons | `playbooks/sources/fcc.md`, `playbooks/lessons-learned.md` |
+| FCC facts and past lessons | `playbooks/sources/fcc.md` (facts exist), `playbooks/lessons-learned.md` (TODO) |
 
 Source recipes: `specs/<regulator>/<source>.spec.yaml`.
 
