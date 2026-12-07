@@ -125,7 +125,9 @@ def adopt_pidfile(path: Path) -> None:
 
 
 def worker_command(pidfile: Path, worker_id: str | None = None) -> list[str]:
-    command = [sys.executable, "-m", "regintel.cli", "worker", "--pidfile", str(pidfile)]
+    # `python -m regintel` loads src/regintel/__main__.py. `python -m regintel.cli`
+    # also works (cli/__main__.py). The package has no other launcher.
+    command = [sys.executable, "-m", "regintel", "worker", "--pidfile", str(pidfile)]
     if worker_id:
         command.extend(["--id", worker_id])
     return command

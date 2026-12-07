@@ -154,3 +154,11 @@ def test_coverage_and_report_write_one_completion(db):
     if isinstance(stored, str):
         stored = json.loads(stored)
     assert stored["definition_of_done"]["records"]["pass"] is True
+    assert done["items"]["suspicious_attachments"]["pass"] is True
+    assert done["items"]["locators"]["pass"] is True
+    from regintel.validation.report import coverage_by_source
+
+    listed = coverage_by_source(db)
+    match = [row for row in listed["sources"] if row["scope"] == "ecfs.docket.99-1"]
+    assert match and match[0]["records_loaded"] == 1
+    assert match[0]["attachments"]["downloaded"] == 1

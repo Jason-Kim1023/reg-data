@@ -36,6 +36,7 @@ Run `regintel tools --json` to list every command.
 | `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists |
 | `regintel qa`, `regintel search` | exists. Postgres full-text over `document_text_chunk`, with page and box. `qa` is the same command |
 | `regintel spec validate`, `spec probe` | PLANNED |
+| `regintel schema review` | exists. Prints concepts, tables, and overlap for a proposed change. `--record` writes `ontology.schema_proposal` and `ontology.adr` |
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |
 | `regintel ingest document` | exists. Pass the harvest item id; the URL on that row is the link. There is no separate `ingest records` command; `onboard` writes the records |
@@ -56,7 +57,8 @@ Run `regintel tools --json` to list every command.
 - **Ask a human only for** a hard access block, spending money (vision fallback, paid API), or a large ontology change.
 - **Grok steps** may run only the `regintel` commands in `src/regintel/agents/runtime.py` (`ALLOWED_REGINTEL`). Web fetch and web search stay denied. The `grok` binary was not on the machine that set the flags, so they were not re-checked against `--help`.
 - **Secrets:** never print or log a key. Keys come from the environment.
-- **Done means** `regintel report --run <run>` passes every `definition_of_done` item in the policy file, and `audit attachments` shows zero suspicious files. A file count alone is not done.
+- **Done means** `regintel report --run <run>` passes every `definition_of_done` item in the policy file: records vs the source total, attachment counts, coverage, one completion, zero suspicious files, and a locator on every chunk. `regintel coverage` with no `--run` shows those counts for every onboarded source. A file count alone is not done.
+- **Schema changes** go through `regintel schema review` and an ADR in `docs/decisions/`. A migration that adds a table or column names that ADR. A large shared concept waits for a person. A small extension proceeds after the review.
 - **Report once**, at the end, against the done checklist. No check-ins before that.
 
 ## Environment

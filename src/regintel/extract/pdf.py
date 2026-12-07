@@ -19,6 +19,7 @@ class PageText:
     y0: float
     x1: float
     y1: float
+    words: tuple[tuple[float, float, float, float, str], ...] = ()
 
 
 @dataclass
@@ -53,6 +54,12 @@ def _page_texts(path: str) -> list[PageText]:
             raw = page.get_text("text")
             stripped = raw.strip()
             rect = page.rect
+            words = []
+            for word in page.get_text("words"):
+                token = str(word[4] or "").strip()
+                if not token:
+                    continue
+                words.append((float(word[0]), float(word[1]), float(word[2]), float(word[3]), token))
             pages.append(
                 PageText(
                     page=index,
@@ -62,6 +69,7 @@ def _page_texts(path: str) -> list[PageText]:
                     y0=float(rect.y0),
                     x1=float(rect.x1),
                     y1=float(rect.y1),
+                    words=tuple(words),
                 )
             )
     finally:
@@ -103,7 +111,7 @@ def extract_pdf(path: Path, *, target_chars: int = 2000, overlap: int = 200) -> 
                     char_start=part_start,
                     char_end=part_start + len(part),
                     markdown=part if part else " ",
-                    locators=[(page.page, page.x0, page.y0, page.x1, page.y1)],
+                    locators=[passage_locator(page, part)],
                 )
             )
             local += max(len(part) - overlap, 1) if len(parts) > 1 else len(part)
@@ -118,6 +126,40 @@ def extract_pdf(path: Path, *, target_chars: int = 2000, overlap: int = 200) -> 
         pages=pages,
         chunks=chunks,
         quality_score=quality,
+    )
+
+
+def passage_locator(page: PageText, snippet: str) -> tuple[int, float, float, float, float]:
+    """Box around the words in this passage, or the page rectangle when there are none."""
+    box = _union_words(page.words, snippet)
+    if box is None:
+        return (page.page, page.x0, page.y0, page.x1, page.y1)
+    return (page.page, box[0], box[1], box[2], box[3])
+
+
+def _union_words(
+    words: tuple[tuple[float, float, float, float, str], ...], snippet: str
+) -> tuple[float, float, float, float] | None:
+    """Union the word boxes whose tokens appear, in order, inside the snippet."""
+    if not snippet.strip() or not words:
+        return None
+    boxes: list[tuple[float, float, float, float]] = []
+    cursor = 0
+    for x0, y0, x1, y1, token in words:
+        found = snippet.find(token, cursor)
+        if found < 0:
+            found = snippet.find(token)
+        if found < 0:
+            continue
+        boxes.append((x0, y0, x1, y1))
+        cursor = found + len(token)
+    if not boxes:
+        return None
+    return (
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes),
     )
 
 

@@ -134,6 +134,8 @@ definition_of_done:
   coverage_report: required
   completion_report: one
   intermediate_human_check_ins: none
+  suspicious_attachments: zero
+  locators: every_chunk_has_a_page_box
 
 worker:                # regintel worker on a Linux VM. No external assistant.
   status: built

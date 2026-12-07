@@ -56,32 +56,13 @@ class FixtureRunner:
         return result, answer
 
 
-class XAIAPIRunner:
-    runtime = "xai_api"
-
-    def run(self, request: AgentRunRequest) -> AgentRunResult:
-        raise NotImplementedError(
-            "xAI API is not called from the fixture runtime. Set a key only for a live, opted-in run."
-        )
-
-
-class GrokCLIRunner:
-    """Retained name. Call `runtime_for(settings).complete`, which runs the CLI."""
-
-    runtime = "grok_cli"
-
-    def run(self, request: AgentRunRequest) -> AgentRunResult:
-        raise RuntimeError(
-            "Use regintel.agents.runtime.runtime_for(settings).complete. "
-            "The Grok CLI argv contract is documented on that module."
-        )
-
-
 def runner_for(name: str):
+    """Fixture answers only. Grok CLI steps go through agents.runtime, the one flag list."""
     if name == "fixture":
         return FixtureRunner()
-    if name == "xai_api":
-        return XAIAPIRunner()
-    if name == "grok_cli":
-        return GrokCLIRunner()
+    if name in {"xai_api", "grok_cli"}:
+        raise RuntimeError(
+            "Model steps use regintel.agents.runtime.runtime_for(settings).complete. "
+            "Grok CLI flags live only in that module."
+        )
     raise KeyError(name)

@@ -1,5 +1,7 @@
 """Download-time URL to file ledger.
 
+adr: docs/decisions/0004-harvest-ledger.md
+
 Revision ID: 0004_harvest_item
 Revises: 0003_checkpoint_capped
 Create Date: 2026-12-07

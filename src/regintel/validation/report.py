@@ -18,6 +18,98 @@ from regintel.workflow.engine import audit
 _ATTACHMENT_KEYS = ("total", "downloaded", "extracted", "ocr", "gaps")
 
 
+def coverage_by_source(session: Session) -> dict:
+    """One row per onboarded scope: records versus the source total, and attachment counts.
+
+    This is the "is every source complete" query. A scope appears when it has a
+    workflow run. Records prefer the checkpoint, then raw.source_record. The
+    reported total is the latest run context or coverage summary.
+    """
+    rows = all_(
+        session,
+        """
+        WITH latest_run AS (
+          SELECT DISTINCT ON (scope_key)
+                 run_id, source_id, scope_key, context, started_at
+            FROM workflow.workflow_run
+           WHERE scope_key IS NOT NULL
+           ORDER BY scope_key, started_at DESC
+        ),
+        raw_counts AS (
+          SELECT source_id, count(*) AS n
+            FROM raw.source_record
+           GROUP BY source_id
+        ),
+        attach AS (
+          SELECT h.scope_key,
+                 count(*) AS total,
+                 count(*) FILTER (WHERE h.status = 'stored') AS downloaded,
+                 count(*) FILTER (WHERE h.status = 'stored' AND COALESCE(t.char_count, 0) > 0) AS extracted,
+                 count(*) FILTER (WHERE h.status = 'stored' AND t.method = 'ocr') AS ocr,
+                 count(*) FILTER (WHERE h.status = 'gap') AS gaps
+            FROM workflow.harvest_item h
+            LEFT JOIN doc.document_text t
+              ON t.document_version_id = h.document_version_id
+             AND t.role = 'active' AND t.superseded_at IS NULL
+           GROUP BY h.scope_key
+        )
+        SELECT s.source_key, lr.scope_key, lr.run_id, lr.context,
+               cp.records_done, raw_counts.n AS raw_records,
+               cov.reachable_summary,
+               COALESCE(att.total, 0) AS total,
+               COALESCE(att.downloaded, 0) AS downloaded,
+               COALESCE(att.extracted, 0) AS extracted,
+               COALESCE(att.ocr, 0) AS ocr,
+               COALESCE(att.gaps, 0) AS gaps
+          FROM latest_run lr
+          JOIN registry.source s ON s.source_id = lr.source_id
+          LEFT JOIN workflow.backfill_checkpoint cp ON cp.run_id = lr.run_id
+          LEFT JOIN raw_counts ON raw_counts.source_id = lr.source_id
+          LEFT JOIN attach att ON att.scope_key = lr.scope_key
+          LEFT JOIN LATERAL (
+            SELECT reachable_summary
+              FROM quality.coverage_report
+             WHERE run_id = lr.run_id
+             ORDER BY generated_at DESC
+             LIMIT 1
+          ) cov ON true
+         ORDER BY s.source_key, lr.scope_key
+        """,
+    )
+    sources = []
+    for row in rows:
+        context = _json(row["context"])
+        summary = _json(row["reachable_summary"])
+        reported = summary.get("records_reported", context.get("source_reported"))
+        if row["records_done"] is not None:
+            loaded = int(row["records_done"])
+        elif summary.get("records_loaded") is not None:
+            loaded = int(summary["records_loaded"])
+        else:
+            loaded = int(row["raw_records"] or context.get("records_loaded") or 0)
+        attachments = {
+            "total": int(row["total"]),
+            "downloaded": int(row["downloaded"]),
+            "extracted": int(row["extracted"]),
+            "ocr": int(row["ocr"]),
+            "gaps": int(row["gaps"]),
+        }
+        sources.append(
+            {
+                "source": row["source_key"],
+                "scope": row["scope_key"],
+                "run_id": str(row["run_id"]),
+                "records_loaded": loaded,
+                "records_reported": None if reported is None else int(reported),
+                "records_match": reported is not None and loaded == int(reported),
+                "attachments": attachments,
+            }
+        )
+    payload = {"ok": True, "sources": sources}
+    audit(session, "regintel", "coverage.sources", "all", {"sources": len(sources)})
+    return payload
+
+
 def coverage_for_run(session: Session, run_id: str, *, dry_run: bool = False) -> dict:
     """Count stored, extracted, OCR'd, and gapped attachments for one run's scope."""
     run = _run(session, run_id)
@@ -130,6 +222,9 @@ def evaluate_done(
     has_coverage: bool,
     completion_rows: int,
     parked: int,
+    suspicious: int = 0,
+    chunks: int = 0,
+    chunks_with_locators: int | None = None,
 ) -> dict:
     """Score the policy checklist. `completion_rows` is the count before this call writes one."""
     records_ok = reported is not None and int(loaded) == int(reported)
@@ -150,6 +245,13 @@ def evaluate_done(
         "coverage_report": {"expect": "required", "pass": has_coverage},
         "completion_report": {"expect": "one", "pass": completion_rows <= 1},
         "intermediate_human_check_ins": {"expect": "none", "pass": parked == 0, "parked": parked},
+        "suspicious_attachments": {"expect": "zero", "pass": int(suspicious) == 0, "suspicious": int(suspicious)},
+        "locators": {
+            "expect": "every_chunk_has_a_page_box",
+            "pass": chunks_with_locators is None or int(chunks_with_locators) == int(chunks),
+            "chunks": int(chunks),
+            "with_locators": None if chunks_with_locators is None else int(chunks_with_locators),
+        },
     }
     return {"ok": all(item["pass"] for item in items.values()), "items": items}
 
@@ -199,6 +301,8 @@ def report_run(session: Session, run_id: str, *, dry_run: bool = False, policy_p
     existing = int(
         scalar(session, "SELECT count(*) FROM workflow.completion WHERE run_id = :run", run=run_id) or 0
     )
+    suspicious = _suspicious(session, run["scope_key"])
+    chunk_counts = _locator_counts(session, run["source_id"])
     done = evaluate_done(
         loaded=loaded,
         reported=int(reported) if reported is not None else None,
@@ -207,6 +311,9 @@ def report_run(session: Session, run_id: str, *, dry_run: bool = False, policy_p
         has_coverage=coverage is not None,
         completion_rows=existing,
         parked=parked,
+        suspicious=suspicious,
+        chunks=chunk_counts["chunks"],
+        chunks_with_locators=chunk_counts["with_locators"],
     )
     done["checklist"] = checklist
     done["run_id"] = str(run["run_id"])
@@ -253,6 +360,36 @@ def report_run(session: Session, run_id: str, *, dry_run: bool = False, policy_p
     done["ok"] = all(item["pass"] for item in done["items"].values())
     audit(session, "regintel", "report.definition_of_done", run["scope_key"], done)
     return done
+
+
+def _suspicious(session: Session, scope_key: str) -> int:
+    from regintel.validation.audit import audit_attachments
+
+    payload = audit_attachments(session, scope_key, dry_run=True)
+    return int((payload.get("counts") or {}).get("suspicious") or 0)
+
+
+def _locator_counts(session: Session, source_id) -> dict:
+    row = first(
+        session,
+        """
+        SELECT count(c.chunk_id) AS chunks,
+               count(l.chunk_id) AS with_locators
+          FROM doc.document d
+          JOIN doc.document_version v ON v.document_id = d.document_id
+          JOIN doc.document_text t
+            ON t.document_version_id = v.document_version_id
+           AND t.role = 'active' AND t.superseded_at IS NULL
+          JOIN doc.document_text_chunk c ON c.document_text_id = t.document_text_id
+          LEFT JOIN doc.document_text_chunk_loc l
+            ON l.chunk_id = c.chunk_id AND l.loc_ordinal = 1
+         WHERE d.source_id = :source
+        """,
+        source=source_id,
+    )
+    if row is None:
+        return {"chunks": 0, "with_locators": 0}
+    return {"chunks": int(row["chunks"] or 0), "with_locators": int(row["with_locators"] or 0)}
 
 
 def _run(session: Session, run_id: str) -> dict:

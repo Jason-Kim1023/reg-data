@@ -169,7 +169,7 @@ cd /workspace
 - ELS applicant strings reach the review queue from the saved RSS file during cross-source resolution. `onboard(fcc.els)` does not read that file and makes no requests.
 - Hard-rule `when` clauses are implemented by rule id. An unknown rule id fails closed. They are not `eval`'d.
 - The Grok CLI argv is the contract in `src/regintel/agents/runtime.py`. `--prompt-file`, `--max-turns`, `--disallowed-tools`, the JSON `text` / `usage` fields, and exit code 0 are assumptions taken from the published headless guide and were not executed against a binary in CI. `--always-approve` and `--yolo` are not used. CI uses `AGENT_RUNTIME=fixture`.
-- OCR is Tesseract (`pdftoppm` and `tesseract`). `ocrmypdf` is not the extractor. The spec field is still named `ocrmypdf_tesseract`. None of the five fixtures needed OCR.
+- OCR is Tesseract (`pdftoppm` and `tesseract`). The spec field is `extract.ocr: tesseract`. None of the five fixtures needed OCR.
 
 ## Open items
 

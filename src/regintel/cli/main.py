@@ -30,10 +30,14 @@ def _settings(fixtures: bool):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="regintel")
+    parser = argparse.ArgumentParser(prog="regintel", description="Regulatory intelligence tools.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    onboard = sub.add_parser("onboard", help="run onboard(target) against fixtures or one scope")
+    onboard = sub.add_parser(
+        "onboard",
+        help="run onboard for one source, or the checked-in sources when no target is given",
+        description="Run onboard for one source. Parameters use source:name=value, for example fcc.ecfs:docket=26-302.",
+    )
     onboard.add_argument("target", nargs="?", help="scope or source key; default is the three active sources")
     onboard.add_argument(
         "--fixtures", action="store_true", help="read samples/ and allow DEMO_KEY; no live HTTP"
@@ -50,23 +54,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="optional audit note approver=reason; full_history starts without it",
     )
 
-    qa = sub.add_parser("qa", help="alias of search: cited passages from stored chunks")
+    qa = sub.add_parser(
+        "qa",
+        help="alias of search: cited passages from stored chunks",
+        description="Search stored chunks and return a cited answer. Same index as search.",
+    )
     qa.add_argument("question")
 
-    search = sub.add_parser("search", help="Postgres full-text search over stored chunks")
+    search = sub.add_parser(
+        "search",
+        help="Postgres full-text search over stored chunks",
+        description="Postgres full-text search over document chunks, with page and box.",
+    )
     search.add_argument("query")
     search.add_argument("--scope", default=None, help="workflow.harvest_item scope_key")
     search.add_argument("--limit", type=int, default=10)
 
-    tools = sub.add_parser("tools", help="list every command as JSON")
+    tools = sub.add_parser(
+        "tools",
+        help="list every command as JSON",
+        description="List every regintel command, its verbs, and the description of each.",
+    )
     tools.add_argument("--json", action="store_true", help="print JSON; this is already the only format")
 
-    enqueue = sub.add_parser("enqueue", help="queue an onboard for regintel worker")
+    enqueue = sub.add_parser(
+        "enqueue",
+        help="queue an onboard for regintel worker",
+        description="Queue an onboard. A completed live run starts an incremental refresh.",
+    )
     enqueue.add_argument("target", help="scope key, for example ecfs.docket.23-320")
     enqueue.add_argument("--max-filings", type=int, default=None, help="cap records for this run")
     enqueue.add_argument("--max-documents", type=int, default=None, help="cap attachment jobs for this run")
 
-    worker = sub.add_parser("worker", help="claim queued jobs until stopped")
+    worker = sub.add_parser(
+        "worker",
+        help="claim queued jobs until stopped",
+        description="Claim queued jobs until stopped. --ensure starts python -m regintel worker.",
+    )
     worker.add_argument("--once", action="store_true", help="claim and finish a single job, then exit")
     worker.add_argument("--id", default=None, help="worker id recorded on the lease")
     worker.add_argument(
@@ -80,62 +104,143 @@ def build_parser() -> argparse.ArgumentParser:
         help="pidfile path (default /workspace/regintel/worker.pid)",
     )
 
-    sub.add_parser("status", help="queue depth, running jobs, progress, and gaps")
+    sub.add_parser(
+        "status",
+        help="queue depth, running jobs, progress, and gaps",
+        description="Queue depth, running jobs, per-source progress, and coverage gaps.",
+    )
 
-    extract = sub.add_parser("extract", help="native text, OCR, and locator backfill")
+    extract = sub.add_parser(
+        "extract",
+        help="native text, OCR, and locator backfill",
+        description="Re-extract a document, OCR empty PDF text, or backfill missing locators.",
+    )
     extract_sub = extract.add_subparsers(dest="extract_cmd", required=True)
-    extract_run = extract_sub.add_parser("run", help="re-extract one stored document")
+    extract_run = extract_sub.add_parser(
+        "run",
+        help="re-extract one stored document",
+        description="Re-extract one stored document into a new text version.",
+    )
     extract_run.add_argument("--document", required=True, help="doc.document id")
     extract_run.add_argument("--dry-run", action="store_true")
-    extract_ocr = extract_sub.add_parser("ocr", help="OCR stored PDFs whose active text is empty")
+    extract_ocr = extract_sub.add_parser(
+        "ocr",
+        help="OCR stored PDFs whose active text is empty",
+        description="OCR stored PDFs whose active text is empty, using Tesseract word boxes.",
+    )
     extract_ocr.add_argument("--scope", default=None, help="registry.source source_key; default is every source")
     extract_ocr.add_argument("--dry-run", action="store_true")
     extract_backfill = extract_sub.add_parser(
-        "backfill-locators", help="write loc_ordinal=1 for chunks that have none"
+        "backfill-locators",
+        help="write loc_ordinal=1 for chunks that have none",
+        description="Write a locator for every chunk that does not have one.",
     )
     extract_backfill.add_argument("--scope", default=None, help="registry.source source_key")
     extract_backfill.add_argument("--dry-run", action="store_true")
 
-    harvest = sub.add_parser("harvest", help="plan and download attachments through the ledger")
+    harvest = sub.add_parser(
+        "harvest",
+        help="plan and download attachments through the ledger",
+        description="Plan attachment URLs into the ledger, then download them through the one store path.",
+    )
     harvest_sub = harvest.add_subparsers(dest="harvest_cmd", required=True)
-    harvest_plan = harvest_sub.add_parser("plan", help="record expected attachment URLs")
+    harvest_plan = harvest_sub.add_parser(
+        "plan",
+        help="record expected attachment URLs",
+        description="Record expected attachment URLs on workflow.harvest_item.",
+    )
     harvest_plan.add_argument("--scope", required=True)
     harvest_plan.add_argument("--url", action="append", default=None, help="URL to plan; repeatable")
-    harvest_run = harvest_sub.add_parser("run", help="download planned URLs and bind each file to its URL")
+    harvest_run = harvest_sub.add_parser(
+        "run",
+        help="download planned URLs and bind each file to its URL",
+        description="Download planned URLs and bind each file to its URL when the bytes are saved.",
+    )
     harvest_run.add_argument("--scope", required=True)
     harvest_run.add_argument("--source", required=True, help="registry.source source_key, for example fcc.ecfs")
     harvest_run.add_argument("--limit", type=int, default=None)
     harvest_run.add_argument("--dry-run", action="store_true")
 
-    ingest = sub.add_parser("ingest", help="write records or one downloaded file")
+    ingest = sub.add_parser(
+        "ingest",
+        help="write records or one downloaded file",
+        description="Store one downloaded file against a harvest item. Record ingest runs inside onboard.",
+    )
     ingest_sub = ingest.add_subparsers(dest="ingest_cmd", required=True)
-    ingest_doc = ingest_sub.add_parser("document", help="store a file against a harvest_item")
+    ingest_doc = ingest_sub.add_parser(
+        "document",
+        help="store a file against a harvest_item",
+        description="Store a file against a harvest item. The item's URL is the link.",
+    )
     ingest_doc.add_argument("--file", required=True)
     ingest_doc.add_argument("--item", required=True, help="workflow.harvest_item id")
     ingest_doc.add_argument("--source", required=True, help="registry.source source_key")
     ingest_doc.add_argument("--dry-run", action="store_true")
 
-    audit_cmd = sub.add_parser("audit", help="compare stored attachments with their filing metadata")
+    audit_cmd = sub.add_parser(
+        "audit",
+        help="compare stored attachments with their filing metadata",
+        description="Compare stored attachments with filing metadata. Suspicious files are quarantined, never deleted.",
+    )
     audit_sub = audit_cmd.add_subparsers(dest="audit_cmd", required=True)
-    audit_attachments = audit_sub.add_parser("attachments", help="score ok, weak, and suspicious files")
+    audit_attachments = audit_sub.add_parser(
+        "attachments",
+        help="score ok, weak, and suspicious files",
+        description="Score each stored file ok, weak, or suspicious.",
+    )
     audit_attachments.add_argument("--scope", required=True)
     audit_attachments.add_argument("--dry-run", action="store_true")
-    audit_moves = audit_sub.add_parser("apply-moves", help="quarantine suspicious files; never delete")
+    audit_moves = audit_sub.add_parser(
+        "apply-moves",
+        help="quarantine suspicious files; never delete",
+        description="Quarantine suspicious files. Rows are never deleted.",
+    )
     audit_moves.add_argument("--scope", default=None)
     audit_moves.add_argument("--report", default=None, help="JSON report from audit attachments")
     audit_moves.add_argument("--dry-run", action="store_true")
 
-    coverage = sub.add_parser("coverage", help="expected vs stored vs extracted vs gaps")
-    coverage.add_argument("--run", required=True, help="workflow.workflow_run id")
+    coverage = sub.add_parser(
+        "coverage",
+        help="expected vs stored vs extracted vs gaps",
+        description="Count records against the source total and attachments downloaded, extracted, OCR'd, and gapped.",
+    )
+    coverage.add_argument("--run", default=None, help="workflow.workflow_run id; omit to list every onboarded source")
     coverage.add_argument("--dry-run", action="store_true")
 
-    report = sub.add_parser("report", help="check definition_of_done and write workflow.completion")
+    report = sub.add_parser(
+        "report",
+        help="check definition_of_done and write workflow.completion",
+        description="Check definition_of_done, including zero suspicious files and a locator on every chunk.",
+    )
     report.add_argument("--run", required=True, help="workflow.workflow_run id")
     report.add_argument("--dry-run", action="store_true")
 
-    crawl = sub.add_parser("crawl", help="enumerate a JavaScript portal through its public UI")
+    crawl = sub.add_parser(
+        "crawl",
+        help="enumerate a JavaScript portal through its public UI",
+        description="Enumerate a JavaScript portal through its public UI at the pace declared in the spec.",
+    )
     crawl_sub = crawl.add_subparsers(dest="crawl_cmd", required=True)
-    crawl_portal = crawl_sub.add_parser("portal", help="render public pages and download exhibits")
+    crawl_portal = crawl_sub.add_parser(
+        "portal",
+        help="render public pages and download exhibits",
+        description="Render public pages and download exhibits through the harvest ledger.",
+    )
+
+    schema = sub.add_parser(
+        "schema",
+        help="review a proposed table, column, view, or concept",
+        description="Print the current schema and concepts, and the overlap with a proposed change.",
+    )
+    schema_sub = schema.add_subparsers(dest="schema_cmd", required=True)
+    schema_review = schema_sub.add_parser(
+        "review",
+        help="print tables, concepts, and overlap candidates",
+        description="Print tables, ontology concepts, extensions, and overlap candidates for a proposal.",
+    )
+    schema_review.add_argument("--proposal", default=None, help="YAML file: title, target, kind, change_size, why, alternatives, columns")
+    schema_review.add_argument("--record", action="store_true", help="write ontology.schema_proposal and ontology.adr")
+    schema_review.add_argument("--dry-run", action="store_true")
     crawl_portal.add_argument("--spec", required=True, help="spec scope key, for example icfs.sat")
     crawl_portal.add_argument("--limit", type=int, default=None)
     crawl_portal.add_argument("--dry-run", action="store_true")
@@ -184,6 +289,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     engine = settings_engine(settings)
     with session_scope(engine) as session:
+        if args.cmd == "schema":
+            from pathlib import Path
+
+            import yaml
+
+            from regintel.validation.schema_review import review_schema
+
+            proposal = None
+            if args.proposal:
+                proposal = yaml.safe_load(Path(args.proposal).read_text(encoding="utf-8"))
+            payload = review_schema(session, proposal, record=bool(args.record) and not args.dry_run)
+            payload["dry_run"] = bool(args.dry_run)
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
         if args.cmd == "onboard":
             if args.approve_backfill:
                 approver, _, reason = args.approve_backfill.partition("=")
@@ -333,10 +452,13 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok", True) else 1
         if args.cmd == "coverage":
-            from regintel.validation.report import coverage_for_run
+            from regintel.validation.report import coverage_by_source, coverage_for_run
 
             try:
-                payload = coverage_for_run(session, args.run, dry_run=args.dry_run)
+                if args.run:
+                    payload = coverage_for_run(session, args.run, dry_run=args.dry_run)
+                else:
+                    payload = coverage_by_source(session)
             except ValueError as exc:
                 print(json.dumps({"ok": False, "reason": str(exc)}))
                 return 1
