@@ -87,6 +87,7 @@ ALLOWED_REGINTEL = (
     "regintel extract backfill-locators",
     "regintel crawl portal",
     "regintel ingest document",
+    "regintel resolve parties",
     "regintel schema review",
     "regintel spec validate",
     "regintel spec probe",

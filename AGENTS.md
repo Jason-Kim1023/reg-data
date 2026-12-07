@@ -50,7 +50,7 @@ Run `regintel tools --json` to list every command.
 | `regintel audit attachments`, `audit apply-moves` | exists. See `playbooks/steps/validation-and-done.md`. Quarantine never deletes |
 | `regintel coverage`, `report --run` | exists. `report` checks `definition_of_done` and writes one `workflow.completion` |
 | `regintel tools`, `regintel tools --json` | exists. Lists commands and verbs. JSON is the only format |
-| Entity resolution | runs inside `onboard` (`resolution/entities.py`). No separate CLI |
+| `regintel resolve parties` | exists. Merges current parties that share a normalized name and at most one FRN, and moves their identifiers and relationships. A name resemblance stays queued. See `playbooks/sources/fcc.md` |
 | Format drift | ULS width drift is handled inside `onboard` (`validation/drift.py`). No separate CLI |
 
 ## Rules you always follow

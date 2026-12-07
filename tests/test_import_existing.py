@@ -65,6 +65,53 @@ def test_json_capture_maps_party_and_keeps_the_original_url(db, tmp_path):
     assert db.execute(text("SELECT count(*) FROM raw.source_record WHERE natural_key = :key"), {"key": f"icfs:{_FILE}"}).scalar_one() == 1
 
 
+def test_applicant_frn_beats_the_first_summary_link():
+    from regintel.connectors.icfs_page import parse_icfs_capture
+
+    parsed = parse_icfs_capture(
+        {
+            "file_number": "SAT-LOA-20260101-00001",
+            "form": {
+                "applicant_name": {"display_value": "Example Carrier, LLC"},
+                "frn": {"display_value": "0012345678"},
+            },
+            "links": [
+                [
+                    "0032990756",
+                    "https://fccprod.servicenowservices.com/icfs?id=ibfs_frn_summary&number=0032990756",
+                ]
+            ],
+        }
+    )
+    assert parsed["applicant_name"] == "Example Carrier, LLC"
+    assert parsed["frn"] == "0012345678"
+
+
+def test_same_applicant_without_an_frn_is_one_party(db, tmp_path):
+    apps = tmp_path / "apps"
+    apps.mkdir()
+    (tmp_path / "files").mkdir()
+
+    def capture(number: str) -> dict:
+        return {
+            "url": f"https://fccprod.servicenowservices.com/icfs?id=ibfs_application_summary&number={number}",
+            "applicant_name": "Example Carrier, LLC",
+            "links": [
+                [number, f"https://fccprod.servicenowservices.com/icfs?id=ibfs_application_summary&number={number}"]
+            ],
+        }
+
+    (apps / "1.json").write_text(json.dumps(capture(_FILE)), encoding="utf-8")
+    (apps / "2.json").write_text(json.dumps(capture("SAT-LOA-20261119-00460")), encoding="utf-8")
+    result = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert result["ok"] is True, result
+    assert result["records"] == 2
+    parties = db.execute(
+        text("SELECT count(*) FROM canonical.party_v WHERE superseded_at IS NULL")
+    ).scalar_one()
+    assert parties == 1
+
+
 def test_same_natural_key_is_not_inserted_twice(db, tmp_path):
     apps = tmp_path / "apps"
     files = tmp_path / "files"

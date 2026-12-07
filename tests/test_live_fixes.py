@@ -240,7 +240,7 @@ def test_unsupported_exhibit_and_nul(db):
     assert blob[0]["what"].startswith("unsupported exhibit")
 
 
-def test_holdings_name_without_frn_is_queued_not_merged(db):
+def test_exact_normalized_name_merges_and_a_resemblance_stays_queued(db):
     platform = seed_platform(db)
     prov = insert_provenance(
         db,
@@ -275,30 +275,54 @@ def test_holdings_name_without_frn_is_queued_not_merged(db):
         valid_from=when,
         address={"city": "Hawthorne", "region": "CA"},
     )
+    similar = ensure_entity(db, "Party", authority_id=platform.authority_id)
+    write_party(
+        db,
+        entity_id=similar,
+        party_kind="organization",
+        display_name="Space Exploration Holdings Group",
+        normalized_name="space exploration holdings group",
+        provenance_id=prov,
+        valid_from=when,
+    )
     resolve_parties(db)
     decision = (
         db.execute(
             text(
                 """
-            SELECT decision, features FROM resolution.assertion
+            SELECT decision FROM resolution.assertion
              WHERE superseded_at IS NULL
                AND ((entity_a = :a AND entity_b = :b) OR (entity_a = :b AND entity_b = :a))
             """
             ),
             {"a": icfs, "b": ecfs},
         )
-        .mappings()
-        .one()
+        .scalar_one()
     )
-    assert decision["decision"] == "unresolved"
-    features = decision["features"]
-    assert features["frn_exact"] == 0.0
-    assert features["name_sim"] == 1.0
-    assert features["address_sim"] > 0
-    same = db.execute(
-        text("SELECT count(*) FROM resolution.assertion WHERE decision = 'same_as'")
-    ).scalar_one()
-    assert same == 0
+    assert decision == "same_as"
+    current = db.execute(
+        text(
+            """
+            SELECT entity_id FROM canonical.party_v
+             WHERE superseded_at IS NULL AND normalized_name = 'space exploration holdings'
+            """
+        )
+    ).scalars().all()
+    assert current == [icfs]
+    queued = (
+        db.execute(
+            text(
+                """
+            SELECT decision FROM resolution.assertion
+             WHERE decision = 'unresolved' AND superseded_at IS NULL
+               AND (entity_a = :s OR entity_b = :s)
+            """
+            ),
+            {"s": similar},
+        )
+        .scalar_one()
+    )
+    assert queued == "unresolved"
 
 
 def test_ecfs_cap_windows_and_bad_body():

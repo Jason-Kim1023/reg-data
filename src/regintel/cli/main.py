@@ -268,6 +268,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     import_cmd.add_argument("--dry-run", action="store_true")
 
+    resolve = sub.add_parser(
+        "resolve",
+        help="merge parties that are the same organization",
+        description="Collapse duplicate parties. Exact normalized names merge. A name resemblance stays queued.",
+    )
+    resolve_sub = resolve.add_subparsers(dest="resolve_cmd", required=True)
+    resolve_parties = resolve_sub.add_parser(
+        "parties",
+        help="merge current parties that share a normalized name and at most one FRN",
+        description=(
+            "Supersede duplicate parties, move their identifiers and relationships, "
+            "and record same_as. A second run changes nothing."
+        ),
+    )
+    resolve_parties.add_argument("--scheme", default="fcc.frn", help="identifier scheme used to detect conflicting FRNs")
+    resolve_parties.add_argument("--dry-run", action="store_true")
+
     schema = sub.add_parser(
         "schema",
         help="review a proposed table, column, view, or concept",
@@ -359,6 +376,27 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
+        if args.cmd == "resolve":
+            from regintel.resolution.entities import merge_duplicate_parties, resolve_parties
+            from regintel.workflow.engine import audit
+
+            if args.dry_run:
+                payload = merge_duplicate_parties(session, scheme=args.scheme, dry_run=True)
+                payload["ok"] = True
+                payload["dry_run"] = True
+            else:
+                payload = resolve_parties(session, scheme=args.scheme)
+                payload["ok"] = True
+                payload["dry_run"] = False
+                audit(
+                    session,
+                    "regintel",
+                    "resolve.parties",
+                    args.scheme,
+                    {"merged": payload.get("merged", 0), "queued": payload.get("queued", 0)},
+                )
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
         if args.cmd == "schema":
             from pathlib import Path
 
