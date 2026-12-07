@@ -258,6 +258,14 @@ def build_parser() -> argparse.ArgumentParser:
     import_cmd.add_argument("target", help="scope key or source:name=value")
     import_cmd.add_argument("--raw-dir", default=None, help="directory of already-fetched files, laid out as the spec import block says")
     import_cmd.add_argument("--from-database", action="store_true", help="link existing doc rows to harvest_item; do not write another version")
+    import_cmd.add_argument("--file", default=None, help="one file already saved out of band, for a tabular_file spec")
+    import_cmd.add_argument("--source-url", default=None, help="original URL of --file")
+    import_cmd.add_argument(
+        "--obtained-via",
+        default=None,
+        choices=["browser_download"],
+        help="how --file was obtained. browser_download is a real browser save, not a second client",
+    )
     import_cmd.add_argument("--dry-run", action="store_true")
 
     schema = sub.add_parser(
@@ -329,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.spec_cmd == "validate":
                     payload = validate_target(args.target, settings)
                 else:
-                    payload = probe_target(args.target, settings)
+                    payload = probe_target(args.target, settings, session=session)
             except KeyError as exc:
                 print(json.dumps({"ok": False, "reason": str(exc)}))
                 return 1
@@ -345,6 +353,9 @@ def main(argv: list[str] | None = None) -> int:
                 raw_dir=args.raw_dir,
                 from_database=bool(args.from_database),
                 dry_run=bool(args.dry_run),
+                file=args.file,
+                source_url=args.source_url,
+                obtained_via=args.obtained_via,
             )
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1

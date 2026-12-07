@@ -53,3 +53,5 @@ regintel spec validate 'ofcom.spectrum_auction:auction=700mhz-2021'
 regintel spec probe 'ofcom.spectrum_auction:auction=700mhz-2021'
 regintel onboard 'ofcom.spectrum_auction:auction=700mhz-2021'
 ```
+
+A scripted GET that stops on the Cloudflare challenge leaves the run waiting. The PDF a desktop browser already saved is loaded with the command in `steps/import-existing.md`. The two bid CSVs are not this spec's file.

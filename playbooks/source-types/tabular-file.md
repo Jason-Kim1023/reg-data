@@ -29,4 +29,6 @@ Every data row is a source record or the coverage report says why it is not. Att
 
 ## Stop conditions
 
-HTTP 403, a login wall, or a CAPTCHA stops the get. Record the gap. A 429 keeps `Retry-After`. An HTML body at the file URL is `unexpected_media`, not a table to parse.
+HTTP 403, a login wall, or a CAPTCHA stops the get. The run waits on `gate:access_block`. Record the gap, including `content_type`. A live `regintel spec probe` writes `registry.access_observation` for that GET. A 429 keeps `Retry-After`. An HTML body at the file URL is `unexpected_media`, not a table to parse.
+
+When a person has already saved that file in a normal browser, load it with `regintel import '<target>' --file <path> --source-url <original URL> --obtained-via browser_download`. CSV and a spec that names `parse.parser` (including a PDF) both use this command. See `steps/access-blocks.md`.

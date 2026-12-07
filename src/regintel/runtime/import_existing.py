@@ -44,11 +44,27 @@ def import_existing(
     raw_dir: str | None = None,
     from_database: bool = False,
     dry_run: bool = False,
+    file: str | None = None,
+    source_url: str | None = None,
+    obtained_via: str | None = None,
 ) -> dict[str, Any]:
-    """Import one bound source. Pass a directory, `--from-database`, or both."""
+    """Import one bound source. Pass a directory, `--from-database`, or one obtained file."""
     settings = settings or load_settings()
+    if file or source_url or obtained_via:
+        return _import_obtained_file(
+            session,
+            target,
+            settings=settings,
+            file=file,
+            source_url=source_url,
+            obtained_via=obtained_via,
+            dry_run=dry_run,
+        )
     if not raw_dir and not from_database:
-        return {"ok": False, "reason": "pass --raw-dir or --from-database"}
+        return {
+            "ok": False,
+            "reason": "pass --raw-dir, --from-database, or --file with --source-url and --obtained-via",
+        }
     specs = load_specs(settings.specs_dir)
     spec = find_spec(target, specs)
     platform = ensure_scope(session, seed_platform(session, specs), spec)
@@ -92,6 +108,142 @@ def import_existing(
     }
 
 
+def _import_obtained_file(
+    session: Session,
+    target: str,
+    *,
+    settings: Settings,
+    file: str | None,
+    source_url: str | None,
+    obtained_via: str | None,
+    dry_run: bool,
+) -> dict[str, Any]:
+    """One tabular file saved outside this process. The spec's parser and mapping do the load."""
+    if not file or not source_url or not obtained_via:
+        return {"ok": False, "reason": "pass --file, --source-url, and --obtained-via together"}
+    if obtained_via != "browser_download":
+        return {"ok": False, "reason": "obtained_via must be browser_download"}
+    specs = load_specs(settings.specs_dir)
+    spec = find_spec(target, specs)
+    if spec.get("fetch", {}).get("template") != "tabular_file":
+        return {
+            "ok": False,
+            "reason": "obtained file import is for tabular_file specs",
+            "source": spec["source"]["key"],
+            "template": spec.get("fetch", {}).get("template"),
+        }
+    platform = ensure_scope(session, seed_platform(session, specs), spec)
+    source_id = platform.sources[spec["source"]["key"]]
+    scope_key = spec["scope"]["key"]
+    path = Path(file)
+    if not path.is_file():
+        return {"ok": False, "reason": "missing_file", "source": spec["source"]["key"], "path": str(path)}
+    if path.stat().st_size == 0:
+        return {"ok": False, "reason": "empty_file", "source": spec["source"]["key"], "path": str(path)}
+    if dry_run:
+        from regintel.ingest.tabular import table_from_bytes
+
+        body = Path(file).read_bytes() if Path(file).is_file() else b""
+        parsed = (
+            table_from_bytes(body, spec) if body else {"ok": False, "reason": "missing_file", "reported": 0}
+        )
+        return {
+            "ok": bool(parsed.get("ok")),
+            "dry_run": True,
+            "source": spec["source"]["key"],
+            "scope": scope_key,
+            "records": int(parsed.get("reported") or 0),
+            "reason": parsed.get("reason"),
+            "url": source_url,
+            "obtained_via": obtained_via,
+        }
+    run_id = _live_or_import_run(session, spec, source_id, scope_key, settings)
+    from regintel.ingest.tabular import ingest_obtained_file
+
+    detail = ingest_obtained_file(session, settings, platform, spec, run_id, file, source_url, obtained_via)
+    if detail.get("ok"):
+        audit(
+            session,
+            "connector:import",
+            "import.obtained_file",
+            scope_key,
+            {
+                "url": source_url,
+                "sha256": detail.get("sha256"),
+                "obtained_via": obtained_via,
+                "egress": detail.get("egress"),
+                "created": detail.get("created"),
+                "skipped": detail.get("skipped"),
+            },
+        )
+        from regintel.workflow.engine import set_run
+
+        _close_access_block(session, run_id)
+        set_run(session, run_id, state="COMPLETED", status="completed")
+    return {
+        "ok": bool(detail.get("ok")),
+        "dry_run": False,
+        "source": spec["source"]["key"],
+        "scope": scope_key,
+        "run_id": str(run_id),
+        "records": int(detail.get("created") or 0),
+        "skipped": int(detail.get("skipped") or 0),
+        "reported": detail.get("reported"),
+        "sha256": detail.get("sha256"),
+        "url": detail.get("url") or source_url,
+        "obtained_via": detail.get("obtained_via") or obtained_via,
+        "egress": detail.get("egress") or settings.egress,
+        "reason": detail.get("reason"),
+    }
+
+
+def _live_or_import_run(
+    session: Session, spec: dict, source_id: UUID, scope_key: str, settings: Settings
+) -> UUID:
+    """Use the waiting onboard when one is open. Otherwise start an import run."""
+    live = first(
+        session,
+        """
+        SELECT run_id FROM workflow.workflow_run
+         WHERE source_id = :source AND scope_key = :scope
+           AND workflow_type IN ('onboard_source', 'drift_repair')
+           AND status IN ('running', 'waiting')
+         ORDER BY started_at DESC
+         LIMIT 1
+        """,
+        source=source_id,
+        scope=scope_key,
+    )
+    if live:
+        return live["run_id"]
+    return _import_run(session, spec, source_id, scope_key, settings)
+
+
+def _close_access_block(session: Session, run_id: UUID) -> None:
+    exec_(
+        session,
+        """
+        UPDATE workflow.workflow_step
+           SET status = 'succeeded', decision = 'auto', finished_at = now()
+         WHERE run_id = :run AND step_name = 'gate:access_block' AND status = 'waiting_approval'
+        """,
+        run=run_id,
+    )
+    exec_(
+        session,
+        """
+        UPDATE workflow.job j
+           SET status = 'succeeded', finished_at = now()
+          FROM workflow.workflow_step s
+         WHERE s.step_id = j.step_id
+           AND s.run_id = :run
+           AND s.step_name = 'gate:access_block'
+           AND j.status = 'waiting'
+        """,
+        run=run_id,
+    )
+
+
 def _import_run(session: Session, spec: dict, source_id: UUID, scope_key: str, settings: Settings) -> UUID:
     request_id = create_request(
         session,
@@ -130,7 +282,9 @@ def _fill(template: str, values: dict[str, Any]) -> str:
     return _TOKEN.sub(repl, template)
 
 
-def _gap(session, scope_key: str, url: str, reason: str, parent: int | None, pattern: str | None, dry_run: bool) -> None:
+def _gap(
+    session, scope_key: str, url: str, reason: str, parent: int | None, pattern: str | None, dry_run: bool
+) -> None:
     if dry_run:
         return
     bind_download(
@@ -380,8 +534,19 @@ def _import_attachment_layout(
             path = root / rel
             if path.is_file():
                 _store_from_manifest(
-                    session, spec, layout, root, path, info, source_id, scope_key, run_id, counts,
-                    settings=settings, pattern=pattern, dry_run=dry_run,
+                    session,
+                    spec,
+                    layout,
+                    root,
+                    path,
+                    info,
+                    source_id,
+                    scope_key,
+                    run_id,
+                    counts,
+                    settings=settings,
+                    pattern=pattern,
+                    dry_run=dry_run,
                 )
         return
     manifest_path = (root / str(layout["manifest"])).resolve() if layout.get("manifest") else None
@@ -391,15 +556,31 @@ def _import_attachment_layout(
         if manifest_path is not None and path.resolve() == manifest_path:
             continue
         relative = path.relative_to(root).as_posix()
-        info = manifest.get(relative) or manifest.get(path.name) or exhibit_index.get(path.name) or exhibit_index.get(relative)
+        info = (
+            manifest.get(relative)
+            or manifest.get(path.name)
+            or exhibit_index.get(path.name)
+            or exhibit_index.get(relative)
+        )
         if info is None:
             counts["gaps"] += 1
             _gap(session, scope_key, f"missing:{relative}", "missing_url", None, pattern, dry_run)
             _batch(session, counts, spec, dry_run)
             continue
         _store_from_manifest(
-            session, spec, layout, root, path, info, source_id, scope_key, run_id, counts,
-            settings=settings, pattern=pattern, dry_run=dry_run,
+            session,
+            spec,
+            layout,
+            root,
+            path,
+            info,
+            source_id,
+            scope_key,
+            run_id,
+            counts,
+            settings=settings,
+            pattern=pattern,
+            dry_run=dry_run,
         )
 
 
@@ -450,8 +631,20 @@ def _load_manifest(root: Path, name: str | None, layout: dict) -> dict[str, dict
 
 
 def _store_from_manifest(
-    session, spec, layout, root, path, info, source_id, scope_key, run_id, counts, *,
-    settings, pattern, dry_run: bool,
+    session,
+    spec,
+    layout,
+    root,
+    path,
+    info,
+    source_id,
+    scope_key,
+    run_id,
+    counts,
+    *,
+    settings,
+    pattern,
+    dry_run: bool,
 ) -> None:
     url = str(info.get("url") or "")
     relative = path.relative_to(root).as_posix()
@@ -470,8 +663,17 @@ def _store_from_manifest(
     if parent_id is None:
         parent_id = _parent_id(session, spec, source_id, layout, relative, parent_value, url)
     _store_bytes_at(
-        session, spec, source_id, scope_key, run_id, url, path, parent_id, counts,
-        settings=settings, dry_run=dry_run,
+        session,
+        spec,
+        source_id,
+        scope_key,
+        run_id,
+        url,
+        path,
+        parent_id,
+        counts,
+        settings=settings,
+        dry_run=dry_run,
     )
 
 
@@ -524,8 +726,18 @@ def _in_scope(natural_key: str, prefix: str) -> bool:
 
 
 def _store_bytes_at(
-    session, spec, source_id, scope_key, run_id, url, path: Path, parent_id, counts, *,
-    settings, dry_run: bool,
+    session,
+    spec,
+    source_id,
+    scope_key,
+    run_id,
+    url,
+    path: Path,
+    parent_id,
+    counts,
+    *,
+    settings,
+    dry_run: bool,
 ) -> None:
     if _harvest_status(session, scope_key, url) == "stored":
         counts["skipped"] += 1
@@ -715,7 +927,9 @@ def _parents_for_scope(session, spec, source_id, store) -> tuple[dict[str, int],
             item_key = key
             if ident and natural:
                 leaf = id_field.split(".")[-1]
-                item_key = _fill(natural, {leaf: ident[0], "id": ident[0], "ref": ident[0], "parent": ident[0]})
+                item_key = _fill(
+                    natural, {leaf: ident[0], "id": ident[0], "ref": ident[0], "parent": ident[0]}
+                )
             item_id = by_key.get(item_key)
             if item_id is None or not _in_scope(item_key, prefix):
                 continue

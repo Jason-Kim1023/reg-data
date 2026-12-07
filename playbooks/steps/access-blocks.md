@@ -9,12 +9,28 @@ The URL, the HTTP status, and the egress name (`box` or `vm`).
 ## Steps
 
 1. Stop. Do not retry with a different client, a spoofed user agent, a borrowed cookie, or another IP.
-2. The worker records `registry.access_observation` and opens `gate:fcc_access_request` when the block is a browser 403 on the VM path.
-3. `regintel status` shows the parked gate. `regintel report` fails `intermediate_human_check_ins` until a person clears it.
+2. The run stays `waiting` with state `BLOCKED_NEEDS_HUMAN`. `gate:access_block` is `waiting_approval`. The same egress does not GET the URL again. A different egress may.
+3. The worker records `registry.access_observation`. A browser 403 on the FCC VM path also opens `gate:fcc_access_request`.
+4. `regintel status` shows the waiting gate.
+
+## A file a browser already saved
+
+Use this only when a person saved the file in a normal desktop browser, the browser was not asked to solve a challenge, and the client was not changed. The engine does not open that browser.
+
+```bash
+regintel import '<target>' \
+  --file /path/to/the-file \
+  --source-url 'https://the.original/url' \
+  --obtained-via browser_download
+```
+
+`<target>` is any `tabular_file` spec (`source:name=value`). The file is parsed and mapped by that spec, then stored. Provenance `capture` and `registry.access_observation` record the original URL, the sha256, `obtained_via=browser_download`, and `REGINTEL_EGRESS`. The observation outcome is `ok`. A second run with the same sha and natural keys inserts nothing. The coverage gap for that URL is marked superseded.
+
+Set `REGINTEL_EGRESS` to the network the browser was on (`box` on the test box, `vm` on the production VM) before the command.
 
 ## Done
 
-The gap has a reason, a host, and the network. The rest of the run may finish other work. This URL is not downloaded.
+The gap has a reason, a host, and the network, or it is superseded by the imported sha. This URL is not downloaded by another client.
 
 ## Stop conditions
 

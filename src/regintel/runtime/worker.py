@@ -351,11 +351,12 @@ class Worker:
                 transport=self.transport,
             )
             if detail.get("reason") in {"http_status", "captcha"}:
+                set_run(session, job["run_id"], state="BLOCKED_NEEDS_HUMAN", status="waiting")
                 return Outcome(
                     "park",
                     reason=str(detail.get("reason") or "access_block"),
                     policy_key="hard_rules.no_access_bypass",
-                    detail=detail,
+                    detail={**detail, "gate": "access_block"},
                 )
         elif template == "bulk_file":
             from regintel.runtime.onboard import _continue_uls
