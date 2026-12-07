@@ -29,12 +29,12 @@ Source recipes: `specs/<regulator>/<source>.spec.yaml`.
 
 ## Tools
 
-Run `regintel tools --json` (**PLANNED**) to list every tool with its schema. Until then, `regintel --help`.
+Run `regintel tools --json` to list every command.
 
 | Command | Status |
 |---|---|
 | `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists |
-| `regintel qa` | exists, but fixture-bound (answers one FCC 24-52 question). Don't rely on it |
+| `regintel qa`, `regintel search` | exists. Postgres full-text over `document_text_chunk`, with page and box. `qa` is the same command |
 | `regintel spec validate`, `spec probe` | PLANNED |
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |
@@ -46,7 +46,7 @@ Run `regintel tools --json` (**PLANNED**) to list every tool with its schema. Un
 | `regintel audit attachments`, `audit apply-moves` | exists. See `playbooks/steps/validation-and-done.md`. Quarantine never deletes |
 | `regintel coverage`, `report` | exists. `report` checks `definition_of_done` and writes one `workflow.completion` |
 | `regintel drift check` | PLANNED |
-| `regintel search` | PLANNED (Postgres full-text; embeddings deferred) |
+| `regintel tools --json` | exists. Lists commands and verbs |
 
 ## Rules you always follow
 

@@ -32,7 +32,7 @@ The repo's design is sound. The failure is that every time a planned path was bl
 
 | Item | Does | Duplicates live? | Fate |
 |---|---|---|---|
-| `runtime/pipelines.py` (2031 lines) | ULS writer, ECFS ingest (fixture + live), ICFS ingest (fixture + live), official PDFs, ELS names, coverage | Overlaps `main_ecfs.py`, `run_live.py` | **Split** by source type into `connectors/` templates (see ARCHITECTURE §4). Logic stays; the single file goes |
+| `runtime/pipelines.py` | ULS writer, ECFS ingest, ICFS ingest, official PDFs, coverage | Overlaps `main_ecfs.py`, `run_live.py` | **DONE as a split.** Logic is in `uls_ingest.py`, `ecfs_ingest.py`, `icfs_ingest.py`, and `ingest_shared.py`. `pipelines.py` re-exports them so existing imports keep working |
 | `runtime/worker.py` (1082) | Queue loop, job handlers, harvest ladder, completion, notify | Partly `live/docs/*` | **KEEP** as the executor, but shrink to dispatch only. Handlers move next to the tool they call |
 | `runtime/onboard.py`, `platform.py` | Fixture-driven `onboard_target`, seed ontology | `run_live.py` shims around it | **KEEP**, fix the sync path to share worker code (one onboarding path, not two) |
 | `runtime/supervise.py` + `worker --ensure` | Pidfile keep-alive for the test box | Duplicates systemd | **DELETE** when the VM runs (test-box only; code says so) |
