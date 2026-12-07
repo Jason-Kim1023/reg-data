@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from regintel.connectors.spec_loader import load_specs
 from regintel.db import all_, exec_, scalar
 from regintel.ingest.canonical import link_relationship, normalize_name
 from regintel.runtime.platform import put_artifact
+
+_FRN_IN_ENDPOINT = re.compile(r"frn=(\d{10})")
+_FILER_PREFIX = re.compile(r"^ECFS\s+filer\s+", re.IGNORECASE)
 
 
 def _order(a: UUID, b: UUID) -> tuple[UUID, UUID]:
@@ -117,27 +122,62 @@ def address_similarity(left: dict, right: dict) -> float:
     return name_similarity(_address_text(left), _address_text(right))
 
 
-# Spec icfs.sat: FRN 0032990756 (Astranis Projects USA LLC) is affiliated with,
-# never the same party as, ECFS filer Astranis Space Technologies Corp.
-AFFILIATE_FRN = "0032990756"
-AFFILIATE_OTHER = "astranis space technologies"
+def _endpoint(text: str) -> dict:
+    """A spec relationship end: an FRN, a name, or both."""
+    frn_match = _FRN_IN_ENDPOINT.search(text)
+    name_text = _FILER_PREFIX.sub("", text).strip()
+    if name_text.startswith("Party("):
+        name_text = ""
+    return {"frn": frn_match.group(1) if frn_match else None, "name": normalize_name(name_text)}
 
 
-def _is_spec_affiliate(left: dict, right: dict) -> bool:
-    frns = {left.get("frn"), right.get("frn")}
-    if AFFILIATE_FRN not in frns:
+def affiliate_rules(specs: list[dict] | None = None) -> list[dict]:
+    """affiliated_with pairs declared on specs. No party name is hard-coded here."""
+    rules = []
+    for spec in load_specs() if specs is None else specs:
+        mapping = spec.get("mapping") or {}
+        for rel in mapping.get("relationships") or []:
+            if rel.get("type") != "affiliated_with":
+                continue
+            rules.append(
+                {
+                    "left": _endpoint(str(rel.get("from") or "")),
+                    "right": _endpoint(str(rel.get("to") or "")),
+                }
+            )
+    return rules
+
+
+def _party_blob(party: dict) -> str:
+    return " ".join(normalize_name(name) for name in _names(party))
+
+
+def _matches_endpoint(party: dict, endpoint: dict) -> bool:
+    if endpoint.get("frn") and party.get("frn") == endpoint["frn"]:
+        return True
+    name = endpoint.get("name") or ""
+    if len(name) < 4:
         return False
-    other = right if left.get("frn") == AFFILIATE_FRN else left
-    blob = " ".join(normalize_name(n) for n in _names(other))
-    return AFFILIATE_OTHER in blob
+    blob = _party_blob(party)
+    return bool(blob) and (name in blob or blob in name)
 
 
-def resolve_parties(session: Session) -> dict[str, int]:
+def _is_spec_affiliate(left: dict, right: dict, rules: list[dict]) -> bool:
+    for rule in rules:
+        straight = _matches_endpoint(left, rule["left"]) and _matches_endpoint(right, rule["right"])
+        flipped = _matches_endpoint(left, rule["right"]) and _matches_endpoint(right, rule["left"])
+        if straight or flipped:
+            return True
+    return False
+
+
+def resolve_parties(session: Session, specs: list[dict] | None = None) -> dict[str, int]:
     """Exact FRN is a merge (already one entity). Name, address, and FRN-less pairs are queued.
 
     Affiliates are linked with affiliated_with and are never same_as.
     """
     parties = load_parties(session)
+    rules = affiliate_rules(specs)
     queued = 0
     affiliates = 0
     seen: set[tuple[UUID, UUID]] = set()
@@ -166,7 +206,7 @@ def resolve_parties(session: Session) -> dict[str, int]:
                 )
                 seen.add(pair)
                 continue
-            if _is_spec_affiliate(left, right):
+            if _is_spec_affiliate(left, right, rules):
                 _assert(
                     session,
                     entity_a=left["entity_id"],
