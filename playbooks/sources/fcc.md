@@ -70,6 +70,9 @@ Stop on a CAPTCHA, a login wall, or a browser 403 or challenge. Record the gap w
 - **2026-12-07.** One company with no FRN was a new party on every filing. `regintel resolve parties` merges current parties that share a normalized name and at most one FRN. It supersedes the duplicates and moves identifiers and relationships. Two FRNs under one name stay split. Re-import uses the same finder, and the FRN next to the applicant wins over the first FRN link on the page.
 - **2026-12-07.** The merge commits every 2,000 parties and resumes from the rows that are still current. A name of two characters or fewer is not merged. A resemblance is queued only when the names share a token. A public-company suffix (`plc`, `ventures`, and the same class) is an organization. Apply migration `0010_party_name_lookup` first.
 
+A name with several FRNs is one queue row (`same name, N FRNs`), not a pair for every FRN. Parties that each have a different FRN are not queued as the same party. Each name queues at most 25 resemblances. To drop a queue written by an earlier run, pass the time that run started. `withdrawn` is how many `queue:human` rows were superseded. `same_as` rows stay.
+
 ```
 regintel resolve parties --batch-size 2000
+regintel resolve parties --withdraw-run 2026-12-07T00:00:00Z
 ```

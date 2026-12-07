@@ -214,6 +214,7 @@ def find_or_create_party(
 _MIN_NAME_CHARS = 3
 _DEFAULT_BATCH = 2000
 _BLOCK_CAP = 500
+_NAME_QUEUE_CAP = 25
 
 
 def _name_is_specific(name: str) -> bool:
@@ -525,6 +526,34 @@ def _flush_reviews(session: Session, pending: int, *, batch_size: int, commit: b
     return pending
 
 
+def _different_frns(left: dict, right: dict) -> bool:
+    """Two recorded FRNs mean two parties. A missing FRN does not prove that."""
+    one = str(left.get("frn") or "")
+    other = str(right.get("frn") or "")
+    return bool(one and other and one != other)
+
+
+def withdraw_review_run(session: Session, recorded_after: datetime) -> int:
+    """Supersede human-queue rows recorded at or after a run's start.
+
+    same_as and affiliate rows stay. The rows stay in the table with
+    superseded_at set, so a later resolve can write a smaller queue.
+    """
+    result = exec_(
+        session,
+        """
+        UPDATE resolution.assertion
+           SET superseded_at = now()
+         WHERE superseded_at IS NULL
+           AND decision = 'unresolved'
+           AND decided_by = 'queue:human'
+           AND recorded_at >= :since
+        """,
+        since=recorded_after,
+    )
+    return int(result.rowcount or 0)
+
+
 def queue_party_reviews(
     session: Session,
     parties: list[dict],
@@ -534,18 +563,24 @@ def queue_party_reviews(
     commit: bool = True,
     dry_run: bool = False,
     block_cap: int = _BLOCK_CAP,
+    name_cap: int = _NAME_QUEUE_CAP,
 ) -> dict[str, int]:
     """Queue name resemblances inside a shared token, and link declared affiliates.
 
     Pairs are compared only when they share a name token or an address token.
-    A token shared by more than ``block_cap`` parties is skipped. Exact-name
-    merges are already done. A resemblance is ``unresolved`` and is never merged.
+    A token shared by more than ``block_cap`` parties is skipped. Two parties
+    with different FRNs are not paired. A name that has several FRNs is one
+    queue row. Each name queues at most ``name_cap`` resemblance pairs.
+    A resemblance is ``unresolved`` and is never merged.
     """
     size = max(1, int(batch_size))
+    cap = max(1, int(name_cap))
     queued = 0
+    collapsed = 0
     affiliates = 0
     pending = 0
     seen: set[tuple[UUID, UUID]] = set()
+    per_name: dict[str, int] = {}
 
     def remember(left: dict, right: dict, **assertion: Any) -> None:
         nonlocal pending
@@ -603,6 +638,27 @@ def queue_party_reviews(
                 )
                 affiliates += 1
 
+    by_name: dict[str, list[dict]] = {}
+    for party in parties:
+        norm = str(party.get("normalized_name") or "").strip()
+        if norm:
+            by_name.setdefault(norm, []).append(party)
+    for norm, group in by_name.items():
+        frns = {str(party["frn"]) for party in group if party.get("frn")}
+        if len(frns) < 2:
+            continue
+        ordered = sorted(group, key=lambda party: party["entity_id"].int)
+        remember(
+            ordered[0],
+            ordered[1],
+            decision="unresolved",
+            score=0.5,
+            features={"same_name": norm, "distinct_frns": len(frns), "frn_conflict": 1.0},
+            decided_by="queue:human",
+        )
+        collapsed += 1
+        queued += 1
+
     blocks: dict[str, dict[UUID, dict]] = {}
     for party in parties:
         tokens: set[str] = set()
@@ -620,7 +676,10 @@ def queue_party_reviews(
         for index, left in enumerate(group):
             for right in group[index + 1 :]:
                 pair = _pair(left["entity_id"], right["entity_id"])
-                if pair in seen:
+                if pair in seen or _different_frns(left, right):
+                    continue
+                name = str(left.get("normalized_name") or "")
+                if per_name.get(name, 0) >= cap:
                     continue
                 left_names = _names(left)
                 right_names = _names(right)
@@ -637,10 +696,11 @@ def queue_party_reviews(
                     features={"name_sim": round(sim, 4), "address_sim": round(addr, 4), "frn_exact": 0.0},
                     decided_by="queue:human",
                 )
+                per_name[name] = per_name.get(name, 0) + 1
                 queued += 1
     if pending and not dry_run:
         _commit(session, commit)
-    return {"queued": queued, "affiliates": affiliates}
+    return {"queued": queued, "affiliates": affiliates, "collapsed": collapsed}
 
 
 def resolve_parties(
@@ -651,13 +711,19 @@ def resolve_parties(
     batch_size: int = _DEFAULT_BATCH,
     commit: bool = True,
     dry_run: bool = False,
+    withdraw_after: datetime | None = None,
 ) -> dict[str, int]:
     """Exact normalized name, and an FRN that agrees with that name, become one party.
 
     A resemblance that is not the same normalized name is queued inside a shared
-    token block. Affiliates are linked with affiliated_with and are never same_as.
+    token block. Parties with different FRNs are not paired. A name with several
+    FRNs is one queue row. Affiliates are linked with affiliated_with and are never same_as.
     Batches commit, so a stopped run can be started again.
+    ``withdraw_after`` supersedes queue rows recorded at or after that time.
     """
+    withdrawn = 0
+    if withdraw_after is not None and not dry_run:
+        withdrawn = withdraw_review_run(session, withdraw_after)
     merged = merge_duplicate_parties(
         session, scheme=scheme, dry_run=dry_run, batch_size=batch_size, commit=commit
     )
@@ -679,7 +745,9 @@ def resolve_parties(
     )
     return {
         "queued": int(review["queued"]),
+        "collapsed": int(review["collapsed"]),
         "affiliates": int(review["affiliates"]),
         "same_as": same_as,
         "merged": int(merged["merged"]),
+        "withdrawn": withdrawn,
     }

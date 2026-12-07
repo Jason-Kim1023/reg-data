@@ -7,6 +7,7 @@ import json
 import os
 import sys
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from regintel.config import load_settings
 from regintel.db import session_scope, settings_engine
@@ -309,6 +310,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="commit after this many merges or review rows so a stopped run can resume",
     )
     resolve_parties.add_argument("--dry-run", action="store_true")
+    resolve_parties.add_argument(
+        "--withdraw-run",
+        default=None,
+        help="supersede queue:human rows recorded at or after this UTC timestamp, then resolve again",
+    )
 
     schema = sub.add_parser(
         "schema",
@@ -410,12 +416,19 @@ def main(argv: list[str] | None = None) -> int:
             from regintel.resolution.entities import resolve_parties
             from regintel.workflow.engine import audit
 
+            withdraw_after = None
+            if args.withdraw_run:
+                raw = args.withdraw_run.replace("Z", "+00:00")
+                withdraw_after = datetime.fromisoformat(raw)
+                if withdraw_after.tzinfo is None:
+                    withdraw_after = withdraw_after.replace(tzinfo=UTC)
             payload = resolve_parties(
                 session,
                 scheme=args.scheme,
                 batch_size=args.batch_size,
                 dry_run=bool(args.dry_run),
                 commit=not bool(args.dry_run),
+                withdraw_after=withdraw_after,
             )
             payload["ok"] = True
             payload["dry_run"] = bool(args.dry_run)
