@@ -12,7 +12,7 @@ export DATABASE_URL=postgresql+psycopg://regintel:regintel@127.0.0.1:5433/regint
 alembic upgrade head
 ```
 
-`alembic upgrade head` applies `0005_harvest_parent` on top of `0004_harvest_item`. That column is how an attachment points at its `raw.source_record`.
+`alembic upgrade head` applies `0005_harvest_parent` and `0006_tabular_template` on top of `0004_harvest_item`. `0005` adds `parent_record_id` on `workflow.harvest_item`. `0006` allows the `tabular_file` template. Neither adds a table.
 
 Link the ECFS documents that are already in Postgres. This writes `workflow.harvest_item` rows at the existing document version and does not add a second active version:
 
