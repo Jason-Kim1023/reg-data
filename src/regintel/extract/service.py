@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from regintel.config import Settings
-from regintel.db import all_, exec_, first
+from regintel.db import all_, exec_, first, make_engine, session_scope
 from regintel.extract.locators import default_locator_for_chunk
 from regintel.extract.ocr import ocr_pdf
 from regintel.extract.office import extract_office
@@ -131,6 +132,58 @@ def extract_document(session: Session, settings: Settings, document_id: str, *, 
     return {"ok": True, "document_id": document_id, "chars": extracted.char_count, "extractor": extractor}
 
 
+def parse_shard(value: str | None) -> tuple[int, int] | None:
+    """`i/n` selects documents whose id hashes to residue i. None is every document."""
+    if value is None or value == "":
+        return None
+    if "/" not in value:
+        raise ValueError("shard must be i/n")
+    left, right = value.split("/", 1)
+    index, count = int(left), int(right)
+    if count < 1 or index < 0 or index >= count:
+        raise ValueError("shard must be i/n with 0 <= i < n")
+    return index, count
+
+
+def _ocr_filters(*, only_low_text: bool) -> str:
+    text_filter = "COALESCE(t.char_count, 0) <= :max_chars" if only_low_text else "COALESCE(t.char_count, 0) = 0"
+    return f"""
+        FROM doc.document_version v
+        JOIN doc.document d ON d.document_id = v.document_id
+        JOIN registry.source s ON s.source_id = d.source_id
+        JOIN raw.raw_object o ON o.sha256 = v.raw_sha256
+        JOIN doc.document_text t ON t.document_version_id = v.document_version_id
+         AND t.role = 'active' AND t.superseded_at IS NULL
+       WHERE (
+              CAST(:scope AS text) IS NULL
+           OR s.source_key = :scope
+           OR EXISTS (
+                SELECT 1 FROM registry.integration i
+                 WHERE i.source_id = s.source_id AND i.scope_key = :scope
+           )
+           OR EXISTS (
+                SELECT 1 FROM workflow.harvest_item h
+                 WHERE h.document_version_id = v.document_version_id
+                   AND h.scope_key = :scope
+           )
+         )
+         AND COALESCE(v.media_type, 'application/pdf') = 'application/pdf'
+         AND {text_filter}
+         AND t.method <> 'ocr'
+         AND NOT (v.document_version_id = ANY(CAST(:seen AS uuid[])))
+         AND (
+              CAST(:shard_n AS int) IS NULL
+           OR mod(mod(hashtext(v.document_version_id::text), :shard_n) + :shard_n, :shard_n) = :shard_i
+         )
+    """
+
+
+def _shard_params(shard: tuple[int, int] | None) -> tuple[int | None, int | None]:
+    if shard is None:
+        return None, None
+    return shard[0], shard[1]
+
+
 def ocr_documents(
     session: Session,
     settings: Settings,
@@ -142,63 +195,115 @@ def ocr_documents(
     per_minute: int = 0,
     limit: int | None = None,
     pause=None,
+    shard: tuple[int, int] | None = None,
+    workers: int = 1,
 ) -> dict:
     """OCR active PDF text that is empty, or nearly empty when only_low_text is set.
 
     Each stored document is committed, so a crash resumes at the next row.
-    A row whose active method is already ocr is skipped. Scope matches
-    source_key, integration.scope_key, or harvest_item.scope_key.
+    A row whose active method is already ocr is skipped. Each claim is a new
+    query with FOR UPDATE SKIP LOCKED, so another worker can run beside this
+    one and a later pass sees documents that became low-text after the start.
+    ``shard`` is (index, count). ``workers`` runs that many shards together.
+    Scope matches source_key, integration.scope_key, or harvest_item.scope_key.
     """
-    text_filter = (
-        "COALESCE(t.char_count, 0) <= :max_chars" if only_low_text else "COALESCE(t.char_count, 0) = 0"
-    )
-    limit_sql = " LIMIT :lim" if limit is not None else ""
-    rows = all_(
-        session,
-        f"""
-        SELECT v.document_version_id, o.storage_uri, t.char_count, t.method
-          FROM doc.document_version v
-          JOIN doc.document d ON d.document_id = v.document_id
-          JOIN registry.source s ON s.source_id = d.source_id
-          JOIN raw.raw_object o ON o.sha256 = v.raw_sha256
-          JOIN doc.document_text t ON t.document_version_id = v.document_version_id
-           AND t.role = 'active' AND t.superseded_at IS NULL
-         WHERE (
-                CAST(:scope AS text) IS NULL
-             OR s.source_key = :scope
-             OR EXISTS (
-                  SELECT 1 FROM registry.integration i
-                   WHERE i.source_id = s.source_id AND i.scope_key = :scope
-             )
-             OR EXISTS (
-                  SELECT 1 FROM workflow.harvest_item h
-                   WHERE h.document_version_id = v.document_version_id
-                     AND h.scope_key = :scope
-             )
-           )
-           AND COALESCE(v.media_type, 'application/pdf') = 'application/pdf'
-           AND {text_filter}
-           AND t.method <> 'ocr'
-         ORDER BY v.document_version_id
-        {limit_sql}
-        """,
-        scope=scope,
-        max_chars=max_chars,
-        lim=limit,
-    )
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
+    if workers > 1:
+        if shard is not None:
+            raise ValueError("pass workers or one shard, not both")
+        def _one(index: int) -> dict:
+            with session_scope(make_engine(settings.database_url)) as child:
+                return ocr_documents(
+                    child,
+                    settings,
+                    scope=scope,
+                    dry_run=dry_run,
+                    only_low_text=only_low_text,
+                    max_chars=max_chars,
+                    per_minute=per_minute,
+                    limit=limit,
+                    pause=pause,
+                    shard=(index, workers),
+                    workers=1,
+                )
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            parts = list(pool.map(_one, range(workers)))
+        return {
+            "ocr": sum(int(part["ocr"]) for part in parts),
+            "skipped": sum(int(part["skipped"]) for part in parts),
+            "dry_run": dry_run,
+            "scope": scope,
+            "only_low_text": only_low_text,
+            "limit": limit,
+            "workers": workers,
+            "shard": None,
+        }
+    filters = _ocr_filters(only_low_text=only_low_text)
+    shard_i, shard_n = _shard_params(shard)
+    params = {
+        "scope": scope,
+        "max_chars": max_chars,
+        "seen": [],
+        "shard_i": shard_i,
+        "shard_n": shard_n,
+    }
+    if dry_run:
+        rows = all_(
+            session,
+            f"SELECT v.document_version_id, o.storage_uri {filters} ORDER BY v.document_version_id",
+            **params,
+        )
+        if limit is not None:
+            rows = rows[:limit]
+        done = sum(1 for row in rows if str(row["storage_uri"]).startswith("file://"))
+        return {
+            "ocr": done,
+            "skipped": len(rows) - done,
+            "dry_run": True,
+            "scope": scope,
+            "only_low_text": only_low_text,
+            "limit": limit,
+            "workers": 1,
+            "shard": None if shard is None else f"{shard[0]}/{shard[1]}",
+        }
     done = 0
     skipped = 0
+    seen: list[UUID] = []
     gap = 60.0 / per_minute if per_minute and per_minute > 0 else 0.0
-    for index, row in enumerate(rows):
+    attempted = 0
+    while limit is None or attempted < limit:
+        row = first(
+            session,
+            f"""
+            SELECT v.document_version_id, o.storage_uri
+            {filters}
+            ORDER BY v.document_version_id
+            LIMIT 1
+            FOR UPDATE OF t SKIP LOCKED
+            """,
+            scope=scope,
+            max_chars=max_chars,
+            seen=seen,
+            shard_i=shard_i,
+            shard_n=shard_n,
+        )
+        if row is None:
+            break
+        version_id = row["document_version_id"]
+        if version_id in seen:
+            session.rollback()
+            break
+        seen.append(version_id)
+        attempted += 1
         uri = str(row["storage_uri"])
         if not uri.startswith("file://"):
             skipped += 1
+            session.rollback()
             continue
         path = Path(uri[len("file://") :])
-        if dry_run:
-            done += 1
-            continue
-        if index > 0 and gap > 0:
+        if attempted > 1 and gap > 0:
             if pause is not None:
                 pause(gap)
             else:
@@ -206,8 +311,9 @@ def ocr_documents(
         extracted = ocr_pdf(path)
         if extracted is None or extracted.native_char_count <= 0:
             skipped += 1
+            session.rollback()
             continue
-        supersede_text(session, row["document_version_id"], extracted, method="ocr", extractor="tesseract")
+        supersede_text(session, version_id, extracted, method="ocr", extractor="tesseract")
         session.commit()
         done += 1
     audit(
@@ -218,21 +324,24 @@ def ocr_documents(
         {
             "ocr": done,
             "skipped": skipped,
-            "dry_run": dry_run,
+            "dry_run": False,
             "only_low_text": only_low_text,
             "max_chars": max_chars,
             "per_minute": per_minute,
             "limit": limit,
+            "shard": None if shard is None else f"{shard[0]}/{shard[1]}",
+            "workers": 1,
         },
     )
-    del settings
     return {
         "ocr": done,
         "skipped": skipped,
-        "dry_run": dry_run,
+        "dry_run": False,
         "scope": scope,
         "only_low_text": only_low_text,
         "limit": limit,
+        "workers": 1,
+        "shard": None if shard is None else f"{shard[0]}/{shard[1]}",
     }
 
 

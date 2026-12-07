@@ -96,3 +96,80 @@ def test_low_text_ocr_is_scoped_resumable_and_keeps_the_page(db, tmp_path, monke
     assert again["ocr"] == 1
     third = ocr_documents(db, settings, scope="icfs.sat", only_low_text=True, per_minute=0)
     assert third["ocr"] == 0
+
+    path = tmp_path / "c.pdf"
+    _pdf(path, "Later")
+    extra = store_pdf(
+        db,
+        store,
+        source_id=platform.sources["fcc.icfs"],
+        path=path,
+        source_url="https://example.test/c.pdf",
+        title="c.pdf",
+        doc_kind="exhibit",
+        scope_key="icfs.sat",
+    )
+    assert extra is not None
+    later = ocr_documents(db, settings, scope="icfs.sat", only_low_text=True, per_minute=0)
+    assert later["ocr"] == 1
+
+
+def test_shards_partition_low_text_documents(db, tmp_path, monkeypatch):
+    platform = seed_platform(db)
+    settings = load_settings()
+    store = store_for(settings)
+    for name in ("a.pdf", "b.pdf"):
+        path = tmp_path / name
+        _pdf(path, "Hi")
+        stored = store_pdf(
+            db,
+            store,
+            source_id=platform.sources["fcc.icfs"],
+            path=path,
+            source_url=f"https://example.test/{name}",
+            title=name,
+            doc_kind="exhibit",
+            scope_key="icfs.sat",
+        )
+        assert stored is not None
+    counted = [
+        ocr_documents(
+            db, settings, scope="icfs.sat", only_low_text=True, per_minute=0, dry_run=True, shard=(index, 3)
+        )["ocr"]
+        for index in range(3)
+    ]
+    assert sum(counted) == 2
+    monkeypatch.setattr("regintel.extract.service.ocr_pdf", lambda path: _ocr_page())
+    done = [
+        ocr_documents(
+            db, settings, scope="icfs.sat", only_low_text=True, per_minute=0, shard=(index, 3)
+        )["ocr"]
+        for index in range(3)
+    ]
+    assert sum(done) == 2
+    assert ocr_documents(db, settings, scope="icfs.sat", only_low_text=True, per_minute=0)["ocr"] == 0
+
+
+def test_workers_claim_disjoint_documents(db, tmp_path, monkeypatch):
+    platform = seed_platform(db)
+    settings = load_settings()
+    store = store_for(settings)
+    for name in ("a.pdf", "b.pdf"):
+        path = tmp_path / name
+        _pdf(path, "Hi")
+        stored = store_pdf(
+            db,
+            store,
+            source_id=platform.sources["fcc.icfs"],
+            path=path,
+            source_url=f"https://example.test/{name}",
+            title=name,
+            doc_kind="exhibit",
+            scope_key="icfs.sat",
+        )
+        assert stored is not None
+    db.commit()
+    monkeypatch.setattr("regintel.extract.service.ocr_pdf", lambda path: _ocr_page())
+    result = ocr_documents(db, settings, scope="icfs.sat", only_low_text=True, per_minute=0, workers=2)
+    assert result["ocr"] == 2
+    assert result["workers"] == 2

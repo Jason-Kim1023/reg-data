@@ -137,7 +137,18 @@ def build_parser() -> argparse.ArgumentParser:
     extract_ocr.add_argument("--only-low-text", action="store_true", help="also OCR text at or below --max-chars")
     extract_ocr.add_argument("--max-chars", type=int, default=80, help="with --only-low-text, the character ceiling")
     extract_ocr.add_argument("--per-minute", type=int, default=30, help="pause between documents; 0 does not pause")
-    extract_ocr.add_argument("--limit", type=int, default=None, help="stop after this many documents")
+    extract_ocr.add_argument("--limit", type=int, default=None, help="stop after this many documents in this process")
+    extract_ocr.add_argument(
+        "--shard",
+        default=None,
+        help="i/n: this process claims documents whose id hashes to i. Other shards can run beside it",
+    )
+    extract_ocr.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="run this many shards together; each commits its own documents",
+    )
     extract_ocr.add_argument("--dry-run", action="store_true")
     extract_backfill = extract_sub.add_parser(
         "backfill-locators",
@@ -489,7 +500,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(status_report(session), indent=2, default=str))
             return 0
         if args.cmd == "extract":
-            from regintel.extract.service import backfill_locators, extract_document, ocr_documents
+            from regintel.extract.service import (
+                backfill_locators,
+                extract_document,
+                ocr_documents,
+                parse_shard,
+            )
 
             if args.extract_cmd == "run":
                 payload = extract_document(session, settings, args.document, dry_run=args.dry_run)
@@ -503,6 +519,8 @@ def main(argv: list[str] | None = None) -> int:
                     max_chars=args.max_chars,
                     per_minute=0 if args.dry_run else args.per_minute,
                     limit=args.limit,
+                    shard=parse_shard(args.shard),
+                    workers=args.workers,
                 )
             else:
                 payload = backfill_locators(session, scope=args.scope, dry_run=args.dry_run)
