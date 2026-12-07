@@ -25,7 +25,7 @@ def validate_spec_document(spec: dict[str, Any]) -> dict[str, Any]:
     document = {key: value for key, value in spec.items() if not str(key).startswith("_")}
     errors = sorted({error.message for error in validator.iter_errors(document)})
     declared = set((spec.get("parameters") or {}))
-    missing = sorted(_placeholder_names(spec) - declared - _builtin_placeholders())
+    missing = sorted(_placeholder_names(spec) - declared - _builtin_placeholders() - _field_names(spec))
     for name in missing:
         errors.append(f"placeholder {{{name}}} is not a declared parameter")
     return {"ok": not errors, "errors": errors, "source": spec.get("source", {}).get("key")}
@@ -62,6 +62,13 @@ def probe_target(target: str, settings: Settings) -> dict[str, Any]:
 
 
 def _probe_fixture(spec: dict, settings: Settings) -> dict[str, Any]:
+    if spec["fetch"]["template"] == "tabular_file":
+        from regintel.ingest.tabular import probe_table
+
+        result = probe_table(spec, settings, live=False)
+        result["attachment_patterns"] = []
+        result["mapping"] = sorted((spec.get("mapping") or {}).keys()) if isinstance(spec.get("mapping"), dict) else []
+        return result
     fixtures = spec.get("fixtures") or {}
     page_rel = fixtures.get("page")
     payload = None
@@ -91,6 +98,12 @@ def _probe_fixture(spec: dict, settings: Settings) -> dict[str, Any]:
 
 
 def _probe_live(spec: dict, settings: Settings) -> dict[str, Any]:
+    if spec["fetch"]["template"] == "tabular_file":
+        from regintel.ingest.tabular import probe_table
+
+        result = probe_table(spec, settings, live=True)
+        result["attachment_patterns"] = []
+        return result
     if spec["fetch"]["template"] != "rest_paged":
         return {
             "ok": False,
@@ -185,6 +198,18 @@ def _placeholder_names(value: Any) -> set[str]:
         for item in value:
             found.update(_placeholder_names(item))
     return found
+
+
+def _field_names(spec: dict) -> set[str]:
+    """Column and field names a mapping may use as `{name}`."""
+    names: set[str] = set()
+    for record in spec.get("records") or []:
+        if not isinstance(record, dict):
+            continue
+        for field in record.get("fields") or []:
+            if isinstance(field, dict) and field.get("name"):
+                names.add(str(field["name"]))
+    return names
 
 
 def _builtin_placeholders() -> set[str]:

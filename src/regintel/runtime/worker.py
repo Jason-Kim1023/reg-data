@@ -338,6 +338,18 @@ class Worker:
                 self.transport,
                 limit=payload.get("limit"),
             )
+        elif template == "tabular_file":
+            from regintel.ingest.tabular import ingest_tabular
+
+            ingest_tabular(
+                session,
+                self.settings,
+                platform,
+                spec,
+                job["run_id"],
+                limit=payload.get("limit"),
+                transport=self.transport,
+            )
         elif template == "bulk_file":
             from regintel.runtime.onboard import _continue_uls
 

@@ -48,6 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="operator confirmation for the pilot backfill_start gate in sample mode",
     )
     onboard.add_argument("--stop-after", type=int, default=None, help="pause ULS backfill after N records")
+    onboard.add_argument("--limit", type=int, default=None, help="stop a tabular or portal onboard after N records")
     onboard.add_argument(
         "--approve-backfill",
         default=None,
@@ -395,6 +396,7 @@ def main(argv: list[str] | None = None) -> int:
                     settings=settings,
                     confirm_sample_backfill=args.confirm_sample_backfill,
                     stop_after=args.stop_after,
+                    limit=args.limit,
                 )
                 payload = [result]
             else:

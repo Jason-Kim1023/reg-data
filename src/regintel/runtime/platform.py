@@ -360,6 +360,6 @@ def _seed_one(
 
 def _template(spec: dict) -> str:
     template = spec["fetch"]["template"]
-    if template in {"bulk_file", "rest_paged", "html_table", "document_harvest", "custom_plugin"}:
+    if template in {"bulk_file", "rest_paged", "html_table", "document_harvest", "custom_plugin", "tabular_file"}:
         return template
     raise ValueError(template)

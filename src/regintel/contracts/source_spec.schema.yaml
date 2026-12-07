@@ -137,7 +137,7 @@ properties:
     additionalProperties: false
     required: [template, mode]
     properties:
-      template: {enum: [bulk_file, rest_paged, html_table, document_harvest, custom_plugin]}
+      template: {enum: [bulk_file, rest_paged, html_table, document_harvest, custom_plugin, tabular_file]}
       mode: {enum: [http, browser]}
       home: {type: string}
       record_url: {type: string}

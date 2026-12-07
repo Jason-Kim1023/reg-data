@@ -433,6 +433,12 @@ def onboard_target(
         )
         if not settings.live_http:
             detail["documents"] = harvest_official_pdfs(session, settings, platform, spec, store)
+    elif template == "tabular_file":
+        from regintel.ingest.tabular import ingest_tabular
+
+        detail = ingest_tabular(
+            session, settings, platform, spec, run_id, limit=limit, transport=transport
+        )
     elif template == "custom_plugin" or spec["fetch"].get("mode") == "browser":
         recorded = recorded_from_fixture(settings)
         detail = ingest_icfs(

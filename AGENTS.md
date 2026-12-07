@@ -34,9 +34,9 @@ Run `regintel tools --json` to list every command.
 
 | Command | Status |
 |---|---|
-| `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists |
+| `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists. `--limit` caps a `tabular_file` or portal onboard. A header-row CSV is the `tabular_file` template. See `playbooks/source-types/tabular-file.md` |
 | `regintel qa`, `regintel search` | exists. Postgres full-text over `document_text_chunk`, with page and box. `qa` is the same command |
-| `regintel spec validate <target>`, `spec probe <target>` | exists. `validate` checks the spec file. `probe` reports one sample (fixtures unless `REGINTEL_LIVE_HTTP=1`) |
+| `regintel spec validate <target>`, `spec probe <target>` | exists. `validate` checks the spec file. `probe` reports one sample (fixtures unless `REGINTEL_LIVE_HTTP=1`). A `tabular_file` probe reads the CSV, or one GET of the file URL, and reports `unexpected_media` when the body is HTML |
 | `regintel import <target> --raw-dir DIR` and `--from-database` | exists. Idempotent load of already-fetched files and existing `doc` rows. Empty captures are gaps. See `playbooks/steps/import-existing.md` |
 | `regintel schema review` | exists. Prints concepts, tables, and overlap for a proposed change. `--record` writes `ontology.schema_proposal` and `ontology.adr` |
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
