@@ -43,8 +43,9 @@ Run `regintel tools --json` (**PLANNED**) to list every tool with its schema. Un
 | `regintel ingest records`, `ingest document` | PLANNED |
 | `regintel extract run`, `extract ocr`, `extract backfill-locators` | exists. See `playbooks/steps/extract.md` |
 | `regintel resolve entities` | PLANNED |
-| `regintel audit attachments`, `audit apply-moves` | PLANNED |
-| `regintel coverage`, `report`, `drift check` | PLANNED |
+| `regintel audit attachments`, `audit apply-moves` | exists. See `playbooks/steps/validation-and-done.md`. Quarantine never deletes |
+| `regintel coverage`, `report` | exists. `report` checks `definition_of_done` and writes one `workflow.completion` |
+| `regintel drift check` | PLANNED |
 | `regintel search` | PLANNED (Postgres full-text; embeddings deferred) |
 
 ## Rules you always follow

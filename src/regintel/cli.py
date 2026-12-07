@@ -107,6 +107,24 @@ def main(argv: list[str] | None = None) -> int:
     ingest_doc.add_argument("--source", required=True, help="registry.source source_key")
     ingest_doc.add_argument("--dry-run", action="store_true")
 
+    audit_cmd = sub.add_parser("audit", help="compare stored attachments with their filing metadata")
+    audit_sub = audit_cmd.add_subparsers(dest="audit_cmd", required=True)
+    audit_attachments = audit_sub.add_parser("attachments", help="score ok, weak, and suspicious files")
+    audit_attachments.add_argument("--scope", required=True)
+    audit_attachments.add_argument("--dry-run", action="store_true")
+    audit_moves = audit_sub.add_parser("apply-moves", help="quarantine suspicious files; never delete")
+    audit_moves.add_argument("--scope", default=None)
+    audit_moves.add_argument("--report", default=None, help="JSON report from audit attachments")
+    audit_moves.add_argument("--dry-run", action="store_true")
+
+    coverage = sub.add_parser("coverage", help="expected vs stored vs extracted vs gaps")
+    coverage.add_argument("--run", required=True, help="workflow.workflow_run id")
+    coverage.add_argument("--dry-run", action="store_true")
+
+    report = sub.add_parser("report", help="check definition_of_done and write workflow.completion")
+    report.add_argument("--run", required=True, help="workflow.workflow_run id")
+    report.add_argument("--dry-run", action="store_true")
+
     args = parser.parse_args(argv)
     settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
     if args.cmd == "worker":
@@ -266,6 +284,47 @@ def main(argv: list[str] | None = None) -> int:
                 source_id=platform.sources[args.source],
                 dry_run=args.dry_run,
             )
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok") else 1
+        if args.cmd == "audit":
+            from regintel.validation.audit import apply_moves, audit_attachments, latest_audit
+
+            if args.audit_cmd == "attachments":
+                payload = audit_attachments(session, args.scope, dry_run=args.dry_run)
+            else:
+                if args.report:
+                    from pathlib import Path
+
+                    body = json.loads(Path(args.report).read_text(encoding="utf-8"))
+                elif args.scope:
+                    body = latest_audit(session, args.scope)
+                    if body is None:
+                        print(json.dumps({"ok": False, "reason": "no_audit", "scope": args.scope}))
+                        return 1
+                else:
+                    print(json.dumps({"ok": False, "reason": "need_scope_or_report"}))
+                    return 1
+                payload = apply_moves(session, body, dry_run=args.dry_run)
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok", True) else 1
+        if args.cmd == "coverage":
+            from regintel.validation.report import coverage_for_run
+
+            try:
+                payload = coverage_for_run(session, args.run, dry_run=args.dry_run)
+            except ValueError as exc:
+                print(json.dumps({"ok": False, "reason": str(exc)}))
+                return 1
+            print(json.dumps(payload, indent=2, default=str))
+            return 0
+        if args.cmd == "report":
+            from regintel.validation.report import report_run
+
+            try:
+                payload = report_run(session, args.run, dry_run=args.dry_run)
+            except ValueError as exc:
+                print(json.dumps({"ok": False, "reason": str(exc)}))
+                return 1
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
         from regintel.agents.runner import FixtureRunner
