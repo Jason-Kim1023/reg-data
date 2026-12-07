@@ -13,7 +13,7 @@ You load regulator data (records and every attachment) into Postgres, make the d
 
 ## Playbooks (`playbooks/`)
 
-Most are **TODO**, to be written in the consolidation PRs. Until a playbook exists, follow `docs/ARCHITECTURE.md` §6 and `docs/ENGINEERING.md` §2. FCC hosts, limits, and dated access notes are in `playbooks/sources/fcc.md` now. The long research note is frozen in `docs/history/fcc_source_research.md`.
+The playbooks are written. Start at `playbooks/README.md`. FCC hosts, limits, and dated access notes are in `playbooks/sources/fcc.md`. The long research note is frozen in `docs/history/fcc_source_research.md`. The live acceptance docket is MB Docket 26-302. CI uses fixtures.
 
 | Task | Playbook |
 |---|---|

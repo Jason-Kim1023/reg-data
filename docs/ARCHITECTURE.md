@@ -127,19 +127,19 @@ Playbooks are short markdown files (about a page each) that tell Grok what to do
 
 | File | Covers | Status |
 |---|---|---|
-| `playbooks/README.md` | Index and the playbook template | TODO |
-| `playbooks/onboard-source.md` | The master loop for any source: define, learn, collect, understand, check, report | TODO |
-| `playbooks/source-types/docket-comment-system.md` | Dockets with filings and attachments (ECFS) | TODO |
-| `playbooks/source-types/filing-portal.md` | JavaScript portals with applications and exhibits (ICFS) | TODO |
-| `playbooks/source-types/bulk-database.md` | Pipe or CSV bulk files (ULS) | TODO |
-| `playbooks/source-types/rest-api.md` | Paged JSON APIs with published limits | TODO |
-| `playbooks/steps/attachment-harvest.md` | Access ladder, ledger, download-time mapping | TODO |
-| `playbooks/steps/extraction.md` | Native, OCR, non-PDF, locators | TODO |
-| `playbooks/steps/validation-and-done.md` | Coverage, content audit, completion report | TODO |
-| `playbooks/steps/access-blocks.md` | CAPTCHA, login, 403: stop, record, report | TODO |
-| `playbooks/steps/repair-and-drift.md` | Drift, repair loop, when to park | TODO |
+| `playbooks/README.md` | Index and the playbook template | written |
+| `playbooks/onboard-source.md` | The master loop for any source: define, learn, collect, understand, check, report | written |
+| `playbooks/source-types/docket-comment-system.md` | Dockets with filings and attachments (ECFS) | written |
+| `playbooks/source-types/filing-portal.md` | JavaScript portals with applications and exhibits (ICFS) | written |
+| `playbooks/source-types/bulk-database.md` | Pipe or CSV bulk files (ULS) | written |
+| `playbooks/source-types/rest-api.md` | Paged JSON APIs with published limits | written |
+| `playbooks/steps/attachment-harvest.md` | Access ladder, ledger, download-time mapping | written |
+| `playbooks/steps/extract.md` | Native, OCR, non-PDF, locators | written. The planned name was `extraction.md`; the file that landed is `extract.md` |
+| `playbooks/steps/validation-and-done.md` | Coverage, content audit, completion report | written |
+| `playbooks/steps/access-blocks.md` | CAPTCHA, login, 403: stop, record, report | written |
+| `playbooks/steps/repair-and-drift.md` | Drift, repair loop, when to park | written |
 | `playbooks/sources/fcc.md` | FCC hosts, rate limits, Akamai behavior, per-network observations | written (facts). Long research is frozen in `docs/history/fcc_source_research.md` |
-| `playbooks/lessons-learned.md` | Dated lessons, newest first, each linking the fix | TODO (seed from 23-320) |
+| `playbooks/lessons-learned.md` | Dated lessons, newest first, each linking the fix | written |
 
 Each PR that creates or changes a tool writes the matching playbook section in the same PR.
 
@@ -233,9 +233,9 @@ Small PRs, each leaves tests green and deletes what it replaces. Docs PR (#7) an
 
 A fresh clone onboards a small ECFS docket end to end, with no help from outside the repo, on the headless VM (Playwright only; no desktop browser).
 
-**Setup.** New clone, empty Postgres, empty object store, the Grok CLI logged in. The docket is a **small ECFS docket, chosen at PR-9**. Local samples only contain 23-320 (52,679 filings) and a 10-filing Astranis query that spans many dockets, so no suitable complete small docket is in the checkout. Prefer roughly 50 filings or fewer, including a scanned PDF, a Word file, and the same attachment filed under two submissions.
+**Setup.** New clone, empty Postgres, empty object store, the Grok CLI logged in. The docket is **MB Docket 26-302** (Television Broadcasting Services Odessa, Texas). A public filing tracker listed 2 formal filings in November 2026, which is small enough to finish on the VM and is not a mass-comment proceeding. Confirm that total with the ECFS API before calling the live run complete. The checked-in samples are still 23-320, so CI does not download 26-302.
 
-**Run.** The only input is the prompt: *"Onboard ecfs docket `<number>`, full history."*
+**Run.** The only input is the prompt: *"Onboard ecfs docket 26-302, full history."*
 
 **Pass** requires all of:
 
@@ -254,7 +254,7 @@ Jason decided:
 
 1. **Worker Grok steps may call tools.** They may call an allow-listed set of `regintel` tools. They are not one-shot completions with tools denied. PR 7 does the runtime work (§6, §9).
 2. **No desktop browser.** The production target is a headless Linux VM. The access ladder is GET, then Playwright (headless, then headed under Xvfb), then stop, record a gap, and open `gate:fcc_access_request`. There is no hand-driven or computer-use download rung. The first VM step is a document-harvest re-test on a few 23-320 URLs (`registry.access_observation`, egress=`vm`). The 23-320 desktop harvest is history only. Detail is in §6.
-3. **Acceptance docket.** A small ECFS docket, chosen at PR-9 (§10).
+3. **Acceptance docket.** MB Docket 26-302, chosen while executing (§10). CI stays on fixtures.
 4. **Search is Postgres full-text.** The `search` tool starts as Postgres full-text over chunks, with page citations. Embeddings are deferred to a later PR.
 
 ### Adjustments while executing (2026-12-07)
@@ -266,3 +266,4 @@ Jason decided:
 9. **`pipelines.py` is the import path, not the implementation.** ULS, ECFS, ICFS, and the shared fetch/coverage helpers live in `uls_ingest.py`, `ecfs_ingest.py`, `icfs_ingest.py`, and `ingest_shared.py`. Callers keep `from regintel.runtime.pipelines import ...`.
 10. **Worker dispatch is a handler table.** `Worker.dispatch` maps a step name to one method. The methods stay on `Worker` because they close over that process's transport and browser.
 11. **Grok CLI flags were not re-checked against a binary.** `grok` is not installed in this environment. The allow-list is `ALLOWED_REGINTEL`. Web tools stay denied. `--max-turns` is 8 so a step can call a tool. A fake binary covers the argv.
+12. **Acceptance docket is MB 26-302.** A public filing tracker listed 2 formal filings in November 2026 for Television Broadcasting Services Odessa, Texas. That count was not re-queried from the ECFS API here. The live run confirms the source total. The extract playbook file is `playbooks/steps/extract.md`.

@@ -1,0 +1,20 @@
+# Playbooks
+
+Read `AGENTS.md` first, then the playbook for the task. A playbook names the `regintel` commands, how to tell a step worked, and when to stop. Source types have a playbook. A regulator has a facts file.
+
+| Task | Playbook |
+|---|---|
+| Any onboarding | `onboard-source.md` |
+| Docket with filings and attachments (ECFS) | `source-types/docket-comment-system.md` |
+| JavaScript filing portal (ICFS) | `source-types/filing-portal.md` |
+| Bulk database (ULS) | `source-types/bulk-database.md` |
+| Paged JSON API | `source-types/rest-api.md` |
+| Attachment download | `steps/attachment-harvest.md` |
+| Text, OCR, locators | `steps/extract.md` |
+| Audit, coverage, completion | `steps/validation-and-done.md` |
+| CAPTCHA, login, 403 | `steps/access-blocks.md` |
+| Drift and repair | `steps/repair-and-drift.md` |
+| FCC hosts and limits | `sources/fcc.md` |
+| Dated lessons | `lessons-learned.md` |
+
+Commands must exist. `regintel tools --json` is the list.
