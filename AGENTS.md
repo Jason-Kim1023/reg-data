@@ -42,7 +42,7 @@ Run `regintel tools --json` to list every command.
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |
 | `regintel ingest document` | exists. Pass the harvest item id; the URL on that row is the link. There is no separate `ingest records` command; `onboard` writes the records |
-| `regintel crawl portal` | exists for `icfs.sat`. Public UI only, 6/min and 10s. See `playbooks/source-types/filing-portal.md` |
+| `regintel crawl portal` | exists for any `browser_portal` spec. `--limit` caps the walk. Full history is `fetch.enumeration.strategy: follow_rendered_links`. Public UI only. See `playbooks/source-types/filing-portal.md` |
 | `regintel extract run`, `extract ocr`, `extract backfill-locators` | exists. See `playbooks/steps/extract.md` |
 | `regintel audit attachments`, `audit apply-moves` | exists. See `playbooks/steps/validation-and-done.md`. Quarantine never deletes |
 | `regintel coverage`, `report --run` | exists. `report` checks `definition_of_done` and writes one `workflow.completion` |
