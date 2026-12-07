@@ -14,6 +14,7 @@ A source spec under `specs/fcc/` and `policy/autonomy_policy.yaml`. Published li
 | `www.fcc.gov/ecfs/document` | Filer-upload attachments | `browser_download`: plain GET, then Playwright (headless, then headed under a private Xvfb). |
 | `docs.fcc.gov` | FCC-issued orders | Plain GET. In scope. |
 | `data.fcc.gov` | ULS bulk zips | Plain GET. No published rate limit, so no extra delay. |
+| `auctiondata.fcc.gov` | Public Reporting System results files | Plain GET. The zip link in the page nav returns HTML. The file is that path plus `/download`. No published rate limit. |
 | `fccprod.servicenowservices.com` | ICFS public portal | UI-equivalent crawl only. Do not craft widget filters, call the Table API, or use CSV/Excel export (those returned 401). |
 | `api-prod.fcc.gov` | ICFS exhibit bytes | Plain GET of the attachment URL the public page shows. |
 | `apps.fcc.gov`, `apps2.fcc.gov`, `fjallfoss.fcc.gov` | ELS | Parked. Scripted GET and headless Chrome were both 403. Leave it blocked. |
@@ -30,6 +31,19 @@ A source spec under `specs/fcc/` and `policy/autonomy_policy.yaml`. Published li
 - **2026-12-05, box egress.** `data.fcc.gov`, `publicapi.fcc.gov`, `docs.fcc.gov`, and `api-prod.fcc.gov` returned 200. `www.fcc.gov`, `apps.fcc.gov`, and the ELS hosts returned Akamai 403 to scripted clients.
 - **2026-12-06, box egress.** `www.fcc.gov/ecfs/document` returned 403 to plain GET, headless Playwright, and headed Playwright under Xvfb. No client was spoofed. A hand-driven desktop Chrome session was served; that session is history only, not a harvest mode.
 - A 403 on one network says nothing about another. Record each result in `registry.access_observation` with `egress` set to the network (`box`, `vm`). The first step on the production VM is a re-test of a few 23-320 attachment URLs for egress `vm`. If that is also 403, open `gate:fcc_access_request` and stop. Do not evade.
+
+## Auction results
+
+Auction 105 (3.5 GHz priority access licenses, closed 2020-08-25, AU Docket 19-244) is the completed auction. The source is the Public Reporting System results-by-license file: one row per license won, with bidder, FRN, county, and gross and net price. The spec is `specs/fcc/auction_results.spec.yaml`. It uses `tabular_file`. There is no auction code in the engine.
+
+The winning bidder is a Party (`fcc.frn`). The auction is a Proceeding (`fcc.auction`, and `fcc.docket` when `docket` is passed). The license is an Authorization. The county is a spectrum assignment. The closing date is an Event when `closed_on` is passed. Gross and net prices stay on the authorization's `attrs`. The file has no per-license frequency and no short-form application. This column map is the county layout. Do not point it at an auction whose file uses different headers.
+
+```
+regintel spec probe 'fcc.auction:auction=105'
+regintel onboard 'fcc.auction:auction=105,closed_on=2020-08-25,docket=19-244,band=3550-3650MHz'
+```
+
+`REGINTEL_HISTORY_MODE=sample` loads `fetch.limits.sample` rows (20). `full_history` reads the whole file. The checked-in fixture is three rows copied from the public zip: the first license (Alabama Power Company) and two Barbour County licenses won by AirFi, Inc. Live HTTP GETs `.../results_by_license.zip/download`.
 
 ## Stop conditions
 

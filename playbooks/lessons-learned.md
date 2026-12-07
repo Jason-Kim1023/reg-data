@@ -2,6 +2,7 @@
 
 Newest first. Each line is a rule that already has a home in a playbook.
 
+- **2026-12-07.** The PRS navigation link for a results zip returns the HTML shell. The file GET is that path plus `/download`. Do not POST the download form. See `sources/fcc.md`.
 - **2026-12-07.** OCR is Tesseract, not `ocrmypdf`. See `steps/extract.md`.
 - **2026-12-07.** The harvest ledger is migration `0004_harvest_item` because `0003` already shipped. See `steps/attachment-harvest.md`.
 - **2026-12-07.** Rows and files loaded before the harvest ledger come in through `regintel import`, driven by the spec. An empty capture is a gap. `regintel coverage` with no `--run` is the completeness list. See `steps/import-existing.md`.

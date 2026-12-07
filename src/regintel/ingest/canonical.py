@@ -242,11 +242,22 @@ def add_identifier(
     )
 
 
+def _same_payload(stored, incoming) -> bool:
+    """True when two jsonb payloads are the same object."""
+
+    def norm(value):
+        if isinstance(value, str):
+            value = json.loads(value) if value else {}
+        return value or {}
+
+    return norm(stored) == norm(incoming)
+
+
 def current_authorization(session: Session, entity_id: UUID):
     return first(
         session,
         """
-        SELECT version_id, status, source_status, valid_from, valid_to, recorded_at
+        SELECT version_id, status, source_status, valid_from, valid_to, recorded_at, attrs
           FROM canonical.authorization_v
          WHERE entity_id = :entity AND superseded_at IS NULL
         """,
@@ -315,9 +326,10 @@ def write_authorization(
         )
     current = current_authorization(session, entity_id)
     if current and current["status"] == status and current["source_status"] == source_status:
-        if (current["valid_to"] is None and valid_to is None) or (
+        same_end = (current["valid_to"] is None and valid_to is None) or (
             current["valid_to"] is not None and valid_to is not None and current["valid_to"] == valid_to
-        ):
+        )
+        if same_end and _same_payload(current.get("attrs"), attrs):
             return current["version_id"]
     if current:
         exec_(

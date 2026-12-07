@@ -8,6 +8,7 @@ Read `AGENTS.md` first, then the playbook for the task. A playbook names the `re
 | Docket with filings and attachments (ECFS) | `source-types/docket-comment-system.md` |
 | JavaScript filing portal (ICFS) | `source-types/filing-portal.md` |
 | Bulk database (ULS) | `source-types/bulk-database.md` |
+| Header-row CSV or zip | `source-types/tabular-file.md` |
 | Paged JSON API | `source-types/rest-api.md` |
 | Attachment download | `steps/attachment-harvest.md` |
 | Already-fetched files and existing rows | `steps/import-existing.md` |

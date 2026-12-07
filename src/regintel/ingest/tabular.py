@@ -1,0 +1,691 @@
+"""Load a header-row table into the shared concepts named by the spec.
+
+The engine does not know which source the file came from. Columns, identifiers,
+and relationships are the spec's mapping. A zip is opened only when the body
+is a zip; an HTML page at the file URL is a gap, not a table.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import re
+import zipfile
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from regintel.config import Settings
+from regintel.connectors.targets import substitute
+from regintel.db import exec_
+from regintel.fetch.http import FetchResponse
+from regintel.fetch.ledger import plan_item
+from regintel.fetch.store import store_for
+from regintel.ingest.canonical import (
+    add_identifier,
+    ensure_entity,
+    ensure_raw_object,
+    find_by_identifier,
+    insert_provenance,
+    insert_source_record_ex,
+    link_relationship,
+    normalize_name,
+    write_asset,
+    write_authorization,
+    write_event,
+    write_filing,
+    write_party,
+    write_proceeding,
+    write_spectrum,
+)
+from regintel.runtime.ingest_shared import _finish_ingest, _ingest_run, log_fetch, write_coverage
+from regintel.runtime.platform import PlatformIds
+from regintel.workflow.engine import ensure_checkpoint, save_checkpoint
+
+_TOKEN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+_DEFAULT_FROM = datetime(1970, 1, 1, tzinfo=UTC)
+
+_PARTY_KINDS = {"person", "organization", "government_body", "unknown"}
+_AUTH_SUBTYPES = {
+    "license",
+    "special_temporary_authority",
+    "registration",
+    "lease",
+    "permit",
+    "grant",
+    "other",
+}
+_FILING_KINDS = {
+    "application",
+    "comment",
+    "reply",
+    "ex_parte",
+    "pleading",
+    "letter",
+    "notice",
+    "order",
+    "other",
+}
+_ASSET_KINDS = {
+    "radio_station",
+    "fixed_link",
+    "earth_station",
+    "space_station",
+    "submarine_cable",
+    "experiment",
+    "other",
+}
+_DATE_FIELDS = {"valid_from", "valid_to", "opened_at", "occurred_at", "received_at", "disseminated_at"}
+_FLOAT_FIELDS = {"freq_low_hz", "freq_high_hz"}
+_PARTY_FIELDS = {"display_name", "name", "party_kind"}
+_AUTH_FIELDS = {"subtype", "service", "status", "source_status", "valid_from", "valid_to"}
+_PROCEEDING_FIELDS = {"title", "status", "opened_at", "valid_from"}
+_FILING_FIELDS = {"filing_kind", "status", "received_at", "disseminated_at", "valid_from"}
+_EVENT_FIELDS = {"event_kind", "occurred_at", "description", "valid_from"}
+_SPECTRUM_FIELDS = {"freq_low_hz", "freq_high_hz", "valid_from"}
+_ASSET_FIELDS = {"asset_kind", "name", "valid_from"}
+
+
+def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict:
+    """Parse one CSV, or the first matching member of a zip. HTML is not a table."""
+    media = (content_type or "").split(";")[0].strip().lower()
+    if not body:
+        return {"ok": False, "rows": [], "reason": "empty_body", "content_type": media, "reported": 0}
+    if "html" in media or _looks_like_html(body):
+        return {"ok": False, "rows": [], "reason": "unexpected_media", "content_type": media or "text/html", "reported": 0}
+    member = None
+    payload = body
+    archive = _archive(spec)
+    if archive == "zip" or body[:2] == b"PK":
+        try:
+            payload, member = _zip_member(body, spec)
+        except (zipfile.BadZipFile, ValueError) as exc:
+            return {"ok": False, "rows": [], "reason": "bad_archive", "content_type": media, "reported": 0, "detail": str(exc)}
+        if _looks_like_html(payload):
+            return {"ok": False, "rows": [], "reason": "unexpected_media", "content_type": media, "reported": 0, "member": member}
+    try:
+        rows = _csv_rows(payload, spec)
+    except csv.Error as exc:
+        return {"ok": False, "rows": [], "reason": "parse_error", "content_type": media, "reported": 0, "detail": str(exc)}
+    return {
+        "ok": True,
+        "rows": rows,
+        "reason": None,
+        "content_type": media or "text/csv",
+        "reported": len(rows),
+        "member": member,
+    }
+
+
+def ingest_tabular(
+    session: Session,
+    settings: Settings,
+    platform: PlatformIds,
+    spec: dict,
+    run_id: UUID,
+    *,
+    limit: int | None = None,
+    transport=None,
+) -> dict:
+    """Store the spec's table and map each row onto the shared concepts."""
+    source_key = spec["source"]["key"]
+    scope_key = spec["scope"]["key"]
+    source_id = platform.sources[source_key]
+    params = {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
+    loaded = load_table(spec, settings, transport=transport)
+    version_id = platform.versions[scope_key]
+    ingest_id = _ingest_run(session, version_id, run_id)
+    gaps: list[dict] = []
+    if not loaded["ok"]:
+        gaps.append({"what": "table", "why": loaded.get("reason"), "detail": loaded.get("detail")})
+        _record_run(session, settings, run_id, source_id, scope_key, loaded, 0, gaps)
+        _finish_ingest(session, ingest_id, {"records": 0, "reason": loaded.get("reason")})
+        return {"ok": False, "records": 0, "reported": 0, "reason": loaded.get("reason"), "gaps": gaps}
+
+    body = loaded["body"]
+    digest, uri = store_for(settings).put(body, loaded.get("content_type") or "text/csv")
+    ensure_raw_object(session, digest, uri, len(body), loaded.get("content_type") or "text/csv")
+    log_fetch(
+        session,
+        source_id=source_id,
+        url=loaded["url"],
+        method="GET",
+        fetch_mode="http",
+        fetched_at=datetime.now(UTC),
+        sha=digest,
+        from_cache=not settings.live_http,
+        http_status=int(loaded.get("http_status") or 200),
+        byte_size=len(body),
+    )
+    cap = _cap(spec, settings, limit)
+    mapping = spec.get("mapping") or {}
+    natural = mapping.get("natural_key") or "{row}"
+    record_type = mapping.get("record_type") or ((spec.get("records") or [{}])[0].get("name") or "row")
+    file_ids: dict[str, UUID] = {}
+    walked = 0
+    planned = 0
+    for index, row in enumerate(loaded["rows"]):
+        if cap is not None and walked >= cap:
+            break
+        walked += 1
+        raw = json.dumps(row, sort_keys=True, ensure_ascii=False)
+        key = _fill(str(natural), row, params) or f"row:{index + 1}"
+        record_id, created = insert_source_record_ex(
+            session,
+            source_id=source_id,
+            ingest_run_id=ingest_id,
+            raw_sha=digest,
+            locator={"url": loaded["url"], "row": index + 1, "member": loaded.get("member")},
+            record_type=record_type,
+            natural_key=key,
+            raw=raw,
+        )
+        if not created:
+            continue
+        provenance_id = insert_provenance(
+            session,
+            source_id=source_id,
+            source_record_id=record_id,
+            method="template_tabular",
+            source_identifier=key,
+            integration_version_id=version_id,
+        )
+        row_ids = _write_entities(
+            session,
+            spec,
+            row,
+            params,
+            provenance_id,
+            file_ids,
+            first_row=not file_ids,
+        )
+        planned += _plan_attachments(session, spec, scope_key, row, record_id, key)
+        _write_relationships(session, spec, row, params, provenance_id, {**file_ids, **row_ids})
+    _record_run(session, settings, run_id, source_id, scope_key, loaded, walked, gaps, capped=cap is not None and walked < loaded["reported"])
+    _finish_ingest(session, ingest_id, {"records": walked, "reported": loaded["reported"], "attachments_planned": planned})
+    return {
+        "ok": True,
+        "records": walked,
+        "reported": loaded["reported"],
+        "attachments_planned": planned,
+        "capped": cap is not None and walked < int(loaded["reported"]),
+    }
+
+
+def load_table(spec: dict, settings: Settings, *, transport=None) -> dict:
+    """Read the fixture file, or GET the spec's first file when live HTTP is on."""
+    if settings.live_http:
+        return _load_live(spec, transport)
+    return _load_fixture(spec, settings)
+
+
+def _load_fixture(spec: dict, settings: Settings) -> dict:
+    rel = (spec.get("fixtures") or {}).get("file")
+    if not rel:
+        return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": ""}
+    path = settings.fixtures_dir / str(rel)
+    if not path.is_file():
+        return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": path.as_uri()}
+    body = path.read_bytes()
+    parsed = table_from_bytes(body, spec)
+    parsed["body"] = body
+    parsed["url"] = path.as_uri()
+    parsed["http_status"] = 200
+    return parsed
+
+
+def _load_live(spec: dict, transport) -> dict:
+    files = (spec.get("fetch") or {}).get("files") or []
+    if not files:
+        return {"ok": False, "rows": [], "reason": "missing_file_url", "reported": 0, "body": b"", "url": ""}
+    url = str(files[0]["url"])
+    response = _get(url, transport)
+    if response.status == 429:
+        return {
+            "ok": False,
+            "rows": [],
+            "reason": "rate_limited",
+            "reported": 0,
+            "body": response.body or b"",
+            "url": url,
+            "http_status": 429,
+            "retry_after": (response.headers or {}).get("Retry-After") or (response.headers or {}).get("retry-after"),
+        }
+    if response.status >= 400:
+        return {
+            "ok": False,
+            "rows": [],
+            "reason": "http_status",
+            "reported": 0,
+            "body": response.body or b"",
+            "url": url,
+            "http_status": response.status,
+        }
+    media = ""
+    headers = response.headers or {}
+    for key, value in headers.items():
+        if str(key).lower() == "content-type":
+            media = str(value)
+            break
+    parsed = table_from_bytes(response.body or b"", spec, content_type=media)
+    parsed["body"] = response.body or b""
+    parsed["url"] = url
+    parsed["http_status"] = response.status
+    return parsed
+
+
+def _get(url: str, transport) -> FetchResponse:
+    if transport is not None:
+        return transport(url)
+    import httpx
+
+    response = httpx.get(url, timeout=60.0, follow_redirects=True)
+    return FetchResponse(response.status_code, dict(response.headers), response.content, str(response.url))
+
+
+def _write_entities(session, spec, row, params, provenance_id, file_ids, *, first_row: bool) -> dict[str, UUID]:
+    written: dict[str, UUID] = {}
+    for entity in (spec.get("mapping") or {}).get("entities") or []:
+        concept = entity.get("concept")
+        origin = entity.get("from") or "row"
+        if origin == "file":
+            if not first_row:
+                continue
+            if concept in file_ids:
+                continue
+        elif entity.get("when") and not _resolve(str(entity["when"]), row, params):
+            continue
+        rules = _rules(entity, row, params)
+        entity_id = _entity_for(session, entity, rules, params, row, provenance_id)
+        if entity_id is None:
+            continue
+        _write_concept(session, concept, entity, rules, entity_id, provenance_id)
+        if origin == "file":
+            file_ids[concept] = entity_id
+        else:
+            written[concept] = entity_id
+    return written
+
+
+def _write_concept(session, concept, entity, rules, entity_id, provenance_id) -> None:
+    valid_from = rules.get("valid_from") or _DEFAULT_FROM
+    attrs = rules["attrs"]
+    if concept == "Party":
+        name = rules.get("display_name") or rules.get("name") or ""
+        if not name:
+            return
+        kind = rules.get("party_kind") or "organization"
+        if kind not in _PARTY_KINDS:
+            attrs = {**attrs, "source_party_kind": kind}
+            kind = "unknown"
+        write_party(
+            session,
+            entity_id=entity_id,
+            party_kind=kind,
+            display_name=name,
+            normalized_name=normalize_name(name),
+            provenance_id=provenance_id,
+            valid_from=valid_from,
+            attrs=attrs,
+        )
+        return
+    if concept == "Authorization":
+        subtype = entity.get("subtype") or rules.get("subtype") or "license"
+        if subtype not in _AUTH_SUBTYPES:
+            attrs = {**attrs, "source_subtype": subtype}
+            subtype = "other"
+        write_authorization(
+            session,
+            entity_id=entity_id,
+            subtype=subtype,
+            service=rules.get("service") or "",
+            status=rules.get("status") or "granted",
+            source_status=rules.get("source_status") or rules.get("status") or "granted",
+            valid_from=valid_from,
+            valid_to=rules.get("valid_to"),
+            provenance_id=provenance_id,
+            attrs=attrs,
+        )
+        return
+    if concept == "Proceeding":
+        title = rules.get("title") or ""
+        if not title:
+            return
+        write_proceeding(
+            session,
+            entity_id=entity_id,
+            title=title,
+            provenance_id=provenance_id,
+            valid_from=valid_from,
+            opened_at=rules.get("opened_at"),
+            status=rules.get("status"),
+            attrs=attrs,
+        )
+        return
+    if concept == "Filing":
+        kind = rules.get("filing_kind") or "application"
+        if kind not in _FILING_KINDS:
+            attrs = {**attrs, "source_filing_kind": kind}
+            kind = "other"
+        write_filing(
+            session,
+            entity_id=entity_id,
+            filing_kind=kind,
+            provenance_id=provenance_id,
+            valid_from=valid_from,
+            received_at=rules.get("received_at"),
+            disseminated_at=rules.get("disseminated_at"),
+            status=rules.get("status"),
+            attrs=attrs,
+        )
+        return
+    if concept == "Event":
+        occurred = rules.get("occurred_at") or valid_from
+        write_event(
+            session,
+            entity_id=entity_id,
+            event_kind=rules.get("event_kind") or "notice",
+            occurred_at=occurred,
+            provenance_id=provenance_id,
+            description=rules.get("description"),
+            attrs=attrs,
+        )
+        return
+    if concept == "SpectrumAssignment":
+        write_spectrum(
+            session,
+            entity_id=entity_id,
+            provenance_id=provenance_id,
+            valid_from=valid_from,
+            freq_low_hz=rules.get("freq_low_hz"),
+            freq_high_hz=rules.get("freq_high_hz"),
+            attrs=attrs,
+        )
+        return
+    if concept == "Asset":
+        kind = rules.get("asset_kind") or "other"
+        if kind not in _ASSET_KINDS:
+            attrs = {**attrs, "source_asset_kind": kind}
+            kind = "other"
+        write_asset(
+            session,
+            entity_id=entity_id,
+            asset_kind=kind,
+            name=rules.get("name"),
+            provenance_id=provenance_id,
+            valid_from=valid_from,
+            attrs=attrs,
+        )
+
+
+def _entity_for(session, entity, rules, params, row, provenance_id) -> UUID | None:
+    valid_from = rules.get("valid_from") or _DEFAULT_FROM
+    for item in entity.get("identifiers") or []:
+        value = _identifier_value(item, row, params)
+        scheme = item.get("scheme")
+        if not value or not scheme:
+            continue
+        found = find_by_identifier(session, str(scheme), value)
+        if found:
+            return found
+    created = ensure_entity(session, str(entity["concept"]))
+    for item in entity.get("identifiers") or []:
+        value = _identifier_value(item, row, params)
+        scheme = item.get("scheme")
+        if value and scheme:
+            add_identifier(session, created, str(scheme), value, provenance_id, valid_from)
+    if not (entity.get("identifiers") or []):
+        return created
+    if any(_identifier_value(item, row, params) for item in entity.get("identifiers") or []):
+        return created
+    return None
+
+
+def _identifier_value(item: dict, row: dict, params: dict) -> str:
+    if item.get("column"):
+        return _resolve(str(item["column"]), row, params)
+    if item.get("param"):
+        return str(params.get(str(item["param"]), "")).strip()
+    if item.get("field"):
+        return _resolve(str(item["field"]), row, params)
+    if item.get("value"):
+        return _resolve(str(item["value"]), row, params)
+    return ""
+
+
+def _rules(entity: dict, row: dict, params: dict) -> dict:
+    known = {
+        "Party": _PARTY_FIELDS,
+        "Authorization": _AUTH_FIELDS,
+        "Proceeding": _PROCEEDING_FIELDS,
+        "Filing": _FILING_FIELDS,
+        "Event": _EVENT_FIELDS,
+        "SpectrumAssignment": _SPECTRUM_FIELDS,
+        "Asset": _ASSET_FIELDS,
+    }.get(entity.get("concept"), set())
+    fields: dict = {}
+    attrs: dict = {}
+    for key, raw in (entity.get("rules") or {}).items():
+        value = _resolve(str(raw), row, params)
+        if key in _DATE_FIELDS:
+            parsed = _as_datetime(value)
+            if parsed is None:
+                if value:
+                    attrs[key] = value
+                continue
+            value = parsed
+        elif key in _FLOAT_FIELDS:
+            value = _as_float(value)
+        if key in known:
+            fields[key] = value
+        elif value != "":
+            attrs[key] = value
+    fields["attrs"] = attrs
+    return fields
+
+
+def _write_relationships(session, spec, row, params, provenance_id, ids: dict[str, UUID]) -> None:
+    valid_from = _DEFAULT_FROM
+    for link in (spec.get("mapping") or {}).get("relationships") or []:
+        if link.get("when") and not _resolve(str(link["when"]), row, params):
+            continue
+        left = ids.get(str(link.get("from")))
+        right = ids.get(str(link.get("to")))
+        if left is None or right is None:
+            continue
+        link_relationship(
+            session,
+            rel_type=str(link["type"]),
+            from_id=left,
+            to_id=right,
+            provenance_id=provenance_id,
+            valid_from=valid_from,
+        )
+
+
+def _plan_attachments(session, spec, scope_key, row, record_id, natural_key) -> int:
+    columns = ((spec.get("fetch") or {}).get("parse") or {}).get("attachment_columns") or []
+    planned = 0
+    for column in columns:
+        url = str(row.get(column) or "").strip()
+        if not url.startswith("http"):
+            continue
+        plan_item(
+            session,
+            scope_key=scope_key,
+            url=url,
+            filing_ref=natural_key,
+            parent_record_id=record_id,
+        )
+        planned += 1
+    return planned
+
+
+def _record_run(session, settings, run_id, source_id, scope_key, loaded, walked, gaps, capped: bool = False) -> None:
+    mode = settings.history_mode if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"} else "sample"
+    checkpoint = ensure_checkpoint(
+        session,
+        run_id=run_id,
+        source_id=source_id,
+        scope_key=scope_key,
+        mode=mode,
+        sample_limit=loaded.get("reported"),
+    )
+    save_checkpoint(
+        session,
+        checkpoint,
+        cursor={"url": loaded.get("url"), "reason": loaded.get("reason")},
+        records_done=walked,
+        status="capped" if capped else "completed",
+        last_natural_key=None,
+    )
+    write_coverage(
+        session,
+        run_id=run_id,
+        source_id=source_id,
+        scope_key=scope_key,
+        history_mode=mode,
+        summary={"records_loaded": walked, "records_reported": loaded.get("reported") or 0},
+        gaps=gaps,
+    )
+    exec_(
+        session,
+        """
+        UPDATE workflow.workflow_run
+           SET context = COALESCE(context, '{}'::jsonb) || CAST(:extra AS jsonb),
+               updated_at = now()
+         WHERE run_id = :id
+        """,
+        id=run_id,
+        extra=json.dumps(
+            {
+                "source_reported": loaded.get("reported") or 0,
+                "records_loaded": walked,
+                "capped": capped,
+            }
+        ),
+    )
+
+
+def _cap(spec: dict, settings: Settings, limit: int | None) -> int | None:
+    if limit is not None:
+        return limit
+    if settings.history_mode == "full_history":
+        full = ((spec.get("fetch") or {}).get("limits") or {}).get("full")
+        return int(full) if full is not None else None
+    sample = ((spec.get("fetch") or {}).get("limits") or {}).get("sample")
+    return int(sample) if sample is not None else None
+
+
+def _archive(spec: dict) -> str:
+    files = (spec.get("fetch") or {}).get("files") or []
+    if not files:
+        return "none"
+    return str(files[0].get("archive") or "none")
+
+
+def _zip_member(body: bytes, spec: dict) -> tuple[bytes, str]:
+    files = (spec.get("fetch") or {}).get("files") or []
+    pattern = str(files[0].get("member_pattern") or "") if files else ""
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        names = [name for name in archive.namelist() if not name.endswith("/")]
+        if pattern:
+            names = [name for name in names if re.search(pattern, name)]
+        if not names:
+            raise ValueError("no member matched")
+        return archive.read(names[0]), names[0]
+
+
+def _csv_rows(body: bytes, spec: dict) -> list[dict]:
+    parse = (spec.get("fetch") or {}).get("parse") or {}
+    text = body.decode(parse.get("encoding") or "utf-8-sig")
+    delimiter = parse.get("delimiter") or ","
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    rows = []
+    for raw in reader:
+        rows.append({str(key): (value or "").strip() for key, value in raw.items() if key})
+    return rows
+
+
+def _looks_like_html(body: bytes) -> bool:
+    head = body.lstrip()[:32].lower()
+    return head.startswith(b"<!doctype") or head.startswith(b"<html") or head.startswith(b"<head")
+
+
+def _resolve(token: str, row: dict, params: dict) -> str:
+    text = token.strip()
+    if len(text) >= 2 and text[0] == "'" and text[-1] == "'":
+        return text[1:-1]
+    if "{" in text:
+        return _fill(text, row, params)
+    if text in row:
+        return str(row[text]).strip()
+    if text in params:
+        return str(params[text]).strip()
+    return text
+
+
+def _fill(template: str, row: dict, params: dict) -> str:
+    def repl(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name in row and str(row[name]).strip():
+            return str(row[name]).strip()
+        if name in params:
+            return str(params[name]).strip()
+        return ""
+
+    return _TOKEN.sub(repl, template).strip()
+
+
+def _as_datetime(value: str):
+    if not value:
+        return None
+    text = value.strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        try:
+            parsed = datetime.strptime(text[:10], "%Y-%m-%d")
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+def _as_float(value: str):
+    if value is None or str(value).strip() == "":
+        return None
+    try:
+        return float(str(value).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _params_on(spec: dict) -> dict[str, str]:
+    return {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
+
+
+def probe_table(spec: dict, settings: Settings, *, live: bool) -> dict:
+    """One sample of a tabular spec: fixture rows, or one GET of the declared file."""
+    if live:
+        loaded = _load_live(substitute(spec, _params_on(spec)), None)
+    else:
+        loaded = _load_fixture(spec, settings)
+    fields: list[str] = []
+    if loaded.get("rows"):
+        fields = sorted(loaded["rows"][0].keys())
+    return {
+        "ok": bool(loaded.get("ok")),
+        "live": live,
+        "source": spec["source"]["key"],
+        "scope": spec["scope"]["key"],
+        "reported_total": loaded.get("reported"),
+        "field_names": fields,
+        "reason": loaded.get("reason"),
+        "http_status": loaded.get("http_status"),
+        "content_type": loaded.get("content_type"),
+        "retry_after": loaded.get("retry_after"),
+    }

@@ -1,0 +1,139 @@
+# FCC Public Reporting System, results by license (county layout).
+# Auction 105 (3.5 GHz / CBRS priority access) is the completed auction this file was checked against.
+# The engine change that reads a header-row zip is the tabular_file template. This file is the source.
+spec_format_version: "1.0"
+status: active
+source:
+  key: fcc.auction
+  name: "FCC Public Reporting System"
+  source_type: registry
+  authority: FCC
+  sub_authority: OEA
+  jurisdiction: US
+parameters:
+  auction:
+    description: "FCC auction number. The public file URL is .../auction{auction}/..."
+    required: true
+    pattern: "^[0-9]{2,3}$"
+  closed_on:
+    description: "ISO date the auction closed, from the closing public notice. Optional."
+    required: false
+  docket:
+    description: "AU docket, when the closing public notice names one. Optional."
+    required: false
+  band:
+    description: "Band label from the public notice, stored on the proceeding. Not a per-license frequency."
+    required: false
+fixtures:
+  file: "auctions/auction105_results_by_license.zip"
+scope:
+  key: "auction.{auction}"
+  description: "Winning licenses from the Public Reporting System results-by-license file (county layout)."
+documentation:
+  - {title: "Auction 105 closing public notice DA 20-1009", url: "https://docs.fcc.gov/public/attachments/DA-20-1009A1.pdf", kind: notice}
+  - {title: "Auction 105 Public Reporting System", url: "https://auctiondata.fcc.gov/public/projects/auction105", kind: help_page}
+  - {title: "Results by license (zip download)", url: "https://auctiondata.fcc.gov/public/projects/auction105/static_files/results_by_license.zip/download", kind: other}
+access:
+  kind: bulk_file
+  base_url: "https://auctiondata.fcc.gov/public/projects/"
+  is_official_feed: true
+  auth: none
+  allowed_methods: [GET, HEAD]
+  egress_allowlist: [auctiondata.fcc.gov, docs.fcc.gov]
+  barrier_policy: stop_and_flag
+  robots: allow
+  observed_barriers:
+    - {host: auctiondata.fcc.gov, status: 200, egress: vm, observed_at: "2026-12-07T05:54:00Z", note: "GET of results_by_license.zip/download returned application/zip (153KB, member results_by_license.csv, 20625 data rows). GET of the same path without /download returned the HTML shell."}
+fetch:
+  template: tabular_file
+  mode: http
+  files:
+    - role: full
+      url: "https://auctiondata.fcc.gov/public/projects/auction{auction}/static_files/results_by_license.zip/download"
+      archive: zip
+      member_pattern: "results_by_license\\.csv"
+  parse:
+    format: csv
+  limits: {sample: 20, full: null}
+  politeness:
+    max_requests_per_min: 30
+    max_concurrency: 1
+    min_delay_ms: 0
+    cache_ttl_seconds: 86400
+    respect_robots: true
+    user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"
+update:
+  style: full_snapshot
+  cadence: "after the closing public notice; the file is the final results"
+  upsert_key: [license]
+records:
+  - name: result
+    grain: one winning license
+    key: [license]
+    fields:
+      - {name: auction_id, type: string, path: auction_id}
+      - {name: license, type: string, path: license}
+      - {name: county, type: string, path: county}
+      - {name: county_name, type: string, path: county_name}
+      - {name: bidder, type: string, path: bidder}
+      - {name: frn, type: string, path: frn}
+      - {name: bidding_credit_type, type: string, path: bidding_credit_type}
+      - {name: bidding_credit, type: string, path: bidding_credit}
+      - {name: gross_license_price, type: integer, path: gross_license_price}
+      - {name: net_license_price, type: integer, path: net_license_price}
+      - {name: effective_bidding_credit, type: decimal, path: effective_bidding_credit}
+mapping:
+  ontology_version: "1.0.0"
+  natural_key: "{license}"
+  record_type: result
+  entities:
+    - from: file
+      concept: Proceeding
+      identifiers:
+        - {param: auction, scheme: fcc.auction}
+        - {param: docket, scheme: fcc.docket}
+      rules:
+        title: "Auction {auction}"
+        status: "'closed'"
+        band: "{band}"
+    - from: file
+      concept: Event
+      rules:
+        event_kind: "'notice'"
+        occurred_at: "{closed_on}"
+        description: "Auction {auction} results by license"
+    - from: row
+      concept: Party
+      identifiers: [{column: frn, scheme: fcc.frn}]
+      rules: {display_name: bidder, party_kind: "'organization'"}
+    - from: row
+      concept: Authorization
+      subtype: license
+      identifiers: [{column: license, scheme: fcc.license}]
+      rules:
+        status: "'granted'"
+        service: "'priority_access'"
+        gross_license_price: gross_license_price
+        net_license_price: net_license_price
+        bidding_credit_type: bidding_credit_type
+        bidding_credit: bidding_credit
+        effective_bidding_credit: effective_bidding_credit
+        county: county
+        county_name: county_name
+    - from: row
+      concept: SpectrumAssignment
+      identifiers: [{column: license, scheme: fcc.spectrum}]
+      rules: {county: county, county_name: county_name}
+  relationships:
+    - {type: holds, from: Party, to: Authorization}
+    - {type: assigned_spectrum, from: Authorization, to: SpectrumAssignment}
+    - {type: resulted_in, from: Event, to: Authorization}
+provenance:
+  locator: {member: "results_by_license.csv", license: "{license}"}
+  timestamps: {source_published_at: "{closed_on}", legal_effective_at: null}
+  document_capture: none
+uncertainties:
+  - {statement: "The path advertised in the PRS navigation (results_by_license.zip) returns the HTML shell to a plain GET. The file bytes are the same path with /download appended. Observed 2026-12-07 from this VM. Do not POST the page's download form.", basis: observed, confidence: 0.95}
+  - {statement: "This column map is the county results-by-license layout (license, county, bidder, FRN, prices). Auction 110's results_by_license file uses PEA and block columns. Do not point this spec at that file.", basis: observed, confidence: 0.9}
+  - {statement: "Short-form applications are not in the results-by-license file. The winning bidder is a Party, the license is an Authorization, and the gross and net prices are authorization attrs. A separate Bid concept is not required for this file.", basis: documented, confidence: 0.8}
+  - {statement: "The file does not give a frequency range per license. The band label, when passed as the band parameter, is stored on the proceeding. It is not copied onto each license as a frequency.", basis: observed, confidence: 0.9}
