@@ -367,3 +367,74 @@ def test_probe_records_a_successful_get(db, monkeypatch):
     assert row.obtained_via == "http"
     assert row.http_status == 200
     assert row.note == "ok"
+
+
+def test_a_failed_access_run_closes_and_a_plain_failure_stays(db):
+    from regintel.runtime.import_existing import _complete_blocked_onboards
+    from regintel.runtime.ingest_shared import write_coverage
+    from regintel.runtime.platform import seed_platform
+    from regintel.workflow.engine import create_request, create_run, set_run
+
+    platform = seed_platform(db)
+    source = platform.sources["ofcom.spectrum_auction"]
+    scope = "ofcom.auction.700mhz-2021"
+
+    def open_run(key: str, status: str, state: str):
+        request_id = create_request(
+            db,
+            target_ref=f"ofcom.spectrum_auction/{scope}",
+            idempotency_key=f"req:{key}",
+            history_mode="full_history",
+            requested_by="test",
+        )
+        run_id = create_run(
+            db,
+            request_id=request_id,
+            source_id=source,
+            scope_key=scope,
+            idempotency_key=f"run:{key}",
+        )
+        set_run(db, run_id, state=state, status=status)
+        return run_id
+
+    access = open_run("access", "failed", "FAILED")
+    write_coverage(
+        db,
+        run_id=access,
+        source_id=source,
+        scope_key=scope,
+        history_mode="full_history",
+        summary={},
+        gaps=[{"what": "notice", "why": "captcha"}],
+    )
+    plain = open_run("plain", "failed", "FAILED")
+    write_coverage(
+        db,
+        run_id=plain,
+        source_id=source,
+        scope_key=scope,
+        history_mode="full_history",
+        summary={},
+        gaps=[{"what": "notice", "why": "parser"}],
+    )
+    open_run("observed", "failed", "BLOCKED_NEEDS_HUMAN")
+    db.execute(
+        text(
+            """
+            INSERT INTO registry.access_observation (source_id, host, url, egress, http_status, outcome, note)
+            VALUES (:source, 'www.ofcom.org.uk', 'https://example.test/notice', 'box', 403, 'captcha', 'challenge')
+            """
+        ),
+        {"source": source},
+    )
+    assert _complete_blocked_onboards(db, scope) == 2
+    rows = {
+        row.idempotency_key: row.status
+        for row in db.execute(
+            text("SELECT idempotency_key, status FROM workflow.workflow_run WHERE scope_key = :scope"),
+            {"scope": scope},
+        )
+    }
+    assert rows["run:access"] == "completed"
+    assert rows["run:plain"] == "failed"
+    assert rows["run:observed"] == "completed"

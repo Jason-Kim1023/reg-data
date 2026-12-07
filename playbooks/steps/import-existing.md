@@ -30,7 +30,7 @@ A directory that still has `applications/<file-number>/page.html` is read too. A
 
 Run either command again. Mapped natural keys and harvest URLs already stored are `skipped`, not `linked` a second time. A skipped record still contributes its exhibit URLs, so files that arrived after the record was mapped are stored on that re-run. A zip, an Access database, or other binary the platform cannot read is `unsupported_format`. The type is sniffed from the bytes, so a zip saved as `.pdf` is not retried. A legacy `.doc` stays `no_extractor` until LibreOffice can read it.
 
-A `missing_url` harvest row is closed when a stored file has the same filename. The gap stays in the ledger with status `stored`. Re-run the import after the files are in the database:
+A `missing_url` harvest row is closed when a stored file has the same filename, or the same identifier: the tail after `__` in `SAT-...__<id>.pdf`, or a 32-character hex id in that name, matches the stored URL's last segment. The gap stays in the ledger with status `stored`. Re-run the import after the files are in the database:
 
 ```bash
 regintel import 'fcc.icfs:service=sat' --from-database

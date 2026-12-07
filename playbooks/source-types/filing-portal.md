@@ -21,7 +21,7 @@ The spec declares `fetch.enumeration.strategy`. `rendered_lists` opens the publi
 regintel crawl portal --spec icfs.sat --recapture /tmp/icfs-recapture.txt
 ```
 
-The lines are the file numbers, not a source name. `REGINTEL_LIVE_HTTP=1` is required for the live crawl.
+The lines are the file numbers, not a source name. `REGINTEL_LIVE_HTTP=1` is required for the live crawl. When the recaptured page names the applicant, the `applicant_missing` harvest row for that filing is closed and the coverage gap that said the applicant was missing is superseded.
 
 Filings that already have a raw row and no applicant are the list. Write that result to the file, one number per line:
 
