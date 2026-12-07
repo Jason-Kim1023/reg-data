@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -14,7 +15,7 @@ from regintel.connectors.icfs_page import (
     received_from_file_number,
 )
 from regintel.connectors.parties import classify_party
-from regintel.db import exec_, first
+from regintel.db import all_, exec_, first
 from regintel.extract.persist import store_pdf
 from regintel.fetch.guard import (
     EgressDenied,
@@ -132,6 +133,14 @@ def map_icfs_capture(session, *, platform, spec, ingest_id, parsed, raw, store=N
                 sha=raw_sha,
                 id=int(existing["source_record_id"]),
             )
+        _close_applicant_gaps(
+            session,
+            source_id=source_id,
+            scope_key=str(spec["scope"]["key"]),
+            file_number=file_number,
+            url=str((parsed or {}).get("url") or ""),
+            record_id=int(existing["source_record_id"]),
+        )
         return {
             "record_id": int(existing["source_record_id"]),
             "mapped": False,
@@ -216,7 +225,77 @@ def map_icfs_capture(session, *, platform, spec, ingest_id, parsed, raw, store=N
         provenance_id=prov,
         valid_from=received,
     )
+    _close_applicant_gaps(
+        session,
+        source_id=source_id,
+        scope_key=str(spec["scope"]["key"]),
+        file_number=file_number,
+        url=str((parsed or {}).get("url") or ""),
+        record_id=record_id,
+    )
     return {"record_id": record_id, "mapped": True, "skipped": False, "gap": None}
+
+
+def _close_applicant_gaps(
+    session, *, source_id, scope_key: str, file_number: str, url: str, record_id: int
+) -> None:
+    """A later capture that names the applicant closes the gap that said it was missing."""
+    exec_(
+        session,
+        """
+        UPDATE workflow.harvest_item
+           SET status = 'stored', gap_reason = NULL, observed_at = now()
+         WHERE scope_key = :scope
+           AND status = 'gap'
+           AND gap_reason = 'applicant_missing'
+           AND (
+                parent_record_id = :record
+                OR source_url = :url
+                OR (:number <> '' AND position(:number in source_url) > 0)
+           )
+        """,
+        scope=scope_key,
+        record=record_id,
+        url=url,
+        number=file_number,
+    )
+    reports = all_(
+        session,
+        """
+        SELECT coverage_report_id, gaps
+          FROM quality.coverage_report
+         WHERE source_id = :source AND scope_key = :scope
+        """,
+        source=source_id,
+        scope=scope_key,
+    )
+    stamp = datetime.now(UTC).isoformat()
+    for report in reports:
+        gaps = report["gaps"]
+        if isinstance(gaps, str):
+            gaps = json.loads(gaps)
+        if not isinstance(gaps, list):
+            continue
+        changed = False
+        for gap in gaps:
+            if not isinstance(gap, dict) or gap.get("superseded_at"):
+                continue
+            what = str(gap.get("what") or "")
+            why = str(gap.get("why") or gap.get("reason") or "").lower()
+            if file_number and file_number in what and "applicant" in why:
+                gap["superseded_at"] = stamp
+                changed = True
+        if changed:
+            exec_(
+                session,
+                """
+                UPDATE quality.coverage_report
+                   SET gaps = CAST(:gaps AS jsonb)
+                 WHERE coverage_report_id = :id
+                """,
+                id=report["coverage_report_id"],
+                gaps=json.dumps(gaps),
+            )
 
 
 def _persist_icfs(session, platform, spec, ingest_id, parsed: dict, raw: bytes, store=None) -> str | None:

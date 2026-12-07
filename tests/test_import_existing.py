@@ -435,6 +435,104 @@ def _filing_dir(db, docket: str, submission: str, document_url: str) -> str:
     return str(root)
 
 
+def test_a_stored_identifier_closes_the_renamed_missing_url_gap(db):
+    from regintel.fetch.ledger import bind_download
+    from regintel.ingest.canonical import ensure_raw_object
+
+    sid = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    digest = "cd" * 32
+    ensure_raw_object(db, digest, "memory://exhibit", 4, "application/pdf")
+    bind_download(
+        db,
+        scope_key="icfs.sat",
+        url=f"https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/{sid}",
+        status="stored",
+        sha256=digest,
+    )
+    bind_download(
+        db,
+        scope_key="icfs.sat",
+        url=f"missing:files/SAT-LOA-20260101-00001__{sid}.pdf",
+        status="gap",
+        gap_reason="missing_url",
+    )
+    result = import_existing(db, "fcc.icfs:service=sat", from_database=True)
+    assert result["ok"] is True
+    assert result["gaps_closed"] == 1
+    row = db.execute(
+        text(
+            """
+            SELECT status, gap_reason FROM workflow.harvest_item
+             WHERE source_url = :url
+            """
+        ),
+        {"url": f"missing:files/SAT-LOA-20260101-00001__{sid}.pdf"},
+    ).one()
+    assert row.status == "stored"
+    assert row.gap_reason is None
+
+
+def test_filling_the_applicant_closes_the_missing_applicant_gap(db, tmp_path):
+    from regintel.runtime.ingest_shared import write_coverage
+
+    apps = tmp_path / "apps"
+    apps.mkdir()
+    (tmp_path / "files").mkdir()
+    number = _FILE
+    url = f"https://fccprod.servicenowservices.com/icfs?id=ibfs_application_summary&number={number}"
+    (apps / "1.json").write_text(
+        json.dumps({"url": url, "applicant_name": "", "links": [[number, url]]}),
+        encoding="utf-8",
+    )
+    first = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert first["ok"] is True, first
+    gap = db.execute(
+        text(
+            """
+            SELECT status, gap_reason FROM workflow.harvest_item
+             WHERE gap_reason = 'applicant_missing'
+            """
+        )
+    ).one()
+    assert gap.status == "gap"
+    source_id = db.execute(
+        text("SELECT source_id FROM registry.source WHERE source_key = 'fcc.icfs'")
+    ).scalar_one()
+    run_id = db.execute(
+        text("SELECT run_id FROM workflow.workflow_run WHERE scope_key = 'icfs.sat' LIMIT 1")
+    ).scalar_one()
+    write_coverage(
+        db,
+        run_id=run_id,
+        source_id=source_id,
+        scope_key="icfs.sat",
+        history_mode="full_history",
+        summary={},
+        gaps=[
+            {
+                "what": f"applicant name missing for {number}",
+                "why": "The rendered summary had no applicant. No placeholder name was stored.",
+            }
+        ],
+    )
+    (apps / "1.json").write_text(json.dumps(_capture(number, "Example Carrier")), encoding="utf-8")
+    second = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert second["ok"] is True, second
+    closed = db.execute(
+        text(
+            """
+            SELECT status, gap_reason FROM workflow.harvest_item
+             WHERE source_url = :url
+            """
+        ),
+        {"url": url},
+    ).one()
+    assert closed.status == "stored"
+    assert closed.gap_reason is None
+    report = db.execute(text("SELECT gaps FROM quality.coverage_report")).scalar_one()
+    assert report[0]["superseded_at"]
+
+
 def test_a_stored_file_closes_the_missing_url_gap(db):
     from regintel.fetch.ledger import bind_download
     from regintel.ingest.canonical import ensure_raw_object

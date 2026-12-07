@@ -98,7 +98,7 @@ regintel import 'ofcom.spectrum_auction:auction=700mhz-2021' \
 
 A live onboard that can GET the PDF does the same rewrite. Set `REGINTEL_EGRESS` to the network the file was read on.
 
-The same command completes every waiting `BLOCKED_NEEDS_HUMAN` onboard for `ofcom.auction.700mhz-2021`, including a run the first import did not attach to. `blocked_runs_closed` is that count. Run it again when an older blocked run is still open. The records stay as they are (`records` 0 when the notice is already stored).
+The same command completes every waiting `BLOCKED_NEEDS_HUMAN` onboard for `ofcom.auction.700mhz-2021`, and a `failed` run whose failure was an access block, including a run the first import did not attach to. `blocked_runs_closed` is that count. Run it again when an older blocked run is still open. The records stay as they are (`records` 0 when the notice is already stored).
 
 ## Access, checked 2026-12-07
 

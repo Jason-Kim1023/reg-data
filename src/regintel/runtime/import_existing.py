@@ -259,27 +259,100 @@ def _close_access_block(session: Session, run_id: UUID) -> None:
     )
 
 
-def _complete_blocked_onboards(session: Session, scope_key: str) -> int:
-    """Finish every waiting access-block onboard for this scope.
+_ACCESS_WHY = frozenset(
+    {"captcha", "http_block", "http_status", "login", "login_required", "challenge", "403"}
+)
 
-    The import may have attached to a different run, including one whose
-    source row is not the row this load used. The scope is the match.
+
+def _complete_blocked_onboards(session: Session, scope_key: str) -> int:
+    """Finish access-block onboards for this scope, including a failed one.
+
+    A waiting ``BLOCKED_NEEDS_HUMAN`` run is the current stop. A run that
+    failed before that status existed still closes when its own record shows
+    the failure was an access block: the access gate, an access gap on its
+    coverage report, or that state plus an access observation for the source.
+    A failed run with another reason stays failed.
     """
     rows = all_(
         session,
         """
-        SELECT run_id FROM workflow.workflow_run
+        SELECT run_id, status, state, source_id
+          FROM workflow.workflow_run
          WHERE scope_key = :scope
            AND workflow_type IN ('onboard_source', 'drift_repair')
-           AND status = 'waiting'
-           AND state = 'BLOCKED_NEEDS_HUMAN'
+           AND status IN ('waiting', 'failed')
         """,
         scope=scope_key,
     )
+    closed = 0
     for row in rows:
+        if not _is_access_block_run(session, row):
+            continue
         _close_access_block(session, row["run_id"])
         set_run(session, row["run_id"], state="COMPLETED", status="completed")
-    return len(rows)
+        closed += 1
+    return closed
+
+
+def _is_access_block_run(session: Session, row) -> bool:
+    status = str(row["status"])
+    state = str(row["state"])
+    if status == "waiting" and state == "BLOCKED_NEEDS_HUMAN":
+        return True
+    if status != "failed":
+        return False
+    if _has_access_gate(session, row["run_id"]):
+        return True
+    if _coverage_says_access_block(session, row["run_id"]):
+        return True
+    return state == "BLOCKED_NEEDS_HUMAN" and _source_saw_access_block(session, row["source_id"])
+
+
+def _has_access_gate(session: Session, run_id) -> bool:
+    row = first(
+        session,
+        """
+        SELECT 1 AS hit FROM workflow.workflow_step
+         WHERE run_id = :run AND step_name = 'gate:access_block'
+         LIMIT 1
+        """,
+        run=run_id,
+    )
+    return row is not None
+
+
+def _coverage_says_access_block(session: Session, run_id) -> bool:
+    rows = all_(
+        session,
+        "SELECT gaps FROM quality.coverage_report WHERE run_id = :run",
+        run=run_id,
+    )
+    for row in rows:
+        gaps = row["gaps"]
+        if isinstance(gaps, str):
+            gaps = json.loads(gaps)
+        if not isinstance(gaps, list):
+            continue
+        for gap in gaps:
+            if isinstance(gap, dict) and str(gap.get("why") or gap.get("reason") or "") in _ACCESS_WHY:
+                return True
+    return False
+
+
+def _source_saw_access_block(session: Session, source_id) -> bool:
+    if source_id is None:
+        return False
+    row = first(
+        session,
+        """
+        SELECT 1 AS hit FROM registry.access_observation
+         WHERE source_id = :source
+           AND outcome IN ('captcha', 'http_block', 'login', 'login_required')
+         LIMIT 1
+        """,
+        source=source_id,
+    )
+    return row is not None
 
 
 def _release_import_runs(session: Session, scope_key: str) -> None:
@@ -355,11 +428,13 @@ def _fill(template: str, values: dict[str, Any]) -> str:
 
 
 def _close_stored_url_gaps(session, source_id, scope_key: str) -> int:
-    """Close a missing_url gap once a stored file has the same filename.
+    """Close a missing_url gap once a stored file has the same identifier.
 
     The gap was recorded as ``missing:<relative path>`` before the URL was
-    known. The stored harvest row or document carries the URL. Matching the
-    filename closes the gap. The row stays; its status becomes stored.
+    known. The stored harvest row or document carries the URL. The last path
+    segment matches as itself, or as the tail after ``__`` once the extension
+    is removed, or as a 32-character hex id inside that name. The row stays;
+    its status becomes stored.
     """
     result = exec_(
         session,
@@ -383,9 +458,35 @@ def _close_stored_url_gaps(session, source_id, scope_key: str) -> int:
          WHERE gap.scope_key = :scope
            AND gap.status = 'gap'
            AND gap.gap_reason = 'missing_url'
-           AND regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', '')
-             = regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', '')
            AND regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', '') <> ''
+           AND (
+                regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', '')
+                  = regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', '')
+                OR (
+                    length(regexp_replace(
+                        regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', ''),
+                        '^.*__|\\.[^.]*$', '', 'g'
+                    )) >= 8
+                    AND regexp_replace(
+                        regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', ''),
+                        '^.*__|\\.[^.]*$', '', 'g'
+                    ) IN (
+                        regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', ''),
+                        regexp_replace(
+                            regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', ''),
+                            '\\.[^.]*$', ''
+                        )
+                    )
+                )
+                OR (
+                    regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', '')
+                        ~ '^[0-9a-fA-F]{32}$'
+                    AND position(
+                        lower(regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', ''))
+                        in lower(regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', ''))
+                    ) > 0
+                )
+           )
         """,
         scope=scope_key,
         source=source_id,
