@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from uuid import UUID
 
@@ -130,11 +131,31 @@ def extract_document(session: Session, settings: Settings, document_id: str, *, 
     return {"ok": True, "document_id": document_id, "chars": extracted.char_count, "extractor": extractor}
 
 
-def ocr_documents(session: Session, settings: Settings, *, scope: str | None = None, dry_run: bool = False) -> dict:
-    """OCR active PDF text that is empty. A second run does not add another active row."""
+def ocr_documents(
+    session: Session,
+    settings: Settings,
+    *,
+    scope: str | None = None,
+    dry_run: bool = False,
+    only_low_text: bool = False,
+    max_chars: int = 80,
+    per_minute: int = 0,
+    limit: int | None = None,
+    pause=None,
+) -> dict:
+    """OCR active PDF text that is empty, or nearly empty when only_low_text is set.
+
+    Each stored document is committed, so a crash resumes at the next row.
+    A row whose active method is already ocr is skipped. Scope matches
+    source_key, integration.scope_key, or harvest_item.scope_key.
+    """
+    text_filter = (
+        "COALESCE(t.char_count, 0) <= :max_chars" if only_low_text else "COALESCE(t.char_count, 0) = 0"
+    )
+    limit_sql = " LIMIT :lim" if limit is not None else ""
     rows = all_(
         session,
-        """
+        f"""
         SELECT v.document_version_id, o.storage_uri, t.char_count, t.method
           FROM doc.document_version v
           JOIN doc.document d ON d.document_id = v.document_id
@@ -142,16 +163,33 @@ def ocr_documents(session: Session, settings: Settings, *, scope: str | None = N
           JOIN raw.raw_object o ON o.sha256 = v.raw_sha256
           JOIN doc.document_text t ON t.document_version_id = v.document_version_id
            AND t.role = 'active' AND t.superseded_at IS NULL
-         WHERE (CAST(:scope AS text) IS NULL OR s.source_key = :scope)
+         WHERE (
+                CAST(:scope AS text) IS NULL
+             OR s.source_key = :scope
+             OR EXISTS (
+                  SELECT 1 FROM registry.integration i
+                   WHERE i.source_id = s.source_id AND i.scope_key = :scope
+             )
+             OR EXISTS (
+                  SELECT 1 FROM workflow.harvest_item h
+                   WHERE h.document_version_id = v.document_version_id
+                     AND h.scope_key = :scope
+             )
+           )
            AND COALESCE(v.media_type, 'application/pdf') = 'application/pdf'
-           AND COALESCE(t.char_count, 0) = 0
+           AND {text_filter}
            AND t.method <> 'ocr'
+         ORDER BY v.document_version_id
+        {limit_sql}
         """,
         scope=scope,
+        max_chars=max_chars,
+        lim=limit,
     )
     done = 0
     skipped = 0
-    for row in rows:
+    gap = 60.0 / per_minute if per_minute and per_minute > 0 else 0.0
+    for index, row in enumerate(rows):
         uri = str(row["storage_uri"])
         if not uri.startswith("file://"):
             skipped += 1
@@ -160,21 +198,42 @@ def ocr_documents(session: Session, settings: Settings, *, scope: str | None = N
         if dry_run:
             done += 1
             continue
+        if index > 0 and gap > 0:
+            if pause is not None:
+                pause(gap)
+            else:
+                time.sleep(gap)
         extracted = ocr_pdf(path)
         if extracted is None or extracted.native_char_count <= 0:
             skipped += 1
             continue
         supersede_text(session, row["document_version_id"], extracted, method="ocr", extractor="tesseract")
+        session.commit()
         done += 1
     audit(
         session,
         "regintel",
         "extract.ocr",
         scope or "all",
-        {"ocr": done, "skipped": skipped, "dry_run": dry_run},
+        {
+            "ocr": done,
+            "skipped": skipped,
+            "dry_run": dry_run,
+            "only_low_text": only_low_text,
+            "max_chars": max_chars,
+            "per_minute": per_minute,
+            "limit": limit,
+        },
     )
     del settings
-    return {"ocr": done, "skipped": skipped, "dry_run": dry_run, "scope": scope}
+    return {
+        "ocr": done,
+        "skipped": skipped,
+        "dry_run": dry_run,
+        "scope": scope,
+        "only_low_text": only_low_text,
+        "limit": limit,
+    }
 
 
 def store_office_bytes(
