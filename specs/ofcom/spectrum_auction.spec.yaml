@@ -56,6 +56,8 @@ fetch:
     format: pdf
     encoding: utf-8
     parser: ofcom_auction
+    # 2: ranges that follow a fee stay with that winner. The title is not a winner.
+    version: 2
   limits: {sample: 20, full: null}
   politeness:
     max_requests_per_min: 600

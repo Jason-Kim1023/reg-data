@@ -12,6 +12,84 @@ _OFCOM = "ofcom.spectrum_auction:auction=700mhz-2021"
 _AUCTION_105 = "fcc.auction:auction=105,closed_on=2020-08-25,docket=19-244,band=3550-3650MHz"
 
 
+def test_a_new_parser_version_rewrites_a_stale_price(db):
+    """The same file sha is not a skip when locator.parser_version is older."""
+    from pathlib import Path
+
+    from regintel.runtime.import_existing import import_existing
+
+    settings = load_settings()
+    notice = Path(__file__).resolve().parents[1] / "samples" / "ofcom" / "700mhz-2021" / "notice-reg-121.md"
+    url = "https://www.ofcom.org.uk/siteassets/resources/documents/notice-reg-121.pdf"
+    first = import_existing(
+        db, _OFCOM, settings=settings, file=str(notice), source_url=url, obtained_via="browser_download"
+    )
+    assert first["ok"] is True, first
+    assert first["records"] == 10
+    db.execute(
+        text(
+            """
+            UPDATE canonical.authorization_v
+               SET attrs = attrs || '{"price_amount": "1"}'::jsonb
+             WHERE superseded_at IS NULL
+               AND attrs->>'price_amount' = '475000000'
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            UPDATE raw.source_record
+               SET locator = COALESCE(locator, '{}'::jsonb) || '{"parser_version": 0}'::jsonb
+             WHERE record_type = 'licence_block'
+            """
+        )
+    )
+    db.execute(
+        text(
+            """
+            INSERT INTO raw.source_record (
+                source_id, ingest_run_id, raw_sha256, locator, record_type, natural_key, record_sha256
+            )
+            SELECT source_id, ingest_run_id, raw_sha256,
+                   '{"parser_version": 0}'::jsonb, record_type,
+                   '700mhz-2021:Award of the 700 MHz:1:2', 'stale-title-row'
+              FROM raw.source_record
+             WHERE record_type = 'licence_block'
+             LIMIT 1
+            """
+        )
+    )
+    second = import_existing(
+        db, _OFCOM, settings=settings, file=str(notice), source_url=url, obtained_via="browser_download"
+    )
+    assert second["ok"] is True, second
+    assert second["skipped"] == 0
+    prices = set(
+        db.execute(
+            text(
+                """
+                SELECT attrs->>'price_amount'
+                  FROM canonical.authorization_v
+                 WHERE superseded_at IS NULL
+                """
+            )
+        ).scalars().all()
+    )
+    assert "1" not in prices
+    assert "475000000" in prices
+    stale = db.execute(
+        text(
+            """
+            SELECT (locator->>'parser_version')::int
+              FROM raw.source_record
+             WHERE natural_key = '700mhz-2021:Award of the 700 MHz:1:2'
+            """
+        )
+    ).scalar_one()
+    assert stale == 2
+
+
 def test_ofcom_award_is_one_query_with_auction_105(db):
     settings = load_settings()
     ofcom = onboard_target(db, _OFCOM, settings=settings, confirm_sample_backfill=True)
