@@ -184,7 +184,7 @@ flowchart LR
 | Acts through | Python calls into the tools; worker Grok steps may call the same allow-listed tools | `regintel …` commands in a shell |
 | Survives a restart | Yes: jobs and checkpoints in Postgres | Yes: re-read the playbook, run `regintel status` |
 
-Today's `agents/runtime.py` calls the Grok CLI as a one-shot completion with tools denied (`--max-turns 1`), and its flags are marked *ASSUMED* in code. That is not the target. **Decided 2026-12-06:** worker Grok steps may call an allow-listed set of `regintel` tools. PR 7 verifies the installed CLI flags, implements the allow-list, and tests it with a fake CLI.
+`agents/runtime.py` calls the Grok CLI with `--max-turns 8`. WebFetch and WebSearch are denied. Bash may run only the commands in `ALLOWED_REGINTEL`. The `grok` binary was not installed here on 2026-12-07, so those flags were not re-checked against `--help`. A fake binary tests the argv.
 
 Putting the repo on the VM means cloning it, setting env (`DATABASE_URL`, `OBJECT_STORE_URL`, `FCC_API_DATA_GOV_KEY`), logging the CLI in, and running `alembic upgrade head`. Grok does not need the repo's code in its prompt: `AGENTS.md` is what it reads.
 
@@ -265,3 +265,4 @@ Jason decided:
 8. **Harvest ledger is migration `0004_harvest_item`.** `0003_checkpoint_capped` already landed with the worker. The table is the one §7 describes. The egress=`vm` document re-test is not run from this environment; it still has to be recorded on the production VM.
 9. **`pipelines.py` is the import path, not the implementation.** ULS, ECFS, ICFS, and the shared fetch/coverage helpers live in `uls_ingest.py`, `ecfs_ingest.py`, `icfs_ingest.py`, and `ingest_shared.py`. Callers keep `from regintel.runtime.pipelines import ...`.
 10. **Worker dispatch is a handler table.** `Worker.dispatch` maps a step name to one method. The methods stay on `Worker` because they close over that process's transport and browser.
+11. **Grok CLI flags were not re-checked against a binary.** `grok` is not installed in this environment. The allow-list is `ALLOWED_REGINTEL`. Web tools stay denied. `--max-turns` is 8 so a step can call a tool. A fake binary covers the argv.

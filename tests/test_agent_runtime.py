@@ -11,7 +11,12 @@ from pathlib import Path
 from sqlalchemy import text
 
 from regintel.agents.notify import deliver_notice
-from regintel.agents.runtime import AgentTask, grok_argv, runtime_for
+from regintel.agents.runtime import (
+    AgentTask,
+    command_allowed,
+    grok_argv,
+    runtime_for,
+)
 from regintel.config import load_settings
 from regintel.fetch.browser import browser_modes, download_attempts
 
@@ -25,14 +30,52 @@ def test_grok_argv_keeps_the_prompt_off_the_command_line():
     )
     assert argv[:2] == ["/usr/local/bin/grok", "--no-auto-update"]
     assert "--prompt-file" in argv
-    assert "--max-turns" in argv
+    assert argv[argv.index("--max-turns") + 1] == "8"
     assert "--disallowed-tools" in argv
-    assert "Bash,WebFetch,WebSearch" in argv
+    assert "WebFetch,WebSearch" in argv
+    denied = argv[argv.index("--disallowed-tools") + 1]
+    assert "Bash" not in denied
     assert "--always-approve" not in argv
     assert "--yolo" not in argv
     assert "-p" not in argv
     joined = " ".join(argv)
     assert "prompt body" not in joined
+
+
+def test_fake_grok_cli_is_limited_to_regintel_commands(db, tmp_path: Path):
+    binary = tmp_path / "grok"
+    binary.write_text(
+        "#!/bin/sh\n"
+        "printf '%s\\n' \"$@\" > \"$PWD/argv.txt\"\n"
+        "printf '%s' '{\"text\":\"ok\"}'\n",
+        encoding="utf-8",
+    )
+    binary.chmod(binary.stat().st_mode | stat.S_IEXEC)
+    work = tmp_path / "work"
+    work.mkdir()
+    settings = replace(
+        load_settings(),
+        agent_runtime="grok_cli",
+        grok_bin=str(binary),
+        grok_timeout_s=10,
+        object_store_url=f"file://{tmp_path / 'objects'}",
+    )
+    result = runtime_for(settings).complete(
+        db,
+        AgentTask(task="summary", prompt="Summarize the run.", working_dir=str(work)),
+    )
+    assert result.ok is True
+    argv = (work / "argv.txt").read_text(encoding="utf-8").splitlines()
+    assert argv[argv.index("--max-turns") + 1] != "1"
+    denied = argv[argv.index("--disallowed-tools") + 1]
+    assert denied == "WebFetch,WebSearch"
+    prompt = (work / "prompt.txt").read_text(encoding="utf-8")
+    assert "regintel search" in prompt
+    assert prompt.endswith("Summarize the run.")
+    assert command_allowed("regintel search --scope icfs.sat xylophone")
+    assert command_allowed("regintel audit attachments --scope icfs.sat")
+    assert command_allowed("curl https://example.test") is False
+    assert command_allowed("bash -c regintel status") is False
 
 
 def test_grok_cli_audits_prompt_and_output(db, tmp_path: Path):
