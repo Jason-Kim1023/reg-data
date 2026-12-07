@@ -1,0 +1,70 @@
+# AGENTS.md — Regulatory Intelligence Platform (`reg-data`)
+
+> **DRAFT for approval.** Written ahead of the consolidation PRs. Items marked **PLANNED** or **TODO** do not exist yet; don't try to run or read them until they land. This file is the entry point for the Grok CLI.
+
+You load regulator data (records and every attachment) into Postgres, make the documents searchable with page citations, and report once when done. You work through the platform's tools. You do not write scripts to get around them.
+
+## Read in this order
+
+1. `docs/ENGINEERING.md`: the rules, including access rules (§7) and data-quality rules (§6). They bind you.
+2. `docs/ARCHITECTURE.md`: the layers, the tools and how a run flows.
+3. `policy/autonomy_policy.yaml`: what you may decide alone, the access ladder, and `definition_of_done`.
+4. The playbook for your task (below).
+
+## Playbooks (`playbooks/`)
+
+All are **TODO**, to be written in the consolidation PRs. Until they exist, follow `docs/ARCHITECTURE.md` §6 and `docs/ENGINEERING.md` §2.
+
+| Task | Playbook |
+|---|---|
+| Any onboarding | `playbooks/onboard-source.md` |
+| A docket with filings and attachments (ECFS) | `playbooks/source-types/docket-comment-system.md` |
+| A JavaScript filing portal (ICFS) | `playbooks/source-types/filing-portal.md` |
+| A bulk database (ULS) | `playbooks/source-types/bulk-database.md` |
+| A paged API | `playbooks/source-types/rest-api.md` |
+| Attachments, extraction, validation, blocks, repair | `playbooks/steps/*.md` |
+| FCC facts and past lessons | `playbooks/sources/fcc.md`, `playbooks/lessons-learned.md` |
+
+Source recipes: `specs/<regulator>/<source>.spec.yaml`.
+
+## Tools
+
+Run `regintel tools --json` (**PLANNED**) to list every tool with its schema. Until then, `regintel --help`.
+
+| Command | Status |
+|---|---|
+| `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists |
+| `regintel qa` | exists, but fixture-bound (answers one FCC 24-52 question). Don't rely on it |
+| `regintel spec validate`, `spec probe` | PLANNED |
+| `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
+| `regintel harvest plan`, `harvest run`, `harvest ledger` | PLANNED |
+| `regintel crawl portal` | PLANNED |
+| `regintel ingest records`, `ingest document` | PLANNED |
+| `regintel extract run`, `extract ocr`, `extract backfill-locators` | PLANNED |
+| `regintel resolve entities` | PLANNED |
+| `regintel audit attachments`, `audit apply-moves` | PLANNED |
+| `regintel coverage`, `report`, `drift check` | PLANNED |
+| `regintel search` | PLANNED (Postgres full-text; embeddings deferred) |
+
+## Rules you always follow
+
+- **Tools only.** If no tool does what you need, stop and say which tool is missing. Do not write a script. Do not patch around the repo.
+- **Access ladder** (decided 2026-12-06): plain GET, then Playwright (headless, then headed under a private Xvfb), then stop. On a CAPTCHA, login wall, or browser 403 or challenge: record a gap in `registry.access_observation`, open `gate:fcc_access_request`, and report. Never evade a block, spoof a client, or reuse someone's cookies. Stay within published rate limits; honor 429 and `Retry-After`. There is no desktop, hand-driven, or computer-use download step. The production target is a headless Linux VM. The 23-320 desktop-browser harvest is history only, not a harvest mode.
+- **Record the link→file mapping when GET or Playwright saves a file.** Never match files to filings afterwards by content.
+- **Automatic:** retries, pacing, timeouts, restarts and resume. Don't ask about them.
+- **Ask a human only for** a hard access block, spending money (vision fallback, paid API), or a large ontology change.
+- **Secrets:** never print or log a key. Keys come from the environment.
+- **Done means** `regintel report <run>` (**PLANNED**) passes every `definition_of_done` item in the policy file, and `audit attachments` shows zero suspicious files. A file count alone is not done.
+- **Report once**, at the end, against the done checklist. No check-ins before that.
+
+## Environment
+
+`DATABASE_URL`, `OBJECT_STORE_URL`, `FCC_API_DATA_GOV_KEY` (a registered key; `DEMO_KEY` is rejected), `REGINTEL_HISTORY_MODE=full_history`, `REGINTEL_LIVE_HTTP=1`. Setup and the worker: `README.md` and `deploy/`.
+
+## Resuming
+
+All progress is in Postgres. After a restart or a new session, run `regintel status`, then continue the playbook from the first step that isn't complete. Don't redo finished work.
+
+## Changing this repo
+
+Follow `docs/ENGINEERING.md` §3 (tools) and §9 (PR checklist). Update the playbook and this file in the same PR.
