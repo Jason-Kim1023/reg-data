@@ -1,0 +1,12 @@
+# Lessons learned
+
+Newest first. Each line is a rule that already has a home in a playbook.
+
+- **2026-12-07.** OCR is Tesseract, not `ocrmypdf`. See `steps/extract.md`.
+- **2026-12-07.** The harvest ledger is migration `0004_harvest_item` because `0003` already shipped. See `steps/attachment-harvest.md`.
+- **2026-12-06.** Record the URL when the bytes are saved. Never match a loose file to a filing by content. That mismatch put 51 of 668 files on the wrong filings.
+- **2026-12-06.** Byte-identical exhibits under two submissions are one object and two ledger rows.
+- **2026-12-06.** A file count is not verification. `regintel report` and `regintel audit attachments` are.
+- **2026-12-06.** Affiliates stay separate parties linked by `affiliated_with`. The pairs come from the spec, not from a name in Python.
+- **2026-12-05.** ICFS file numbers appear only after the public UI renders. Do not query the ServiceNow table API. See `source-types/filing-portal.md`.
+- **2026-12-05.** A 403 on one network is not a 403 on another. Record `egress`.

@@ -22,6 +22,7 @@ def test_tools_json_lists_search_and_the_groups():
     assert "portal" in commands["crawl"]
     assert "attachments" in commands["audit"]
     assert main(["tools"]) == 0
+    assert main(["tools", "--json"]) == 0
 
 
 def test_search_returns_the_page_of_a_stored_chunk(db, tmp_path):

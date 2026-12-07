@@ -1,6 +1,6 @@
 # AGENTS.md — Regulatory Intelligence Platform (`reg-data`)
 
-> **DRAFT for approval.** Written ahead of the consolidation PRs. Items marked **PLANNED** or **TODO** do not exist yet; don't try to run or read them until they land. This file is the entry point for the Grok CLI.
+This file is the entry point for the Grok CLI. Commands marked **exists** are the ones to run. Commands marked **PLANNED** do not exist; do not invent them.
 
 You load regulator data (records and every attachment) into Postgres, make the documents searchable with page citations, and report once when done. You work through the platform's tools. You do not write scripts to get around them.
 
@@ -13,7 +13,7 @@ You load regulator data (records and every attachment) into Postgres, make the d
 
 ## Playbooks (`playbooks/`)
 
-Most are **TODO**, to be written in the consolidation PRs. Until a playbook exists, follow `docs/ARCHITECTURE.md` §6 and `docs/ENGINEERING.md` §2. FCC hosts, limits, and dated access notes are in `playbooks/sources/fcc.md` now. The long research note is frozen in `docs/history/fcc_source_research.md`.
+The playbooks are written. Start at `playbooks/README.md`. FCC hosts, limits, and dated access notes are in `playbooks/sources/fcc.md`. The long research note is frozen in `docs/history/fcc_source_research.md`. The live acceptance docket is MB Docket 26-302. CI uses fixtures.
 
 | Task | Playbook |
 |---|---|
@@ -23,7 +23,7 @@ Most are **TODO**, to be written in the consolidation PRs. Until a playbook exis
 | A bulk database (ULS) | `playbooks/source-types/bulk-database.md` |
 | A paged API | `playbooks/source-types/rest-api.md` |
 | Attachments, extraction, validation, blocks, repair | `playbooks/steps/*.md` |
-| FCC facts and past lessons | `playbooks/sources/fcc.md` (facts exist), `playbooks/lessons-learned.md` (TODO) |
+| FCC facts and past lessons | `playbooks/sources/fcc.md`, `playbooks/lessons-learned.md` |
 
 Source recipes: `specs/<regulator>/<source>.spec.yaml`.
 
@@ -38,15 +38,14 @@ Run `regintel tools --json` to list every command.
 | `regintel spec validate`, `spec probe` | PLANNED |
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |
-| `regintel ingest document` | exists. Pass the harvest item id; the URL on that row is the link |
+| `regintel ingest document` | exists. Pass the harvest item id; the URL on that row is the link. There is no separate `ingest records` command; `onboard` writes the records |
 | `regintel crawl portal` | exists for `icfs.sat`. Public UI only, 6/min and 10s. See `playbooks/source-types/filing-portal.md` |
-| `regintel ingest records`, `ingest document` | PLANNED |
 | `regintel extract run`, `extract ocr`, `extract backfill-locators` | exists. See `playbooks/steps/extract.md` |
-| `regintel resolve entities` | PLANNED |
 | `regintel audit attachments`, `audit apply-moves` | exists. See `playbooks/steps/validation-and-done.md`. Quarantine never deletes |
-| `regintel coverage`, `report` | exists. `report` checks `definition_of_done` and writes one `workflow.completion` |
-| `regintel drift check` | PLANNED |
-| `regintel tools --json` | exists. Lists commands and verbs |
+| `regintel coverage`, `report --run` | exists. `report` checks `definition_of_done` and writes one `workflow.completion` |
+| `regintel tools`, `regintel tools --json` | exists. Lists commands and verbs. JSON is the only format |
+| Entity resolution | runs inside `onboard` (`resolution/entities.py`). No separate CLI |
+| Format drift | ULS width drift is handled inside `onboard` (`validation/drift.py`). No separate CLI |
 
 ## Rules you always follow
 
@@ -57,7 +56,7 @@ Run `regintel tools --json` to list every command.
 - **Ask a human only for** a hard access block, spending money (vision fallback, paid API), or a large ontology change.
 - **Grok steps** may run only the `regintel` commands in `src/regintel/agents/runtime.py` (`ALLOWED_REGINTEL`). Web fetch and web search stay denied. The `grok` binary was not on the machine that set the flags, so they were not re-checked against `--help`.
 - **Secrets:** never print or log a key. Keys come from the environment.
-- **Done means** `regintel report <run>` (**PLANNED**) passes every `definition_of_done` item in the policy file, and `audit attachments` shows zero suspicious files. A file count alone is not done.
+- **Done means** `regintel report --run <run>` passes every `definition_of_done` item in the policy file, and `audit attachments` shows zero suspicious files. A file count alone is not done.
 - **Report once**, at the end, against the done checklist. No check-ins before that.
 
 ## Environment

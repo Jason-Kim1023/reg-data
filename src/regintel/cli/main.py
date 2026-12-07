@@ -58,7 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--scope", default=None, help="workflow.harvest_item scope_key")
     search.add_argument("--limit", type=int, default=10)
 
-    sub.add_parser("tools", help="list every command as JSON")
+    tools = sub.add_parser("tools", help="list every command as JSON")
+    tools.add_argument("--json", action="store_true", help="print JSON; this is already the only format")
 
     enqueue = sub.add_parser("enqueue", help="queue an onboard for regintel worker")
     enqueue.add_argument("target", help="scope key, for example ecfs.docket.23-320")
