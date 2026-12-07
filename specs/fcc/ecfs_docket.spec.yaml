@@ -6,9 +6,42 @@
 # client tried got Akamai 403. A hand-driven desktop session is not a harvest mode.
 spec_format_version: "1.0"
 status: active
-source: {key: fcc.ecfs, authority: FCC, sub_authority: OS, jurisdiction: US}
+source: {key: fcc.ecfs, name: "Electronic Comment Filing System", source_type: filing_system, authority: FCC, sub_authority: OS, jurisdiction: US}
+parameters:
+  docket:
+    description: "ECFS proceeding number, for example 23-320 or 26-302"
+    required: true
+    pattern: "^[0-9]{2}-[0-9]+$"
+fixtures:
+  seed_values:
+    - {docket: "23-320"}
+  page: "ecfs/filings_{docket}_nonexpress_p1.json"
+  proceedings: "ecfs/proceedings_{docket}.json"
+  documents: "ecfs/documents.meta.tsv"
+  supplemental:
+    - path: "ecfs/filings_q_Astranis.json"
+      when: {docket: "23-320"}
+      party_names: ["Astranis Space Technologies Corp.", "Space Exploration Technologies Corp."]
+    - path: "tests/golden/ecfs_express.json"
+      when: {docket: "23-320"}
+      root: repo
+import:
+  empty_is_gap: true
+  records:
+    format: json
+    glob: "filings/*.json"
+    list_key: filing
+    natural_key: "ecfs:{id_submission}"
+    record_type: filing
+  attachments:
+    manifest: "attachments.json"
+    url_field: url
+    path_field: path
+    parent_field: parent
+  parent_url_regex: "/ecfs/document/(?P<ref>[0-9]+)"
+  parent_natural_key: "ecfs:{ref}"
 scope:
-  key: ecfs.docket.23-320
+  key: "ecfs.docket.{docket}"
   description: "Filings, proceeding metadata, and attachments for WC docket 23-320 (Safeguarding and Securing the Open Internet). Pilot set for document_extract, together with ICFS SAT exhibits."
   filter: {proceedings.name: "23-320"}
 documentation:

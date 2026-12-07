@@ -214,8 +214,8 @@ def _ctx(spec: dict) -> dict[str, Any]:
     }
 
 
-def _record_override(session: Session, source_id: UUID, policy) -> None:
-    entry = next(item for item in policy.robots.override.approved if item.source_key == "fcc.icfs")
+def _record_override(session: Session, source_id: UUID, policy, source_key: str) -> None:
+    entry = next(item for item in policy.robots.override.approved if item.source_key == source_key)
     exec_(
         session,
         """
@@ -253,6 +253,9 @@ def onboard_target(
     specs = load_specs(settings.specs_dir)
     spec = find_spec(target, specs)
     platform = platform or seed_platform(session, specs)
+    from regintel.runtime.platform import ensure_scope
+
+    platform = ensure_scope(session, platform, spec)
     source_key = spec["source"]["key"]
     scope_key = spec["scope"]["key"]
     source_id = platform.sources[source_key]
@@ -313,7 +316,7 @@ def onboard_target(
         existing
         and existing["status"] == "waiting"
         and existing["state"] == "BACKFILLING"
-        and scope_key == "uls.microwave"
+        and spec["fetch"]["template"] == "bulk_file"
     ):
         paused = first(
             session,
@@ -379,7 +382,7 @@ def onboard_target(
         set_run(session, run_id, state="ACCESS_POLICY", status="waiting")
         return OnboardResult(target, "waiting_approval", str(run_id), 0, {"gate": "access_policy"})
     if browser_override:
-        _record_override(session, source_id, policy)
+        _record_override(session, source_id, policy, source_key)
 
     spec_gate = evaluate_gate(policy, "spec_acceptance", _ctx(spec))
     spec_pass = spec.get("status") == "active"
@@ -417,30 +420,32 @@ def onboard_target(
     store = store_for(settings)
     detail: dict[str, Any] = {}
     set_run(session, run_id, state="BACKFILLING", status="running")
-    if scope_key == "uls.microwave":
+    template = spec["fetch"]["template"]
+    if template == "bulk_file":
         detail = _continue_uls(session, settings, platform, spec, run_id, source_id, stop_after, transport)
         if detail["checkpoint"] == "paused":
             set_run(session, run_id, state="BACKFILLING", status="waiting")
             return OnboardResult(target, "paused", str(run_id), fetch_count(session, source_id), detail)
-    elif scope_key == "ecfs.docket.23-320":
+    elif template == "rest_paged":
         detail = ingest_ecfs(
             session, settings, platform, spec, store, run_id, ecfs_fetch_policy(spec), transport
         )
         if not settings.live_http:
-            detail["documents"] = harvest_official_pdfs(session, settings, platform, store)
-    elif scope_key == "icfs.sat":
+            detail["documents"] = harvest_official_pdfs(session, settings, platform, spec, store)
+    elif template == "custom_plugin" or spec["fetch"].get("mode") == "browser":
         recorded = recorded_from_fixture(settings)
         detail = ingest_icfs(
             session,
             settings,
             platform,
+            spec,
             store,
             run_id,
             icfs_fetch_policy(spec, recorded, approved=True),
             transport,
         )
     else:
-        raise KeyError(scope_key)
+        raise KeyError(template)
 
     set_run(session, run_id, state="COMPLETED", status="completed")
     exec_(
@@ -460,7 +465,7 @@ def _continue_uls(
 
     store = store_for(settings)
     items = load_uls_items(session, settings, spec, platform, transport)
-    writer = UlsWriter(session, platform, store, run_id)
+    writer = UlsWriter(session, platform, store, run_id, spec)
     mode = (
         settings.history_mode
         if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
@@ -470,7 +475,7 @@ def _continue_uls(
         session,
         run_id=run_id,
         source_id=source_id,
-        scope_key="uls.microwave",
+        scope_key=spec["scope"]["key"],
         mode=mode,
         sample_limit=(spec.get("update") or {}).get("backfill", {}).get("sample_limit"),
     )
@@ -478,6 +483,23 @@ def _continue_uls(
         session, checkpoint, items, writer, stop_after=stop_after, key_of=lambda item: item["key"]
     )
     return {"checkpoint": status, "records_this_call": writer.written, "items": len(items)}
+
+
+def _pilot_targets(specs: list[dict]) -> list[str]:
+    """Seeded scopes from the specs. Parked sources are not in the pilot."""
+    targets: list[str] = []
+    for spec in specs:
+        if spec.get("status") == "parked":
+            continue
+        seeds = (spec.get("fixtures") or {}).get("seed_values") or []
+        if seeds:
+            for values in seeds:
+                params = ",".join(f"{key}={value}" for key, value in values.items())
+                targets.append(f"{spec['source']['key']}:{params}")
+            continue
+        if "{" not in spec["scope"]["key"]:
+            targets.append(spec["scope"]["key"])
+    return targets
 
 
 def onboard_pilot(
@@ -491,7 +513,7 @@ def onboard_pilot(
     specs = load_specs(settings.specs_dir)
     platform = seed_platform(session, specs)
     results = []
-    for target in ("uls.microwave", "ecfs.docket.23-320", "icfs.sat"):
+    for target in _pilot_targets(specs):
         results.append(
             onboard_target(
                 session,

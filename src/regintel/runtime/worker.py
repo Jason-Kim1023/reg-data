@@ -316,26 +316,31 @@ class Worker:
     def handle_records(self, session: Session, job: dict) -> Outcome:
         payload = {**self._input(session, job["run_id"]), **(job["payload"] or {})}
         scope = payload["scope_key"]
-        source_key = payload["source_key"]
         specs = load_specs(self.settings.specs_dir)
         spec = find_spec(scope, specs)
         platform = seed_platform(session, specs)
-        if source_key == "fcc.ecfs" and self.settings.live_http:
+        from regintel.runtime.platform import ensure_scope
+
+        platform = ensure_scope(session, platform, spec)
+        template = spec["fetch"]["template"]
+        if template == "rest_paged" and self.settings.live_http:
             return self._ecfs_pages(session, job, spec, platform, payload)
-        if source_key == "fcc.ecfs":
+        if template == "rest_paged":
             return self._ecfs_fixture(session, job, spec, platform, payload)
-        if source_key == "fcc.icfs":
+        if template == "custom_plugin" or spec["fetch"].get("mode") == "browser":
             recorded = recorded_from_fixture(self.settings)
             ingest_icfs(
                 session,
                 self.settings,
                 platform,
+                spec,
                 store_for(self.settings),
                 job["run_id"],
                 icfs_fetch_policy(spec, recorded, approved=True),
                 self.transport,
+                limit=payload.get("limit"),
             )
-        elif source_key == "fcc.uls":
+        elif template == "bulk_file":
             from regintel.runtime.onboard import _continue_uls
 
             _continue_uls(
@@ -344,12 +349,12 @@ class Worker:
                 platform,
                 spec,
                 job["run_id"],
-                platform.sources[source_key],
+                platform.sources[spec["source"]["key"]],
                 None,
                 self.transport,
             )
         else:
-            raise RuntimeError(f"no records handler for {source_key}")
+            raise RuntimeError(f"no records handler for {template}")
         self._enqueue(session, job["run_id"], "settle", "onboard", payload, priority=0)
         return Outcome("done")
 
@@ -369,7 +374,10 @@ class Worker:
         windows = list(plan.get("windows") or [])
         cap = payload.get("filing_cap")
         scheduled = 0
-        interval_ms = int(float(self.settings.ecfs_min_interval_s) * 1000)
+        interval_ms = int(spec["fetch"]["politeness"]["min_delay_ms"])
+        from urllib.parse import urlparse
+
+        host = urlparse(spec["access"]["base_url"]).hostname or ""
         stop = False
         for index, window in enumerate(windows):
             total = int(window["total"])
@@ -382,7 +390,7 @@ class Worker:
                     **payload,
                     "window_index": index,
                     "offset": offset,
-                    "host": "publicapi.fcc.gov",
+                    "host": host,
                     "min_interval_ms": interval_ms,
                 }
                 self._enqueue(
@@ -417,7 +425,7 @@ class Worker:
         self._enqueue_documents(session, job["run_id"], urls, payload)
         reported = int(result.get("reported") or result.get("filings") or 0)
         self._merge_context(session, job["run_id"], {"source_reported": reported})
-        source_id = platform.sources["fcc.ecfs"]
+        source_id = platform.sources[spec["source"]["key"]]
         mode = self.settings.history_mode if self.settings.history_mode in {"sample", "full_history"} else "full_history"
         checkpoint = ensure_checkpoint(
             session,
@@ -1133,7 +1141,9 @@ def enqueue_onboard(
     settings = settings or load_settings()
     specs = load_specs(settings.specs_dir)
     spec = find_spec(target, specs)
-    platform = seed_platform(session, specs)
+    from regintel.runtime.platform import ensure_scope
+
+    platform = ensure_scope(session, seed_platform(session, specs), spec)
     source_key = spec["source"]["key"]
     scope_key = spec["scope"]["key"]
     source_id = platform.sources[source_key]
@@ -1178,8 +1188,38 @@ def enqueue_onboard(
         id=run_id,
         payload=json.dumps(payload),
     )
-    if existing and existing["status"] in {"completed", "parked"}:
-        return {"run_id": str(run_id), "status": existing["status"], "scope_key": scope_key}
+    if existing and existing["status"] == "parked":
+        return {"run_id": str(run_id), "status": "parked", "scope_key": scope_key}
+    if existing and existing["status"] == "completed":
+        if not settings.live_http:
+            return {"run_id": str(run_id), "status": "completed", "scope_key": scope_key}
+        from uuid import uuid4
+
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + uuid4().hex[:8]
+        request_id = create_request(
+            session,
+            target_ref=f"{source_key}/{scope_key}",
+            idempotency_key=f"worker-onboard:{scope_key}:{mode}:{cap_key}:delta:{stamp}",
+            history_mode=mode,
+            requested_by=settings.operator,
+        )
+        run_id = create_run(
+            session,
+            request_id=request_id,
+            source_id=source_id,
+            scope_key=scope_key,
+            idempotency_key=f"worker-run:{scope_key}:{mode}:{cap_key}:delta:{stamp}",
+        )
+        exec_(
+            session,
+            """
+            UPDATE workflow.workflow_run
+               SET input = CAST(:payload AS jsonb)
+             WHERE run_id = :id
+            """,
+            id=run_id,
+            payload=json.dumps(payload),
+        )
     enqueue_step(
         session,
         run_id=run_id,

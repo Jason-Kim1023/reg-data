@@ -4,6 +4,7 @@ Newest first. Each line is a rule that already has a home in a playbook.
 
 - **2026-12-07.** OCR is Tesseract, not `ocrmypdf`. See `steps/extract.md`.
 - **2026-12-07.** The harvest ledger is migration `0004_harvest_item` because `0003` already shipped. See `steps/attachment-harvest.md`.
+- **2026-12-07.** Rows and files loaded before the harvest ledger come in through `regintel import`, driven by the spec. An empty capture is a gap. `regintel coverage` with no `--run` is the completeness list. See `steps/import-existing.md`.
 - **2026-12-06.** Record the URL when the bytes are saved. Never match a loose file to a filing by content. That mismatch put 51 of 668 files on the wrong filings.
 - **2026-12-06.** Byte-identical exhibits under two submissions are one object and two ledger rows.
 - **2026-12-06.** A file count is not verification. `regintel report` and `regintel audit attachments` are.

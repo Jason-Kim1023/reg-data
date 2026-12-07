@@ -21,25 +21,11 @@ def load_specs(directory: Path | None = None) -> list[dict[str, Any]]:
 
 
 def find_spec(target: str, specs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Match a scope key, a source key, or 'source/scope'."""
+    """Match a scope key, a source key, `source/scope`, or `source:name=value`."""
+    from regintel.connectors.targets import resolve_spec
+
     specs = specs if specs is not None else load_specs()
-    target = target.strip()
-    source_key = None
-    scope_key = target
-    if "/" in target:
-        source_key, scope_key = target.split("/", 1)
-    for spec in specs:
-        scope = spec["scope"]["key"]
-        source = spec["source"]["key"]
-        if target in (scope, source, f"{source}/{scope}"):
-            return spec
-        if source_key and source == source_key and scope == scope_key:
-            return spec
-        # fcc.els -> source key; els.part5 -> scope key
-        if target == source or target == scope:
-            return spec
-    known = [f"{s['source']['key']}/{s['scope']['key']}" for s in specs]
-    raise KeyError(f"no spec for {target!r}; known: {known}")
+    return resolve_spec(target, specs)
 
 
 def is_parked(spec: dict[str, Any]) -> bool:

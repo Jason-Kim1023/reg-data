@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="queue an onboard for regintel worker",
         description="Queue an onboard. A completed live run starts an incremental refresh.",
     )
-    enqueue.add_argument("target", help="scope key, for example ecfs.docket.23-320")
+    enqueue.add_argument("target", help="scope key or source:name=value")
     enqueue.add_argument("--max-filings", type=int, default=None, help="cap records for this run")
     enqueue.add_argument("--max-documents", type=int, default=None, help="cap attachment jobs for this run")
 
@@ -227,6 +227,38 @@ def build_parser() -> argparse.ArgumentParser:
         description="Render public pages and download exhibits through the harvest ledger.",
     )
 
+    spec_cmd = sub.add_parser(
+        "spec",
+        help="check a source spec",
+        description="Validate a spec, or probe one sample of the records it would load.",
+    )
+    spec_sub = spec_cmd.add_subparsers(dest="spec_cmd", required=True)
+    spec_validate = spec_sub.add_parser(
+        "validate",
+        help="validate a spec against the source schema",
+        description="Validate a spec against the source schema. Placeholders stay in the file.",
+    )
+    spec_validate.add_argument("target", help="source key, scope key, or source:name=value")
+    spec_probe = spec_sub.add_parser(
+        "probe",
+        help="describe one sample of a source",
+        description="Report the sample's reported total, field names, and attachment URL patterns.",
+    )
+    spec_probe.add_argument("target", help="scope key or source:name=value")
+
+    import_cmd = sub.add_parser(
+        "import",
+        help="load already-fetched files and existing rows",
+        description=(
+            "Bring already-fetched raw files and existing document rows into "
+            "raw.source_record, harvest_item, and doc without a second active version."
+        ),
+    )
+    import_cmd.add_argument("target", help="scope key or source:name=value")
+    import_cmd.add_argument("--raw-dir", default=None, help="directory of already-fetched files, laid out as the spec import block says")
+    import_cmd.add_argument("--from-database", action="store_true", help="link existing doc rows to harvest_item; do not write another version")
+    import_cmd.add_argument("--dry-run", action="store_true")
+
     schema = sub.add_parser(
         "schema",
         help="review a proposed table, column, view, or concept",
@@ -241,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     schema_review.add_argument("--proposal", default=None, help="YAML file: title, target, kind, change_size, why, alternatives, columns")
     schema_review.add_argument("--record", action="store_true", help="write ontology.schema_proposal and ontology.adr")
     schema_review.add_argument("--dry-run", action="store_true")
-    crawl_portal.add_argument("--spec", required=True, help="spec scope key, for example icfs.sat")
+    crawl_portal.add_argument("--spec", required=True, help="scope key or source:name=value")
     crawl_portal.add_argument("--limit", type=int, default=None)
     crawl_portal.add_argument("--dry-run", action="store_true")
 
@@ -289,6 +321,32 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     engine = settings_engine(settings)
     with session_scope(engine) as session:
+        if args.cmd == "spec":
+            from regintel.connectors.spec_check import probe_target, validate_target
+
+            try:
+                if args.spec_cmd == "validate":
+                    payload = validate_target(args.target, settings)
+                else:
+                    payload = probe_target(args.target, settings)
+            except KeyError as exc:
+                print(json.dumps({"ok": False, "reason": str(exc)}))
+                return 1
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok") else 1
+        if args.cmd == "import":
+            from regintel.runtime.import_existing import import_existing
+
+            payload = import_existing(
+                session,
+                args.target,
+                settings=settings,
+                raw_dir=args.raw_dir,
+                from_database=bool(args.from_database),
+                dry_run=bool(args.dry_run),
+            )
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok") else 1
         if args.cmd == "schema":
             from pathlib import Path
 
@@ -310,7 +368,10 @@ def main(argv: list[str] | None = None) -> int:
                     raise SystemExit("--approve-backfill must be approver=reason")
                 from sqlalchemy import text
 
-                scopes = [args.target] if args.target else ["uls.microwave", "ecfs.docket.23-320", "icfs.sat"]
+                from regintel.connectors.spec_loader import load_specs
+                from regintel.runtime.onboard import _pilot_targets
+
+                scopes = [args.target] if args.target else _pilot_targets(load_specs(settings.specs_dir))
                 for scope in scopes:
                     session.execute(
                         text(
@@ -475,12 +536,18 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
         if args.cmd == "crawl":
+            from regintel.connectors.spec_loader import find_spec
             from regintel.connectors.templates.portal_crawl import icfs_profile, portal_plan
 
-            if args.spec != "icfs.sat":
+            try:
+                spec = find_spec(args.spec)
+            except KeyError as exc:
+                print(json.dumps({"ok": False, "reason": "unknown_spec", "detail": str(exc)}))
+                return 1
+            if spec["fetch"]["template"] != "custom_plugin" and spec["fetch"].get("mode") != "browser":
                 print(json.dumps({"ok": False, "reason": "unsupported_spec", "spec": args.spec}))
                 return 1
-            profile = icfs_profile()
+            profile = icfs_profile(spec)
             if args.dry_run or not settings.live_http:
                 payload = portal_plan(profile, limit=args.limit)
                 if not args.dry_run and not settings.live_http:

@@ -85,9 +85,9 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | Tool | Purpose | In → Out | Absorbs |
 |---|---|---|---|
 | `source discover <target>` | List the sources for a target | target → candidates with evidence | planned (Grok task, no code today) |
-| `spec validate <file>` | Check a spec against the schema, ontology and policy | spec → pass or list of errors | `connectors/spec_loader.py` (planned CLI) |
+| `spec validate <target>` | Check a spec against the source schema | spec → pass or a list of errors | `connectors/spec_check.py` (exists) |
 | `schema review` | Print concepts, tables, and overlap for a proposed change | proposal → overlap, gate | `validation/schema_review.py` (exists) |
-| `spec probe <file>` | Fetch one page through the guard, parse it, report fields and total | spec → sample rows, reported total, field coverage | `probe1.py`, `explore/`, `extract_probe.py` (planned) |
+| `spec probe <target>` | One sample: fixture when live HTTP is off, one GET when it is on | spec → reported total, field names, attachment patterns | `connectors/spec_check.py` (exists) |
 
 ### Collect
 
@@ -95,6 +95,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 |---|---|---|---|
 | `fetch get <url>` | Guarded GET: allow-list, robots, pacing, 429 `Retry-After`; stores bytes with sha256 and provenance | url → `raw.fetch` row, object | `fetch/guard.py`, `http.py`, `live/common.py` (exists as library; CLI planned) |
 | `fetch browser-download <url>` | Public-UI download via Playwright `expect_download`; the file is bound to the URL when saved | url → file + ledger row, or a gap with reason | `fetch/browser.py`, `crawl_ecfs_docs*.py` (exists as library) |
+| `import <target>` | Load already-fetched files and link existing document rows | raw dir or database → source records, harvest rows, no second active version | `runtime/import_existing.py` (exists) |
 | `harvest plan <scope>` | Enumerate every attachment link from stored records into the ledger | scope → `harvest_item` rows, expected total | `enumerate_attachments.py`, `browser_queue*.json` (exists) |
 | `harvest run <scope>` | Walk the ledger through the access ladder, paced | scope → items stored or gap-with-reason | `document_harvest.py`, `worker.handle_document`, `next_batch.sh` (exists) |
 | `crawl portal <spec>` | Enumerate and crawl a JavaScript portal through its public UI; resumable | spec → records, exhibits, state | `connectors/templates/portal_crawl.py`; ICFS uses `icfs_page.py` (exists) |
@@ -271,3 +272,6 @@ Jason decided:
 13. **`live/` and `main-src/` were never tracked.** `.gitignore` lists both. The hygiene test already rejects those prefixes. Nothing was deleted from git. The egress=`vm` re-test of 23-320 attachment URLs remains a manual step on the production VM.
 14. **Schema changes are reviewed, not banned.** A new table, column, view, or concept is allowed when `regintel schema review` shows it does not duplicate an existing concept, cross-source queries stay one query, and the name fits the ontology. The review is an ADR in `docs/decisions/` and a row in `ontology.schema_proposal` / `ontology.adr`. CI rejects a migration that adds a table or column and does not name that ADR. A large shared concept still waits on the human gate. A small source extension proceeds after the ADR.
 15. **Native PDF locators are passage boxes.** `extract/pdf.py` unions the word boxes that make up a chunk. A page with no words keeps the page rectangle. Non-paged files keep a whole-document locator.
+16. **A source is a spec plus parameters.** `fcc.ecfs:docket=26-302`, `fcc.icfs:service=sat`, and `fcc.uls:bundle=microwave` bind one spec. The same scope key (`ecfs.docket.26-302`) binds the same way. Onboard, the worker, and the portal read `fetch.template`, the spec's pace, and the spec's fixture paths. `workflow.harvest_item.parent_record_id` (migration `0005`) is the attachment's parent `raw.source_record`.
+17. **Already-fetched bytes are an import, not a second loader.** `regintel import` reads the spec `import` block. `--from-database` links existing `doc` versions to `harvest_item` and does not insert another version. `--raw-dir` reads the declared layout. Empty and missing captures are `gap` rows.
+18. **Completeness is `regintel coverage` with no run id.** One row per scope: records loaded against the reported total, and attachment total, downloaded, extracted, OCR, and gaps.

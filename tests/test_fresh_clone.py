@@ -36,3 +36,21 @@ def test_fixture_onboard_has_locators_a_citation_and_no_suspicious_file(db):
     assert found["hits"][0]["quote"]
     report = audit_attachments(db, "ecfs.docket.23-320")
     assert report["counts"]["suspicious"] == 0
+
+
+def test_other_docket_and_icfs_service_onboard_from_specs(db):
+    """17-108 filings are the rows from the captured page that name that docket.
+
+    On that page the proceedings_name bucket for 17-108 is 89. The express and
+    disseminated buckets in the trimmed file are set to 89 so reconcile, which
+    requires those buckets to agree, can load it. The service onboard uses the
+    parameterized spec.
+    """
+    other = onboard_target(db, "fcc.ecfs:docket=17-108", settings=load_settings(), confirm_sample_backfill=True)
+    assert other.status == "completed"
+    icfs = onboard_target(db, "fcc.icfs:service=sat", settings=load_settings(), confirm_sample_backfill=True)
+    assert icfs.status == "completed"
+    filings = db.execute(
+        text("SELECT count(*) FROM canonical.ext_fcc_ecfs_filing_v WHERE id_submission IS NOT NULL")
+    ).scalar_one()
+    assert int(filings) > 0

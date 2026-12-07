@@ -38,7 +38,7 @@ class PortalProfile:
     per_min: int
     min_delay_ms: int
     sample_cap: int
-    full_cap: int
+    full_cap: int | None
     application_url: Callable[[str], str]
     natural_key: Callable[[str], str]
     parse: Callable[[str, str], dict]
@@ -48,38 +48,51 @@ class PortalProfile:
     history_gap: dict
 
 
-def icfs_profile() -> PortalProfile:
-    """SAT filings on the public ICFS home lists. Parser is icfs_page."""
+def profile_from_spec(spec: dict) -> PortalProfile:
+    """Build the portal profile from a bound spec. Pace and service come from the spec."""
+    from urllib.parse import urlparse
+
     from regintel.connectors.icfs_page import looks_like_js_shell, parse_icfs_page, select_file_numbers
 
-    base = "https://fccprod.servicenowservices.com/icfs"
+    service = str((spec.get("scope") or {}).get("filter", {}).get("subsystem") or "").upper()
+    base = spec["access"]["base_url"].rstrip("/")
+    home = spec["fetch"].get("home") or base
+    host = urlparse(home).hostname or ""
+    polite = spec["fetch"]["politeness"]
+    limits = spec["fetch"].get("limits") or {}
+    scope_key = spec["scope"]["key"]
     return PortalProfile(
-        source_key="fcc.icfs",
-        spec_key="icfs.sat",
-        scope_key="icfs.sat",
-        home_url=base + "?id=ibfs_home",
-        host="fccprod.servicenowservices.com",
-        per_min=6,
-        min_delay_ms=10_000,
-        sample_cap=20,
-        full_cap=500,
-        application_url=lambda number: f"{base}?id=ibfs_application_summary&number={number}",
+        source_key=spec["source"]["key"],
+        spec_key=scope_key,
+        scope_key=scope_key,
+        home_url=home,
+        host=host,
+        per_min=int(polite["max_requests_per_min"]),
+        min_delay_ms=int(polite["min_delay_ms"]),
+        sample_cap=int(limits.get("sample") or 20),
+        full_cap=limits.get("full"),
+        application_url=lambda number, root=base: f"{root}?id=ibfs_application_summary&number={number}",
         natural_key=lambda number: f"icfs:{number}",
         parse=parse_icfs_page,
-        select=lambda numbers: select_file_numbers(numbers, "SAT"),
+        select=lambda numbers, code=service: select_file_numbers(numbers, code),
         shell=looks_like_js_shell,
-        service="SAT",
+        service=service,
         history_gap={
-            "what": "SAT history the rendered home lists do not show",
+            "what": f"{service} history the rendered home lists do not show",
             "why": (
-                "icfs.sat opens SAT file numbers on the rendered public home lists "
+                f"{scope_key} opens {service} file numbers on the rendered public home lists "
                 "(Recent Filings, Recent Actions, Recent Public Notices) and downloads "
                 "their exhibits. It does not run an Advanced Search history crawl and "
-                "does not ingest SES, ITC, or SCL numbers shown beside them."
+                "does not ingest other services shown beside them."
             ),
-            "host": "fccprod.servicenowservices.com",
+            "host": host,
         },
     )
+
+
+def icfs_profile(spec: dict) -> PortalProfile:
+    """Portal profile for a bound spec."""
+    return profile_from_spec(spec)
 
 
 def portal_plan(profile: PortalProfile, *, limit: int | None = None) -> dict:
@@ -113,7 +126,7 @@ def crawl_portal(
 
     http = transport or httpx_transport
     source_id = platform.sources[profile.source_key]
-    version_id = platform.versions[profile.spec_key]
+    version_id = platform.versions[profile.scope_key]
     ingest_id = _ingest_run(session, version_id, run_id)
     clock = VirtualClock() if transport is not None else WallClock()
     limiter = RateLimiter(profile.per_min, profile.min_delay_ms, clock)
@@ -225,7 +238,8 @@ def crawl_portal(
     else:
         cap = profile.full_cap
     try:
-        for number in kept[:cap]:
+        selected = kept if cap is None else kept[:cap]
+        for number in selected:
             if _already_stored(session, source_id, profile.natural_key(number)):
                 skipped.append(number)
                 continue
@@ -259,39 +273,86 @@ def crawl_portal(
                         "byte_size": nbytes,
                     }
                 )
+                if blob.status == 429:
+                    limiter.clock.sleep(_retry_after_seconds(blob.headers))
+                    blob = http(exhibit)
+                    nbytes = payload_byte_count(blob.body, blob.headers)
+                    _log(
+                        {
+                            "url": exhibit,
+                            "method": "GET",
+                            "status": blob.status,
+                            "byte_size": nbytes,
+                        }
+                    )
                 if blob.status == 403:
                     raise BrowserBlocked("403")
                 if blob.status >= 400:
+                    why = f"HTTP {blob.status}"
+                    if blob.status == 429:
+                        why = "HTTP 429 after honoring Retry-After"
                     gaps.append(
                         {
                             "what": f"exhibit download failed {exhibit}",
-                            "why": f"HTTP {blob.status}",
-                            "host": "api-prod.fcc.gov",
+                            "why": why,
+                            "host": profile.host,
                             "http_status": blob.status,
                         }
                     )
                     continue
-                name = exhibit.rsplit("/", 1)[-1] + ".bin"
+                name = _attachment_name(blob.headers, exhibit)
                 path = repo_root() / ".data" / "tmp" / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(blob.body)
-                store_pdf(
-                    session,
-                    store,
-                    source_id=source_id,
-                    path=path,
-                    source_url=exhibit,
-                    title=name,
-                    doc_kind="exhibit",
-                    scope_key=profile.scope_key,
-                    run_id=run_id,
-                )
+                try:
+                    store_pdf(
+                        session,
+                        store,
+                        source_id=source_id,
+                        path=path,
+                        source_url=exhibit,
+                        title=name,
+                        doc_kind="exhibit",
+                        scope_key=profile.scope_key,
+                        run_id=run_id,
+                    )
+                except Exception as exc:
+                    gaps.append(
+                        {
+                            "what": f"exhibit not stored {exhibit}",
+                            "why": f"{type(exc).__name__}: {exc}"[:300],
+                            "host": profile.host,
+                        }
+                    )
             written.append(parsed["file_number"])
             session.commit()
     except BrowserBlocked as denied:
         blocked = denied.reason
         gaps.append(_blocked_gap(profile, denied.reason))
     return _finish()
+
+
+def _retry_after_seconds(headers) -> float:
+    raw = ""
+    if headers:
+        raw = headers.get("Retry-After") or headers.get("retry-after") or ""
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def _attachment_name(headers, url: str) -> str:
+    disposition = ""
+    if headers:
+        disposition = headers.get("content-disposition") or headers.get("Content-Disposition") or ""
+    marker = "filename="
+    if marker in disposition.lower():
+        part = disposition[disposition.lower().index(marker) + len(marker):].strip().strip('"').split(";")[0]
+        if part:
+            return part
+    leaf = url.rsplit("/", 1)[-1].split("?")[0]
+    return leaf or "attachment.bin"
 
 
 def _blocked_gap(profile: PortalProfile, reason: str) -> dict:

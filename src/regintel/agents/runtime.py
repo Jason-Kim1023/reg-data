@@ -88,6 +88,9 @@ ALLOWED_REGINTEL = (
     "regintel crawl portal",
     "regintel ingest document",
     "regintel schema review",
+    "regintel spec validate",
+    "regintel spec probe",
+    "regintel import",
 )
 
 

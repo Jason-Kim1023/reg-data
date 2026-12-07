@@ -10,6 +10,7 @@ Read `AGENTS.md` first, then the playbook for the task. A playbook names the `re
 | Bulk database (ULS) | `source-types/bulk-database.md` |
 | Paged JSON API | `source-types/rest-api.md` |
 | Attachment download | `steps/attachment-harvest.md` |
+| Already-fetched files and existing rows | `steps/import-existing.md` |
 | Text, OCR, locators | `steps/extract.md` |
 | Audit, coverage, completion | `steps/validation-and-done.md` |
 | CAPTCHA, login, 403 | `steps/access-blocks.md` |

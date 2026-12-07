@@ -182,153 +182,180 @@ def seed_platform(session: Session, specs: list[dict[str, Any]] | None = None) -
             version=ONTOLOGY_VERSION,
         )
 
-    source_types = {
-        "fcc.uls": ("licensing_db", "Universal Licensing System"),
-        "fcc.ecfs": ("filing_system", "Electronic Comment Filing System"),
-        "fcc.icfs": ("filing_system", "International Communications Filing System"),
-        "fcc.els": ("licensing_db", "Experimental Licensing System"),
-    }
     sources: dict[str, UUID] = {}
     versions: dict[str, UUID] = {}
+    for spec in _scopes_to_seed(specs):
+        _seed_one(session, authority_id, spec, sources, versions)
+    return PlatformIds(authority_id=authority_id, sources=sources, versions=versions)
+
+
+def ensure_scope(session: Session, platform: PlatformIds, spec: dict[str, Any]) -> PlatformIds:
+    """Create the integration row for a bound scope that seed has not seen yet."""
+    _seed_one(session, platform.authority_id, spec, platform.sources, platform.versions)
+    return platform
+
+
+def _scopes_to_seed(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from regintel.connectors.targets import bind_spec
+
+    chosen: list[dict[str, Any]] = []
     for spec in specs:
-        source_key = spec["source"]["key"]
-        scope_key = spec["scope"]["key"]
-        source_type, name = source_types[source_key]
-        row = first(session, "SELECT source_id FROM registry.source WHERE source_key = :key", key=source_key)
-        if row:
-            source_id = row["source_id"]
-        else:
-            source_id = uuid4()
-            lifecycle = "paused" if spec.get("status") == "parked" else "onboarding"
-            exec_(
-                session,
-                """
-                INSERT INTO registry.source (
-                    source_id, source_key, authority_id, name, source_type, lifecycle_state
-                ) VALUES (:id, :key, :auth, :name, :stype, :life)
-                """,
-                id=source_id,
-                key=source_key,
-                auth=authority_id,
-                name=name,
-                stype=source_type,
-                life=lifecycle,
-            )
-        sources[source_key] = source_id
-        access = spec["access"]
+        seeds = (spec.get("fixtures") or {}).get("seed_values") or []
+        if "{" in spec["scope"]["key"]:
+            for values in seeds:
+                chosen.append(bind_spec(spec, {str(key): str(value) for key, value in values.items()}))
+            continue
+        chosen.append(spec)
+    return chosen
+
+
+def _seed_one(
+    session: Session,
+    authority_id: UUID,
+    spec: dict[str, Any],
+    sources: dict[str, UUID],
+    versions: dict[str, UUID],
+) -> None:
+    if "{" in spec["scope"]["key"]:
+        return
+    source_key = spec["source"]["key"]
+    scope_key = spec["scope"]["key"]
+    source_type = spec["source"].get("source_type") or "other"
+    name = spec["source"].get("name") or source_key
+    row = first(session, "SELECT source_id FROM registry.source WHERE source_key = :key", key=source_key)
+    if row:
+        source_id = row["source_id"]
+    else:
+        source_id = uuid4()
+        lifecycle = "paused" if spec.get("status") == "parked" else "onboarding"
         exec_(
             session,
             """
-            INSERT INTO registry.access_policy (
-                source_id, fetch_mode, max_requests_per_min, max_concurrency, min_delay_ms,
-                user_agent, respect_robots, robots_stance, incremental_strategy, egress_allowlist,
-                denied_methods
-            ) VALUES (
-                :source, :mode, :rpm, 1, :delay,
-                :ua, true, :robots, :incr, :allow, '{POST,PUT,PATCH,DELETE}'
-            )
-            ON CONFLICT (source_id) DO NOTHING
+            INSERT INTO registry.source (
+                source_id, source_key, authority_id, name, source_type, lifecycle_state
+            ) VALUES (:id, :key, :auth, :name, :stype, :life)
             """,
-            source=source_id,
-            mode=spec["fetch"]["mode"],
-            rpm=spec["fetch"]["politeness"]["max_requests_per_min"],
-            delay=spec["fetch"]["politeness"]["min_delay_ms"],
-            ua=spec["fetch"]["politeness"]["user_agent"],
-            robots=spec["access"].get("robots") or "unknown",
-            incr=spec["update"]["style"]
-            if spec["update"]["style"] in {"delta_files", "cursor", "date_window", "snapshot_diff", "none"}
-            else "none",
-            allow=list(access["egress_allowlist"]),
+            id=source_id,
+            key=source_key,
+            auth=authority_id,
+            name=name,
+            stype=source_type,
+            life=lifecycle,
         )
-        lineage = f"{source_key}/{scope_key}"
-        spec_art = put_artifact(
-            session,
-            artifact_type="SourceSpecification",
-            lineage_key=lineage,
-            payload={"scope": scope_key, "status": spec.get("status")},
-            agent="reverse_eng",
+    sources[source_key] = source_id
+    access = spec["access"]
+    exec_(
+        session,
+        """
+        INSERT INTO registry.access_policy (
+            source_id, fetch_mode, max_requests_per_min, max_concurrency, min_delay_ms,
+            user_agent, respect_robots, robots_stance, incremental_strategy, egress_allowlist,
+            denied_methods
+        ) VALUES (
+            :source, :mode, :rpm, 1, :delay,
+            :ua, true, :robots, :incr, :allow, '{POST,PUT,PATCH,DELETE}'
         )
-        map_art = put_artifact(
+        ON CONFLICT (source_id) DO NOTHING
+        """,
+        source=source_id,
+        mode=spec["fetch"]["mode"],
+        rpm=spec["fetch"]["politeness"]["max_requests_per_min"],
+        delay=spec["fetch"]["politeness"]["min_delay_ms"],
+        ua=spec["fetch"]["politeness"]["user_agent"],
+        robots=spec["access"].get("robots") or "unknown",
+        incr=spec["update"]["style"]
+        if spec["update"]["style"] in {"delta_files", "cursor", "date_window", "snapshot_diff", "none"}
+        else "none",
+        allow=list(access["egress_allowlist"]),
+    )
+    lineage = f"{source_key}/{scope_key}"
+    spec_art = put_artifact(
+        session,
+        artifact_type="SourceSpecification",
+        lineage_key=lineage,
+        payload={"scope": scope_key, "status": spec.get("status")},
+        agent="reverse_eng",
+    )
+    map_art = put_artifact(
+        session,
+        artifact_type="MappingProposal",
+        lineage_key=lineage,
+        payload={"ontology_version": ONTOLOGY_VERSION},
+        agent="ontology",
+    )
+    pkg_art = put_artifact(
+        session,
+        artifact_type="IntegrationPackage",
+        lineage_key=lineage,
+        payload={"template": spec["fetch"]["template"], "fetch_mode": spec["fetch"]["mode"]},
+        agent="builder",
+    )
+    integ = first(
+        session,
+        "SELECT integration_id FROM registry.integration WHERE source_id = :source AND scope_key = :scope",
+        source=source_id,
+        scope=scope_key,
+    )
+    if integ:
+        integration_id = integ["integration_id"]
+    else:
+        integration_id = uuid4()
+        state = "parked" if spec.get("status") == "parked" else "building"
+        exec_(
             session,
-            artifact_type="MappingProposal",
-            lineage_key=lineage,
-            payload={"ontology_version": ONTOLOGY_VERSION},
-            agent="ontology",
-        )
-        pkg_art = put_artifact(
-            session,
-            artifact_type="IntegrationPackage",
-            lineage_key=lineage,
-            payload={"template": spec["fetch"]["template"], "fetch_mode": spec["fetch"]["mode"]},
-            agent="builder",
-        )
-        integ = first(
-            session,
-            "SELECT integration_id FROM registry.integration WHERE source_id = :source AND scope_key = :scope",
+            """
+            INSERT INTO registry.integration (integration_id, source_id, scope_key, state)
+            VALUES (:id, :source, :scope, :state)
+            """,
+            id=integration_id,
             source=source_id,
             scope=scope_key,
+            state=state,
         )
-        if integ:
-            integration_id = integ["integration_id"]
-        else:
-            integration_id = uuid4()
-            state = "parked" if spec.get("status") == "parked" else "building"
-            exec_(
-                session,
-                """
-                INSERT INTO registry.integration (integration_id, source_id, scope_key, state)
-                VALUES (:id, :source, :scope, :state)
-                """,
-                id=integration_id,
-                source=source_id,
-                scope=scope_key,
-                state=state,
-            )
-        if spec.get("status") == "parked":
-            continue
-        ver = first(
-            session,
-            """
-            SELECT integration_version_id FROM registry.integration_version
-             WHERE integration_id = :id AND semver = '1.0.0'
-            """,
-            id=integration_id,
+    if spec.get("status") == "parked":
+        return
+    ver = first(
+        session,
+        """
+        SELECT integration_version_id FROM registry.integration_version
+         WHERE integration_id = :id AND semver = '1.0.0'
+        """,
+        id=integration_id,
+    )
+    if ver:
+        versions[scope_key] = ver["integration_version_id"]
+        return
+    version_id = uuid4()
+    config_sha = hashlib.sha256(lineage.encode()).hexdigest()
+    exec_(
+        session,
+        """
+        INSERT INTO registry.integration_version (
+            integration_version_id, integration_id, semver, template, fetch_mode,
+            package_artifact_id, spec_artifact_id, mapping_artifact_id, ontology_version,
+            config_sha256, status
+        ) VALUES (
+            :id, :integration, '1.0.0', :template, :mode,
+            :pkg, :spec, :mapping, :ontology, :sha, 'active'
         )
-        if ver:
-            versions[scope_key] = ver["integration_version_id"]
-            continue
-        version_id = uuid4()
-        config_sha = hashlib.sha256(lineage.encode()).hexdigest()
-        exec_(
-            session,
-            """
-            INSERT INTO registry.integration_version (
-                integration_version_id, integration_id, semver, template, fetch_mode,
-                package_artifact_id, spec_artifact_id, mapping_artifact_id, ontology_version,
-                config_sha256, status
-            ) VALUES (
-                :id, :integration, '1.0.0', :template, :mode,
-                :pkg, :spec, :mapping, :ontology, :sha, 'active'
-            )
-            """,
-            id=version_id,
-            integration=integration_id,
-            template=_template(spec),
-            mode=spec["fetch"]["mode"],
-            pkg=pkg_art,
-            spec=spec_art,
-            mapping=map_art,
-            ontology=ONTOLOGY_VERSION,
-            sha=config_sha,
-        )
-        exec_(
-            session,
-            "UPDATE registry.integration SET active_version_id = :ver, state = 'shadow' WHERE integration_id = :id",
-            ver=version_id,
-            id=integration_id,
-        )
-        versions[scope_key] = version_id
-    return PlatformIds(authority_id=authority_id, sources=sources, versions=versions)
+        """,
+        id=version_id,
+        integration=integration_id,
+        template=_template(spec),
+        mode=spec["fetch"]["mode"],
+        pkg=pkg_art,
+        spec=spec_art,
+        mapping=map_art,
+        ontology=ONTOLOGY_VERSION,
+        sha=config_sha,
+    )
+    exec_(
+        session,
+        "UPDATE registry.integration SET active_version_id = :ver, state = 'shadow' WHERE integration_id = :id",
+        ver=version_id,
+        id=integration_id,
+    )
+    versions[scope_key] = version_id
 
 
 def _template(spec: dict) -> str:

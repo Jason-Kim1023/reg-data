@@ -4,9 +4,19 @@
 # AND cross-checked on complete/l_micro.zip (counts dated Sun Nov 29 09:37 EST 2026): every LO row has 51 fields, every AN row 38.
 spec_format_version: "1.0"
 status: active
-source: {key: fcc.uls, authority: FCC, sub_authority: WTB, jurisdiction: US}
+source: {key: fcc.uls, name: "Universal Licensing System", source_type: licensing_db, authority: FCC, sub_authority: WTB, jurisdiction: US}
+parameters:
+  bundle:
+    description: "ULS scope name. The fixture directory for this spec is the microwave daily slice."
+    required: true
+    pattern: "^[a-z][a-z0-9_]*$"
+fixtures:
+  seed_values:
+    - {bundle: microwave}
+  directory: "uls/l_mw_fri"
+  golden_member: "tests/golden/spacex_en.dat"
 scope:
-  key: uls.microwave
+  key: "uls.{bundle}"
   description: "Part 101 microwave licenses (CF, MG, MW, AS, CT, TS, TI, …) with locations, paths, antennas, frequencies, emissions."
   filter: {field: HD.radio_service_code, in: [CF, MG, MW, AS, CT, TS, TI, CE, CJ, CL, CP, CR, CW, CY, CZ, MM, PE, TB, TP]}
 documentation:

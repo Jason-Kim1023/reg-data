@@ -5,11 +5,30 @@
 # no Table API; no login; no CSV/Excel list.do exports (401).
 spec_format_version: "1.0"
 status: active
-source: {key: fcc.icfs, authority: FCC, sub_authority: SB, jurisdiction: US}
+source: {key: fcc.icfs, name: "International Communications Filing System", source_type: filing_system, authority: FCC, sub_authority: SB, jurisdiction: US}
+parameters:
+  service:
+    description: "ICFS service code in lowercase, matching the file-number prefix"
+    required: true
+    pattern: "^[a-z]{3}$"
+fixtures:
+  seed_values:
+    - {service: sat}
+import:
+  empty_is_gap: true
+  records:
+    format: html
+    glob: "applications/*/page.html"
+    natural_key: "icfs:{parent_dir}"
+    record_type: application
+  attachments:
+    glob: "applications/*/exhibits/*"
+    parent_from_path: "applications/(?P<parent>[^/]+)/"
+  parent_natural_key: "icfs:{parent}"
 scope:
-  key: icfs.sat
+  key: "icfs.{service}"
   description: "SAT subsystem filings (LOA, MOD, STA, AMD, PDR...) with status, applicant, FRN, call sign, public notices, pleadings and exhibits."
-  filter: {subsystem: SAT}
+  filter: {subsystem: "{service}"}
 documentation:
   - {title: "ICFS public portal", url: "https://fccprod.servicenowservices.com/icfs", kind: help_page}
   - {title: "ICFS launch public notice DA 25-510", url: "https://docs.fcc.gov/public/attachments/DA-25-510A1_Rcd.pdf", kind: notice}
@@ -40,6 +59,8 @@ access:
 fetch:
   template: custom_plugin
   mode: browser
+  home: "https://fccprod.servicenowservices.com/icfs?id=ibfs_home"
+  limits: {sample: 20, full: null}
   request:
     path: "?id=ibfs_application_summary&number={file_number}"
     browser_steps:

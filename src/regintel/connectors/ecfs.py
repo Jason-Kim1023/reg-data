@@ -21,6 +21,7 @@ def build_filings_request(
     limit: int,
     api_key: str,
     extra: dict[str, str] | None = None,
+    base_url: str = "https://publicapi.fcc.gov/ecfs/filings",
 ) -> tuple[str, str]:
     params = {
         "proceedings.name": docket,
@@ -31,7 +32,7 @@ def build_filings_request(
     }
     if extra:
         params.update(extra)
-    url = "https://publicapi.fcc.gov/ecfs/filings?" + urlencode(params)
+    url = base_url.rstrip("?") + "?" + urlencode(params)
     return "GET", url
 
 
@@ -92,21 +93,24 @@ def reconciles(observed: int, expected: int, tolerance_pct: float = 0.5) -> bool
     return abs(observed - expected) / expected * 100.0 <= tolerance_pct
 
 
-# Phase 3 non-express total for docket 23-320 (aggregation bucket, not the 10-row page).
+# Acceptance-fixture fact. The engine does not treat this as every docket's total.
 PHASE3_NONEXPRESS_TOTAL = 577
 
 
-def reconcile_docket_aggregations(payload: dict[str, Any], docket: str = "23-320") -> dict[str, Any]:
-    """Compare aggregation buckets that all count the same filtered population."""
+def reconcile_docket_aggregations(payload: dict[str, Any], docket: str) -> dict[str, Any]:
+    """Compare aggregation buckets that all count the same filtered population.
+
+    The docket's own proceedings_name bucket is the expected total, so any
+    proceeding works. Buckets that disagree fail the reconcile.
+    """
     docket_n = aggregation_count(payload, "proceedings_name", docket)
     express_n = aggregation_count(payload, "express_comment", "0")
     status_n = aggregation_count(payload, "filingstatus_description", "DISSEMINATED")
     numbers = {"proceedings_name": docket_n, "express_comment_0": express_n, "disseminated": status_n}
     present = [n for n in numbers.values() if n is not None]
-    ok = bool(present) and all(reconciles(n, PHASE3_NONEXPRESS_TOTAL) for n in present)
-    if docket_n is not None and express_n is not None:
-        ok = ok and reconciles(docket_n, express_n)
-    return {"ok": ok, "counts": numbers, "expected": PHASE3_NONEXPRESS_TOTAL}
+    expected = docket_n if docket_n is not None else (present[0] if present else None)
+    ok = expected is not None and all(reconciles(n, expected) for n in present)
+    return {"ok": ok, "counts": numbers, "expected": expected}
 
 
 def document_host(url: str) -> str:
