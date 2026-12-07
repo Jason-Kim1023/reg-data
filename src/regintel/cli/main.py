@@ -129,7 +129,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="OCR stored PDFs whose active text is empty",
         description="OCR stored PDFs whose active text is empty, using Tesseract word boxes.",
     )
-    extract_ocr.add_argument("--scope", default=None, help="registry.source source_key; default is every source")
+    extract_ocr.add_argument(
+        "--scope",
+        default=None,
+        help="source_key, integration scope_key, or harvest scope_key; default is every source",
+    )
+    extract_ocr.add_argument("--only-low-text", action="store_true", help="also OCR text at or below --max-chars")
+    extract_ocr.add_argument("--max-chars", type=int, default=80, help="with --only-low-text, the character ceiling")
+    extract_ocr.add_argument("--per-minute", type=int, default=30, help="pause between documents; 0 does not pause")
+    extract_ocr.add_argument("--limit", type=int, default=None, help="stop after this many documents")
     extract_ocr.add_argument("--dry-run", action="store_true")
     extract_backfill = extract_sub.add_parser(
         "backfill-locators",
@@ -478,7 +486,16 @@ def main(argv: list[str] | None = None) -> int:
             if args.extract_cmd == "run":
                 payload = extract_document(session, settings, args.document, dry_run=args.dry_run)
             elif args.extract_cmd == "ocr":
-                payload = ocr_documents(session, settings, scope=args.scope, dry_run=args.dry_run)
+                payload = ocr_documents(
+                    session,
+                    settings,
+                    scope=args.scope,
+                    dry_run=args.dry_run,
+                    only_low_text=bool(args.only_low_text),
+                    max_chars=args.max_chars,
+                    per_minute=0 if args.dry_run else args.per_minute,
+                    limit=args.limit,
+                )
             else:
                 payload = backfill_locators(session, scope=args.scope, dry_run=args.dry_run)
             print(json.dumps(payload, indent=2, default=str))
