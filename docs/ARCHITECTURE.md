@@ -87,7 +87,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | `source discover <target>` | List the sources for a target | target → candidates with evidence | planned (Grok task, no code today) |
 | `spec validate <target>` | Check a spec against the source schema | spec → pass or a list of errors | `connectors/spec_check.py` (exists) |
 | `schema review` | Print concepts, tables, and overlap for a proposed change | proposal → overlap, gate | `validation/schema_review.py` (exists) |
-| `spec probe <target>` | One sample: fixture when live HTTP is off, one GET when it is on | spec → reported total, field names, attachment patterns | `connectors/spec_check.py` (exists) |
+| `spec probe <target>` | One sample: fixture when live HTTP is off; one GET of the first page or the first CSV when it is on | spec → reported total, field names, attachment patterns | `connectors/spec_check.py` (exists) |
 
 ### Collect
 

@@ -1,0 +1,55 @@
+# Ofcom — Office of Communications
+
+Facts for the United Kingdom. The source recipe is `specs/ofcom/spectrum_auction.spec.yaml`. The query is `docs/decisions/0007-spectrum-auction-award.md`.
+
+## Jurisdiction
+
+`GB`. `data_protection_regime` is `gdpr_like`. The notice used here is company names and public fees, not personal data. The policy gate `new_jurisdiction_pii` is written for the first source in such a jurisdiction, and the onboard context does not pass the fields that gate reads, so it does not fire. Do not set the regime to `none` to hide that. Do not weaken the rule.
+
+## Award chosen
+
+The completed **700 MHz and 3.6–3.8 GHz** award. The regulation 121 notice is dated **27 April 2021**. It names four winners, ten frequency ranges, and one fee per winner.
+
+| Winner | Fee | Ranges |
+|---|---|---|
+| EE Limited | £475,000,000 | 723–733, 778–788, 738–758, 3680–3720 MHz |
+| Hutchison 3G UK Limited | £280,000,000 | 713–723, 768–778 MHz |
+| Telefónica UK Limited | £448,000,000 | 703–713, 758–768, 3760–3800 MHz |
+| Vodafone Limited | £176,400,000 | 3720–3760 MHz |
+
+The fee is the winner's total (`price_scope = bidder`). It repeats on each range. The grain of a loaded row is one range, so the source total is **10**, not 4.
+
+The parameter is locked to `700mhz-2021`. `tabular_file` reads one file URL. A second award is a second spec.
+
+The principal-stage CSV (44 data rows) and the assignment-stage CSV (19 data rows) are bid files. This onboard does not GET them. Assignment-stage prices for 3.6 GHz are the published token `REDACTED`. They are not the licence fee. Copies of the text received on 2026-12-07 are under `samples/ofcom/700mhz-2021/`.
+
+## The file this onboard GETs
+
+`https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352`
+
+The fixture is the text of that notice, not the PDF bytes. A live response whose body starts with `%PDF` is turned into page text and then the same parser.
+
+## Access, checked 2026-12-07
+
+The award page states no rate limit. The client copies the ULS politeness: 600 per minute, no minimum delay. The tabular GET does not set a user agent. The playbook for this template says not to.
+
+`robots.txt` allows `/spectrum/frequencies/`, `/spectrum/spectrum-awards/`, and `/siteassets/`. It disallows `/episerver/`, `/utils/`, `/externalcontentview/`, `/listed-events-consent-form`, and query strings on `/siteassets/resources/documents/consultations/`. The notice is not in those paths.
+
+From the cloud-agent network, `GET` of `www.ofcom.org.uk` returned **403** and a Cloudflare interstitial (`cf-mitigated: challenge`, title "Just a moment"). Headless Chrome returned the same page. Playwright is not installed. That is a stop. The onboard records `registry.access_observation` and a coverage gap and does not retry. A network that receives the PDF loads it.
+
+## Query
+
+```sql
+SELECT jurisdiction_code, auction_id, winner_name, price_amount, price_currency,
+       price_scope, gross_license_price, net_license_price, freq_low_hz, freq_high_hz
+  FROM canonical.spectrum_auction_award
+ ORDER BY jurisdiction_code, auction_id, winner_name, freq_low_hz;
+```
+
+Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price`. Its spectrum rows have no hertz. Both awards are rows of this view.
+
+```
+regintel spec validate 'ofcom.spectrum_auction:auction=700mhz-2021'
+regintel spec probe 'ofcom.spectrum_auction:auction=700mhz-2021'
+regintel onboard 'ofcom.spectrum_auction:auction=700mhz-2021'
+```

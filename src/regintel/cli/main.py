@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="run onboard for one source, or the checked-in sources when no target is given",
         description="Run onboard for one source. Parameters use source:name=value, for example fcc.ecfs:docket=26-302.",
     )
-    onboard.add_argument("target", nargs="?", help="scope or source key; default is the three active sources")
+    onboard.add_argument("target", nargs="?", help="scope or source key; default is every active source")
     onboard.add_argument(
         "--fixtures", action="store_true", help="read samples/ and allow DEMO_KEY; no live HTTP"
     )

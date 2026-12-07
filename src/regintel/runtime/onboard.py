@@ -313,6 +313,26 @@ def onboard_target(
         return OnboardResult(
             target, "parked", str(run_id), fetch_count(session, source_id), {"resumed": "parked"}
         )
+    if existing and existing["status"] == "failed" and existing["state"] == "BLOCKED_NEEDS_HUMAN":
+        # A challenge on one network does not stick the scope. The next run is a new row.
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + uuid4().hex[:8]
+        request_id = create_request(
+            session,
+            target_ref=f"{source_key}/{scope_key}",
+            idempotency_key=f"onboard:{scope_key}:{settings.history_mode}:retry:{stamp}",
+            history_mode=settings.history_mode
+            if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
+            else "sample",
+            requested_by=settings.operator,
+        )
+        run_id = create_run(
+            session,
+            request_id=request_id,
+            source_id=source_id,
+            scope_key=scope_key,
+            idempotency_key=f"run:{scope_key}:{settings.history_mode}:retry:{stamp}",
+        )
+        existing = None
     if (
         existing
         and existing["status"] == "waiting"
@@ -439,6 +459,9 @@ def onboard_target(
         detail = ingest_tabular(
             session, settings, platform, spec, run_id, limit=limit, transport=transport
         )
+        if detail.get("reason") in {"http_status", "captcha"}:
+            set_run(session, run_id, state="BLOCKED_NEEDS_HUMAN", status="failed")
+            return OnboardResult(target, "blocked", str(run_id), 0, detail)
     elif template == "custom_plugin" or spec["fetch"].get("mode") == "browser":
         recorded = recorded_from_fixture(settings)
         detail = ingest_icfs(
@@ -516,7 +539,7 @@ def onboard_pilot(
     settings: Settings | None = None,
     confirm_sample_backfill: bool = False,
 ) -> list[OnboardResult]:
-    """The three active sources, then cross-source resolution. ELS is not called."""
+    """Every active spec, then cross-source resolution. Parked specs are not called."""
     settings = settings or load_settings()
     specs = load_specs(settings.specs_dir)
     platform = seed_platform(session, specs)

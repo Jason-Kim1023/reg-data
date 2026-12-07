@@ -1,0 +1,20 @@
+Bidder,Band,Assignment,Frequencies,Amount
+EE,700 MHz paired,xxoooo,703-713MHz/758-768MHz,0
+EE,700 MHz paired,ooxxoo,713-723MHz/768-778MHz,164509000
+EE,700 MHz paired,ooooxx,723-733MHz/778-788MHz,200009000
+EE,700 MHz individual,xxxx,738-758MHz,0
+EE,3.6 - 3.8 GHz,xxxxxxxxoooooooooooooooo,"3,680-3,720MHz",REDACTED
+EE,3.6 - 3.8 GHz,ooooooooxxxxxxxxoooooooo,"3,720-3,760MHz",REDACTED
+EE,3.6 - 3.8 GHz,ooooooooooooooooxxxxxxxx,"3,760-3,800MHz",REDACTED
+H3G,700 MHz paired,xxoooo,703-713MHz/758-768MHz,0
+H3G,700 MHz paired,ooxxoo,713-723MHz/768-778MHz,1002000
+H3G,700 MHz paired,ooooxx,723-733MHz/778-788MHz,1001000
+Telefonica,700 MHz paired,xxoooo,703-713MHz/758-768MHz,0
+Telefonica,700 MHz paired,ooxxoo,713-723MHz/768-778MHz,0
+Telefonica,700 MHz paired,ooooxx,723-733MHz/778-788MHz,23000000
+Telefonica,3.6 - 3.8 GHz,xxxxxxxxoooooooooooooooo,"3,680-3,720MHz",REDACTED
+Telefonica,3.6 - 3.8 GHz,ooooooooxxxxxxxxoooooooo,"3,720-3,760MHz",REDACTED
+Telefonica,3.6 - 3.8 GHz,ooooooooooooooooxxxxxxxx,"3,760-3,800MHz",REDACTED
+Vodafone,3.6 - 3.8 GHz,xxxxxxxxoooooooooooooooo,"3,680-3,720MHz",REDACTED
+Vodafone,3.6 - 3.8 GHz,ooooooooxxxxxxxxoooooooo,"3,720-3,760MHz",REDACTED
+Vodafone,3.6 - 3.8 GHz,ooooooooooooooooxxxxxxxx,"3,760-3,800MHz",REDACTED

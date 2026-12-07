@@ -13,7 +13,8 @@ from regintel.config import load_settings
 def load_specs(directory: Path | None = None) -> list[dict[str, Any]]:
     root = directory or load_settings().specs_dir
     specs = []
-    for path in sorted(root.glob("*.yaml")):
+    paths = sorted(root.rglob("*.yaml")) if root.is_dir() else []
+    for path in paths:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         data["_path"] = str(path)
         specs.append(data)

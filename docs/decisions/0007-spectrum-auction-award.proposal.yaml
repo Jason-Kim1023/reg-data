@@ -1,0 +1,22 @@
+title: Spectrum auction award view
+target: canonical.spectrum_auction_award
+kind: view
+change_size: small
+why: >
+  Ofcom licence grants and FCC Auction 105 are one question: who won which
+  frequencies, for what price, in which auction. Party, Event, Authorization,
+  and SpectrumAssignment already store those facts. The view is that query.
+  A new Auction concept would be large.
+alternatives:
+  - New concept canonical.ext_auction_result_v (large; waits for a person)
+  - Leave the join in documentation only
+columns:
+  - auction_id
+  - winner_name
+  - price_amount
+  - price_currency
+  - price_scope
+  - gross_license_price
+  - net_license_price
+  - freq_low_hz
+  - freq_high_hz

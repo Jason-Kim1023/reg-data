@@ -8,6 +8,8 @@ A pipe-delimited file whose columns are positions stays on `bulk_file`. This pla
 
 A spec with `fetch.template: tabular_file`. `fetch.files` has the URL. `archive: zip` and `member_pattern` pick the member. `fetch.parse.delimiter` defaults to a comma. `fetch.parse.attachment_columns` lists columns whose values are attachment URLs. Those URLs are planned on `workflow.harvest_item` with the row's `parent_record_id`. `regintel harvest run` downloads them.
 
+`fetch.parse.parser` names a module under `connectors/parsers/` when the file is not a header row. The module's `parse(record, text, context)` returns the rows. The mapping is still the spec's. Ofcom's regulation 121 notice uses this. See `playbooks/sources/ofcom.md`.
+
 `mapping.natural_key` is the row key. `{column}` and `{parameter}` are filled from the row and from `regintel onboard source:name=value`. A rule value in single quotes is a literal (`'granted'`). Any other rule value is a column, then a parameter, then itself. A rule that is not a field of the concept is stored on that concept's `attrs`.
 
 `mapping.entities[].from` is `row` or `file`. A `file` entity is written once (the proceeding, the public notice). A `row` entity is written per row (the party, the license). `mapping.relationships` names concepts, and the types are the shared ones (`holds`, `assigned_spectrum`, `resulted_in`, `filed_by`, `filed_in`).

@@ -2,6 +2,7 @@
 
 Newest first. Each line is a rule that already has a home in a playbook.
 
+- **2026-12-07.** Ofcom's 700 MHz award notice is a PDF table, so the spec names `parse.parser`. The writer is still `tabular_file`. GET and headless Chrome from the cloud agent got a Cloudflare challenge; that is an access gap, not a second client. The cross-country query is `canonical.spectrum_auction_award`. See `sources/ofcom.md`.
 - **2026-12-07.** The PRS navigation link for a results zip returns the HTML shell. The file GET is that path plus `/download`. Do not POST the download form. See `sources/fcc.md`.
 - **2026-12-07.** OCR is Tesseract, not `ocrmypdf`. See `steps/extract.md`.
 - **2026-12-07.** The harvest ledger is migration `0004_harvest_item` because `0003` already shipped. See `steps/attachment-harvest.md`.

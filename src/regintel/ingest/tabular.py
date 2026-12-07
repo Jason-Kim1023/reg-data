@@ -8,18 +8,20 @@ is a zip; an HTML page at the file URL is a gap, not a table.
 from __future__ import annotations
 
 import csv
+import importlib
 import io
 import json
 import re
 import zipfile
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from regintel.config import Settings
 from regintel.connectors.targets import substitute
-from regintel.db import exec_
+from regintel.db import exec_, first
 from regintel.fetch.http import FetchResponse
 from regintel.fetch.ledger import plan_item
 from regintel.fetch.store import store_for
@@ -89,12 +91,43 @@ _ASSET_FIELDS = {"asset_kind", "name", "valid_from"}
 
 
 def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict:
-    """Parse one CSV, or the first matching member of a zip. HTML is not a table."""
+    """Parse one CSV, or the first matching member of a zip. HTML is not a table.
+
+    A spec may name parse.parser when the file is not a header row (a notice
+    PDF, for example). The module returns the rows. The mapping stays in the spec.
+    """
     media = (content_type or "").split(";")[0].strip().lower()
     if not body:
         return {"ok": False, "rows": [], "reason": "empty_body", "content_type": media, "reported": 0}
+    if _parser_name(spec) and not _looks_like_html(body) and "html" not in media:
+        try:
+            rows = _parser_rows(body, spec)
+        except (KeyError, ValueError, UnicodeError) as exc:
+            return {
+                "ok": False,
+                "rows": [],
+                "reason": "parse_error",
+                "content_type": media,
+                "reported": 0,
+                "detail": str(exc),
+            }
+        return {
+            "ok": True,
+            "rows": rows,
+            "reason": None,
+            "content_type": media or ("application/pdf" if body.startswith(b"%PDF") else "text/plain"),
+            "reported": len(rows),
+            "member": None,
+        }
     if "html" in media or _looks_like_html(body):
-        return {"ok": False, "rows": [], "reason": "unexpected_media", "content_type": media or "text/html", "reported": 0}
+        reason = "captcha" if _challenge(body) else "unexpected_media"
+        return {
+            "ok": False,
+            "rows": [],
+            "reason": reason,
+            "content_type": media or "text/html",
+            "reported": 0,
+        }
     member = None
     payload = body
     archive = _archive(spec)
@@ -102,13 +135,34 @@ def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict
         try:
             payload, member = _zip_member(body, spec)
         except (zipfile.BadZipFile, ValueError) as exc:
-            return {"ok": False, "rows": [], "reason": "bad_archive", "content_type": media, "reported": 0, "detail": str(exc)}
+            return {
+                "ok": False,
+                "rows": [],
+                "reason": "bad_archive",
+                "content_type": media,
+                "reported": 0,
+                "detail": str(exc),
+            }
         if _looks_like_html(payload):
-            return {"ok": False, "rows": [], "reason": "unexpected_media", "content_type": media, "reported": 0, "member": member}
+            return {
+                "ok": False,
+                "rows": [],
+                "reason": "unexpected_media",
+                "content_type": media,
+                "reported": 0,
+                "member": member,
+            }
     try:
         rows = _csv_rows(payload, spec)
     except csv.Error as exc:
-        return {"ok": False, "rows": [], "reason": "parse_error", "content_type": media, "reported": 0, "detail": str(exc)}
+        return {
+            "ok": False,
+            "rows": [],
+            "reason": "parse_error",
+            "content_type": media,
+            "reported": 0,
+            "detail": str(exc),
+        }
     return {
         "ok": True,
         "rows": rows,
@@ -139,7 +193,16 @@ def ingest_tabular(
     ingest_id = _ingest_run(session, version_id, run_id)
     gaps: list[dict] = []
     if not loaded["ok"]:
-        gaps.append({"what": "table", "why": loaded.get("reason"), "detail": loaded.get("detail")})
+        if loaded.get("http_status"):
+            _observe(session, source_id, settings.egress, loaded)
+        gaps.append(
+            {
+                "what": loaded.get("url") or "table",
+                "why": loaded.get("reason"),
+                "host": _host(str(loaded.get("url") or "")),
+                "http_status": loaded.get("http_status"),
+            }
+        )
         _record_run(session, settings, run_id, source_id, scope_key, loaded, 0, gaps)
         _finish_ingest(session, ingest_id, {"records": 0, "reason": loaded.get("reason")})
         return {"ok": False, "records": 0, "reported": 0, "reason": loaded.get("reason"), "gaps": gaps}
@@ -163,6 +226,7 @@ def ingest_tabular(
     mapping = spec.get("mapping") or {}
     natural = mapping.get("natural_key") or "{row}"
     record_type = mapping.get("record_type") or ((spec.get("records") or [{}])[0].get("name") or "row")
+    home = _home_authority(session, source_id)
     file_ids: dict[str, UUID] = {}
     walked = 0
     planned = 0
@@ -200,11 +264,27 @@ def ingest_tabular(
             provenance_id,
             file_ids,
             first_row=not file_ids,
+            jurisdiction=home["jurisdiction_code"],
+            authority_id=home["authority_id"],
         )
         planned += _plan_attachments(session, spec, scope_key, row, record_id, key)
         _write_relationships(session, spec, row, params, provenance_id, {**file_ids, **row_ids})
-    _record_run(session, settings, run_id, source_id, scope_key, loaded, walked, gaps, capped=cap is not None and walked < loaded["reported"])
-    _finish_ingest(session, ingest_id, {"records": walked, "reported": loaded["reported"], "attachments_planned": planned})
+    _record_run(
+        session,
+        settings,
+        run_id,
+        source_id,
+        scope_key,
+        loaded,
+        walked,
+        gaps,
+        capped=cap is not None and walked < loaded["reported"],
+    )
+    _finish_ingest(
+        session,
+        ingest_id,
+        {"records": walked, "reported": loaded["reported"], "attachments_planned": planned},
+    )
     return {
         "ok": True,
         "records": walked,
@@ -227,7 +307,14 @@ def _load_fixture(spec: dict, settings: Settings) -> dict:
         return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": ""}
     path = settings.fixtures_dir / str(rel)
     if not path.is_file():
-        return {"ok": False, "rows": [], "reason": "missing_fixture", "reported": 0, "body": b"", "url": path.as_uri()}
+        return {
+            "ok": False,
+            "rows": [],
+            "reason": "missing_fixture",
+            "reported": 0,
+            "body": b"",
+            "url": path.as_uri(),
+        }
     body = path.read_bytes()
     parsed = table_from_bytes(body, spec)
     parsed["body"] = body
@@ -251,13 +338,17 @@ def _load_live(spec: dict, transport) -> dict:
             "body": response.body or b"",
             "url": url,
             "http_status": 429,
-            "retry_after": (response.headers or {}).get("Retry-After") or (response.headers or {}).get("retry-after"),
+            "retry_after": (response.headers or {}).get("Retry-After")
+            or (response.headers or {}).get("retry-after"),
         }
-    if response.status >= 400:
+    from regintel.fetch.http import access_block
+
+    outcome = access_block(response.status, dict(response.headers or {}), response.body or b"")
+    if outcome or response.status >= 400:
         return {
             "ok": False,
             "rows": [],
-            "reason": "http_status",
+            "reason": "captcha" if outcome == "captcha" else "http_status",
             "reported": 0,
             "body": response.body or b"",
             "url": url,
@@ -285,7 +376,18 @@ def _get(url: str, transport) -> FetchResponse:
     return FetchResponse(response.status_code, dict(response.headers), response.content, str(response.url))
 
 
-def _write_entities(session, spec, row, params, provenance_id, file_ids, *, first_row: bool) -> dict[str, UUID]:
+def _write_entities(
+    session,
+    spec,
+    row,
+    params,
+    provenance_id,
+    file_ids,
+    *,
+    first_row: bool,
+    jurisdiction: str = "US",
+    authority_id: UUID | None = None,
+) -> dict[str, UUID]:
     written: dict[str, UUID] = {}
     for entity in (spec.get("mapping") or {}).get("entities") or []:
         concept = entity.get("concept")
@@ -298,7 +400,16 @@ def _write_entities(session, spec, row, params, provenance_id, file_ids, *, firs
         elif entity.get("when") and not _resolve(str(entity["when"]), row, params):
             continue
         rules = _rules(entity, row, params)
-        entity_id = _entity_for(session, entity, rules, params, row, provenance_id)
+        entity_id = _entity_for(
+            session,
+            entity,
+            rules,
+            params,
+            row,
+            provenance_id,
+            jurisdiction=jurisdiction,
+            authority_id=authority_id,
+        )
         if entity_id is None:
             continue
         _write_concept(session, concept, entity, rules, entity_id, provenance_id)
@@ -420,7 +531,17 @@ def _write_concept(session, concept, entity, rules, entity_id, provenance_id) ->
         )
 
 
-def _entity_for(session, entity, rules, params, row, provenance_id) -> UUID | None:
+def _entity_for(
+    session,
+    entity,
+    rules,
+    params,
+    row,
+    provenance_id,
+    *,
+    jurisdiction: str = "US",
+    authority_id: UUID | None = None,
+) -> UUID | None:
     valid_from = rules.get("valid_from") or _DEFAULT_FROM
     for item in entity.get("identifiers") or []:
         value = _identifier_value(item, row, params)
@@ -430,7 +551,9 @@ def _entity_for(session, entity, rules, params, row, provenance_id) -> UUID | No
         found = find_by_identifier(session, str(scheme), value)
         if found:
             return found
-    created = ensure_entity(session, str(entity["concept"]))
+    created = ensure_entity(
+        session, str(entity["concept"]), jurisdiction=jurisdiction or "US", authority_id=authority_id
+    )
     for item in entity.get("identifiers") or []:
         value = _identifier_value(item, row, params)
         scheme = item.get("scheme")
@@ -523,8 +646,14 @@ def _plan_attachments(session, spec, scope_key, row, record_id, natural_key) -> 
     return planned
 
 
-def _record_run(session, settings, run_id, source_id, scope_key, loaded, walked, gaps, capped: bool = False) -> None:
-    mode = settings.history_mode if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"} else "sample"
+def _record_run(
+    session, settings, run_id, source_id, scope_key, loaded, walked, gaps, capped: bool = False
+) -> None:
+    mode = (
+        settings.history_mode
+        if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
+        else "sample"
+    )
     checkpoint = ensure_checkpoint(
         session,
         run_id=run_id,
@@ -547,7 +676,11 @@ def _record_run(session, settings, run_id, source_id, scope_key, loaded, walked,
         source_id=source_id,
         scope_key=scope_key,
         history_mode=mode,
-        summary={"records_loaded": walked, "records_reported": loaded.get("reported") or 0},
+        summary={
+            "records_loaded": walked,
+            "records_reported": loaded.get("reported") or 0,
+            "attachments": {"total": 0, "downloaded": 0, "extracted": 0, "ocr": 0, "gaps": len(gaps)},
+        },
         gaps=gaps,
     )
     exec_(
@@ -607,6 +740,97 @@ def _csv_rows(body: bytes, spec: dict) -> list[dict]:
     for raw in reader:
         rows.append({str(key): (value or "").strip() for key, value in raw.items() if key})
     return rows
+
+
+_PARSER_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+_EGRESS = {"box", "webfetch", "vm", "browser", "other"}
+
+
+def _parser_name(spec: dict) -> str:
+    return str(((spec.get("fetch") or {}).get("parse") or {}).get("parser") or "")
+
+
+def _parser_rows(body: bytes, spec: dict) -> list[dict]:
+    name = _parser_name(spec)
+    if not _PARSER_NAME.fullmatch(name):
+        raise ValueError(f"parser {name!r}")
+    module = importlib.import_module(f"regintel.connectors.parsers.{name}")
+    record = str(((spec.get("records") or [{}])[0].get("name")) or "row")
+    params = {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
+    granted = str(((spec.get("provenance") or {}).get("timestamps") or {}).get("legal_effective_at") or "")
+    rows = module.parse(
+        record, _body_text(body), {"auction_id": params.get("auction", ""), "granted_on": granted}
+    )
+    flat: list[dict] = []
+    for row in rows:
+        flat.append(
+            {
+                str(key): "" if value is None else str(value)
+                for key, value in row.items()
+                if not isinstance(value, (dict, list))
+            }
+        )
+    return flat
+
+
+def _body_text(body: bytes) -> str:
+    if body.startswith(b"%PDF"):
+        import pymupdf
+
+        doc = pymupdf.open(stream=body, filetype="pdf")
+        try:
+            return "\n".join(page.get_text() for page in doc)
+        finally:
+            doc.close()
+    return body.decode("utf-8-sig")
+
+
+def _challenge(body: bytes) -> bool:
+    sample = body[:8000].decode("utf-8", "replace").lower()
+    return "just a moment" in sample or "challenges.cloudflare.com" in sample or "cf-challenge" in sample
+
+
+def _home_authority(session: Session, source_id: UUID) -> dict:
+    row = first(
+        session,
+        """
+        SELECT a.authority_id, a.jurisdiction_code
+          FROM registry.source s
+          JOIN registry.authority a ON a.authority_id = s.authority_id
+         WHERE s.source_id = :source
+        """,
+        source=source_id,
+    )
+    if row is None:
+        return {"authority_id": None, "jurisdiction_code": "US"}
+    return dict(row)
+
+
+def _observe(session: Session, source_id: UUID, egress: str, loaded: dict) -> None:
+    url = str(loaded.get("url") or "")
+    reason = str(loaded.get("reason") or "")
+    outcome = "captcha" if reason == "captcha" else "http_block"
+    exec_(
+        session,
+        """
+        INSERT INTO registry.access_observation (
+            source_id, host, url, egress, http_status, outcome, note
+        ) VALUES (
+            :source, :host, :url, :egress, :status, :outcome, :note
+        )
+        """,
+        source=source_id,
+        host=_host(url),
+        url=url,
+        egress=egress if egress in _EGRESS else "other",
+        status=loaded.get("http_status"),
+        outcome=outcome,
+        note="Cloudflare challenge" if outcome == "captcha" else f"HTTP {loaded.get('http_status')}",
+    )
+
+
+def _host(url: str) -> str:
+    return urlparse(url).hostname or ""
 
 
 def _looks_like_html(body: bytes) -> bool:
@@ -685,6 +909,7 @@ def probe_table(spec: dict, settings: Settings, *, live: bool) -> dict:
         "reported_total": loaded.get("reported"),
         "field_names": fields,
         "reason": loaded.get("reason"),
+        "url": loaded.get("url"),
         "http_status": loaded.get("http_status"),
         "content_type": loaded.get("content_type"),
         "retry_after": loaded.get("retry_after"),

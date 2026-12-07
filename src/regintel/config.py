@@ -66,7 +66,7 @@ def load_settings() -> Settings:
         egress=os.environ.get("REGINTEL_EGRESS", "box"),
         operator=os.environ.get("REGINTEL_OPERATOR", "local"),
         fixtures_dir=Path(os.environ.get("REGINTEL_FIXTURES", str(root / "samples"))),
-        specs_dir=Path(os.environ.get("REGINTEL_SPECS", str(root / "specs" / "fcc"))),
+        specs_dir=Path(os.environ.get("REGINTEL_SPECS", str(root / "specs"))),
         policy_path=Path(os.environ.get("REGINTEL_POLICY", str(root / "policy" / "autonomy_policy.yaml"))),
         ecfs_min_interval_s=float(os.environ.get("REGINTEL_ECFS_MIN_INTERVAL_S", "7.2")),
         ecfs_commit_every=max(1, int(os.environ.get("REGINTEL_ECFS_COMMIT_EVERY", "2000"))),

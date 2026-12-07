@@ -209,6 +209,55 @@ def _scopes_to_seed(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return chosen
 
 
+def _authority_for(session: Session, spec: dict[str, Any], fcc_id: UUID) -> UUID:
+    """Use the FCC row for US/FCC specs. Any other authority is created from the spec."""
+    source = spec["source"]
+    jurisdiction = source["jurisdiction"]
+    short = source.get("authority") or ""
+    if jurisdiction == "US" and short in {"", "FCC"} and not source.get("authority_name"):
+        return fcc_id
+    regime = source.get("data_protection_regime") or "unknown"
+    if regime not in {"none", "gdpr_like", "sectoral", "strict", "unknown"}:
+        raise ValueError(regime)
+    exec_(
+        session,
+        """
+        INSERT INTO registry.jurisdiction (jurisdiction_code, name, data_protection_regime)
+        VALUES (:code, :name, :regime)
+        ON CONFLICT (jurisdiction_code) DO NOTHING
+        """,
+        code=jurisdiction,
+        name=source.get("jurisdiction_name") or jurisdiction,
+        regime=regime,
+    )
+    full = source.get("authority_name") or short
+    row = first(
+        session,
+        """
+        SELECT authority_id FROM registry.authority
+         WHERE jurisdiction_code = :jur AND name = :name
+        """,
+        jur=jurisdiction,
+        name=full,
+    )
+    if row:
+        return row["authority_id"]
+    authority_id = uuid4()
+    exec_(
+        session,
+        """
+        INSERT INTO registry.authority (authority_id, jurisdiction_code, name, short_name, homepage_url)
+        VALUES (:id, :jur, :name, :short, :home)
+        """,
+        id=authority_id,
+        jur=jurisdiction,
+        name=full,
+        short=short,
+        home=source.get("homepage_url"),
+    )
+    return authority_id
+
+
 def _seed_one(
     session: Session,
     authority_id: UUID,
@@ -218,6 +267,7 @@ def _seed_one(
 ) -> None:
     if "{" in spec["scope"]["key"]:
         return
+    authority_id = _authority_for(session, spec, authority_id)
     source_key = spec["source"]["key"]
     scope_key = spec["scope"]["key"]
     source_type = spec["source"].get("source_type") or "other"
