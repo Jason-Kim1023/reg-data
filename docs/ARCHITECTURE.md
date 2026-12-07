@@ -112,10 +112,10 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 
 | Tool | Purpose | In → Out | Absorbs |
 |---|---|---|---|
-| `audit attachments <scope>` | Compare each file's content with its filing's metadata; find byte-identical groups and misplaced files | scope → report: ok, weak, suspicious, with evidence | `audit_*.py`, `ingest_downloads.py` scoring (planned) |
-| `audit apply-moves <report>` | Move confirmed misplacements; quarantine, never delete; idempotent; dry-run first | report → moves and audit rows | `audit_repair.py`, `audit_plan.py` (planned) |
-| `coverage <scope>` | Expected vs stored vs extracted vs OCR'd vs gaps with reasons | scope → coverage rows | `pipelines.write_coverage` (exists) |
-| `report <run>` | Check every `definition_of_done` item and write the one completion record | run → pass/fail per item, `workflow.completion` | `worker.handle_complete`, `completion_report_*.json` (exists, move) |
+| `audit attachments <scope>` | Compare each file's content with its filing's metadata; find byte-identical groups and misplaced files | scope → report: ok, weak, suspicious, with evidence | `validation/audit.py` (exists) |
+| `audit apply-moves <report>` | Quarantine suspicious files; never delete; idempotent; dry-run first | report → quarantine audit rows | `validation/audit.py` (exists) |
+| `coverage <scope>` | Expected vs stored vs extracted vs OCR'd vs gaps with reasons | run → coverage rows | `validation/report.py`, `pipelines.write_coverage` (exists) |
+| `report <run>` | Check every `definition_of_done` item and write the one completion record | run → pass/fail per item, `workflow.completion` | `validation/report.py`, `worker.handle_complete` (exists) |
 | `drift check <source>` | Detect format drift; open a repair run | source → drift level | `validation/drift.py` (exists) |
 | `search <query>` | Search chunks and return cited passages (page and box) | query, scope → passages with locators | replaces `search/qa.py` (a fixture today); planned. **Postgres full-text** in this consolidation; embeddings deferred to a later PR |
 

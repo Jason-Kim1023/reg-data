@@ -1,6 +1,6 @@
 # Consolidation inventory
 
-Status: **in progress.** PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. PR 2 landed locators, Tesseract OCR, and office extraction. PR 3 records each attachment URL in `workflow.harvest_item` when the bytes are saved. Later rows are still open.
+Status: **in progress.** PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. PR 2 landed locators, Tesseract OCR, and office extraction. PR 3 records each attachment URL in `workflow.harvest_item` when the bytes are saved. PR 4 adds `audit attachments`, `audit apply-moves`, `coverage`, and `report`. Later rows are still open.
 Surveyed 2026-12-06: `pr5-src` (PR #5 tree), `main-src` (older hand-synced copy), `live/` (scratch scripts that actually loaded the data).
 This file is a working document for the consolidation PRs. Delete it when the last PR (see `ARCHITECTURE.md` §9) merges.
 
@@ -85,7 +85,7 @@ A strict older copy of PR #5: no worker, queue, browser, OCR or locator code, an
 1. OCR (`try_ocr` needs a binary that isn't there).
 2. Non-PDF attachments (docx, rtf, txt, doc).
 3. Whole-portal enumeration and crawl for ICFS.
-4. Content-vs-filing audit (the repo has none).
+4. Content-vs-filing audit. **DONE.** `regintel audit attachments` scores ok, weak, and suspicious. `regintel audit apply-moves` quarantines suspicious files and does not delete them.
 5. Bulk locator backfill and OCR word boxes.
 6. Download-time URL→file mapping in a harvest ledger. **DONE.** `workflow.harvest_item` (migration `0004_harvest_item`) is written when GET or Playwright saves the bytes, and `regintel ingest document` uses the URL already on that row. The after-the-fact matcher is not ported. The 23-320 desktop harvest stays history only. The egress=`vm` re-test of a few attachment URLs is still a manual step on the production VM.
 
