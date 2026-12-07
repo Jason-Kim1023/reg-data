@@ -2,6 +2,7 @@
 
 Newest first. Each line is a rule that already has a home in a playbook.
 
+- **2026-12-07.** Two parties with different FRNs are not a review pair. A name that has several FRNs is one queue row. `regintel resolve parties --withdraw-run <timestamp>` supersedes `queue:human` rows recorded at or after that time. See `sources/fcc.md`.
 - **2026-12-07.** A tabular spec that sets `price_currency` fills that currency on current authorizations that have none, including a re-import that inserts no rows. A successful `browser_download` import completes every waiting `BLOCKED_NEEDS_HUMAN` onboard for that scope. A live `regintel spec probe` of a tabular file writes `registry.access_observation` for the GET, including a 200. See `sources/fcc.md`, `sources/ofcom.md`, and `steps/access-blocks.md`.
 - **2026-12-07.** A home list that shows file numbers as table text, and a capture that stores them in a JSON field inside an XHR body, still has to be crawled. `fetch.enumeration.discover` names the fields and the exact pattern. A comment or an attachment name is not a field. See `source-types/filing-portal.md`.
 - **2026-12-07.** A file number typed in page prose is not a crawl target. Link targets and structured fields are. A portal page that says the number does not exist is `not_found` and is not opened again. See `source-types/filing-portal.md`.

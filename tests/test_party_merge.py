@@ -223,3 +223,54 @@ def test_merge_resumes_in_batches(db):
 def test_a_public_company_suffix_is_an_organization():
     assert classify_party("Example Ventures Plc") == ("organization", False)
     assert classify_party("Jane Q Public") == ("person", True)
+
+
+def test_different_frns_are_one_queue_row_and_a_run_can_be_withdrawn(db, capsys):
+    platform = seed_platform(db)
+    prov = insert_provenance(
+        db,
+        source_id=platform.sources["fcc.icfs"],
+        source_record_id=None,
+        method="human",
+        source_identifier="frns",
+    )
+    when = as_ts(datetime(2026, 1, 1, tzinfo=UTC))
+    parties = []
+    for index, frn in enumerate(("0000000001", "0000000002", "0000000003")):
+        entity = _party(db, platform, prov, f"Shared Name {index}", "shared name")
+        add_identifier(db, entity, "fcc.frn", frn, prov, when)
+        parties.append(entity)
+    left = _party(db, platform, prov, "North Wireless", "north wireless")
+    right = _party(db, platform, prov, "North Wireless Group", "north wireless group")
+    add_identifier(db, left, "fcc.frn", "0000000011", prov, when)
+    add_identifier(db, right, "fcc.frn", "0000000012", prov, when)
+    result = resolve_parties(db)
+    assert result["collapsed"] == 1
+    rows = db.execute(
+        text(
+            """
+            SELECT features FROM resolution.assertion
+             WHERE decision = 'unresolved' AND decided_by = 'queue:human' AND superseded_at IS NULL
+            """
+        )
+    ).scalars().all()
+    assert len(rows) == 1
+    features = rows[0] if isinstance(rows[0], dict) else json.loads(rows[0])
+    assert features["distinct_frns"] == 3
+    assert features["same_name"] == "shared name"
+    db.commit()
+    assert main(["resolve", "parties", "--withdraw-run", "2020-01-01T00:00:00Z"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["withdrawn"] == 1
+    live = db.execute(
+        text(
+            """
+            SELECT count(*) FROM resolution.assertion
+             WHERE decision = 'unresolved' AND decided_by = 'queue:human' AND superseded_at IS NULL
+               AND features->>'same_name' = 'shared name'
+            """
+        )
+    ).scalar_one()
+    # The withdraw closed the old row. Resolve then writes one current row again.
+    assert live == 1
+    assert parties
