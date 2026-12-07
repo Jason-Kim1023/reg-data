@@ -380,7 +380,10 @@ def test_live_uls_ecfs_icfs_use_transport_not_golden(db, monkeypatch):
                 return FetchResponse(429, {"total": "1"}, b"", url)
             return FetchResponse(200, {"total": "1", "content-type": "application/json"}, body, url)
         if "ibfs_home" in url:
-            html = "Recent SAT-STA-20260101-00001 Applicant: Space Exploration Holdings, LLC"
+            html = (
+                '<a href="?id=ibfs_application_summary&amp;number=SAT-STA-20260101-00001">'
+                "SAT-STA-20260101-00001</a> Applicant: Space Exploration Holdings, LLC"
+            )
             return FetchResponse(200, {"content-type": "text/html"}, html.encode(), url)
         if "ibfs_application_summary" in url:
             html = (

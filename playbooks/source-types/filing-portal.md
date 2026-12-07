@@ -8,7 +8,7 @@ A spec whose access kind is `browser_portal`. For ICFS SAT the scope key is `icf
 
 ## Enumeration
 
-The spec declares `fetch.enumeration.strategy`. `rendered_lists` opens the public home lists. `follow_rendered_links` keeps opening file numbers that those public pages link, which is the full-history walk. It does not craft an internal query. `--limit` on `regintel crawl portal` stops after that many records are opened. A number already mapped is not opened again and does not count toward `--limit`. Its stored capture still contributes the file numbers it links, with no new request. A raw row that was never mapped is not treated as done. The live render waits for the spec's `wait_for` selector (or the first `page_signature.required_selectors` entry) before saving the page. A page that still has no applicant and no exhibits is an incomplete capture: it is a retryable gap and is not stored, so the next crawl opens it again. Numbers the pages never show stay a coverage gap.
+The spec declares `fetch.enumeration.strategy`. `rendered_lists` opens the public home lists. `follow_rendered_links` keeps opening file numbers that those public pages link, which is the full-history walk. It does not craft an internal query. A file number is taken from a link target or a structured field. A number typed in the prose is not queued. `--limit` on `regintel crawl portal` stops after that many records are opened. A number already mapped is not opened again and does not count toward `--limit`. Its stored capture still contributes the file numbers it links, with no new request. A raw row that was never mapped is not treated as done. The live render waits for the spec's `wait_for` selector (or the first `page_signature.required_selectors` entry) before saving the page. A page that still has no applicant and no exhibits is an incomplete capture: it is a retryable gap and is not stored, so the next crawl opens it again. A page that says the number does not exist is `not_found`: the row is kept and later crawls do not open it. Numbers the pages never show stay a coverage gap.
 
 ## Steps
 
@@ -27,4 +27,5 @@ A CAPTCHA, login wall, or HTTP 403 stops the crawl. Do not open `/api/now/table`
 ## Lessons
 
 - **2026-12-05.** The ICFS home GET is a ServiceNow shell with no file numbers. File numbers appear only after the public UI renders. A missing render is a gap, not a reason to query the table API.
+- **2026-12-07.** A file number in the prose of a page was queued and opened on every crawl. Only link targets and structured fields are file numbers. A portal page that says the number does not exist is `not_found` and is not opened again.
 - **2026-12-07.** Saving the page as soon as a file number is visible stored summaries with no applicant and no exhibits. The crawl waits for the spec's ready selector, and an incomplete capture is not stored.

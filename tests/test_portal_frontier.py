@@ -93,7 +93,10 @@ def test_skips_do_not_consume_limit_and_expand_from_stored_captures(db):
     def transport(url: str) -> FetchResponse:
         opened.append(url)
         if "ibfs_home" in url:
-            body = "\n".join(_STORED).encode()
+            body = "\n".join(
+                f'<a href="?id=ibfs_application_summary&amp;number={number}">{number}</a>'
+                for number in _STORED
+            ).encode()
             return FetchResponse(200, {"content-type": "text/html"}, body, url)
         assert _NEW in url, url
         page = f"Applicant: New Carrier\n{_NEW}\n".encode()
@@ -138,7 +141,10 @@ def test_unmapped_raw_row_is_not_skipped(db):
     def transport(url: str) -> FetchResponse:
         opened.append(url)
         if "ibfs_home" in url:
-            return FetchResponse(200, {"content-type": "text/html"}, _UNMAPPED.encode(), url)
+            body = (
+                f'<a href="?id=ibfs_application_summary&amp;number={_UNMAPPED}">{_UNMAPPED}</a>'
+            ).encode()
+            return FetchResponse(200, {"content-type": "text/html"}, body, url)
         assert _UNMAPPED in url
         page = f"Applicant: Mapped Later\n{_UNMAPPED}\n".encode()
         return FetchResponse(200, {"content-type": "text/html"}, page, url)
@@ -172,7 +178,8 @@ def test_incomplete_capture_is_not_stored_and_can_be_retried(db):
 
     def transport(url: str) -> FetchResponse:
         if "ibfs_home" in url:
-            return FetchResponse(200, {"content-type": "text/html"}, f"Home\n{number}\n".encode(), url)
+            body = f'<a href="?id=ibfs_application_summary&amp;number={number}">{number}</a>'.encode()
+            return FetchResponse(200, {"content-type": "text/html"}, body, url)
         if state["shell"]:
             body = f"<html><script>servicenow</script>{number}</html>".encode()
         else:
@@ -199,6 +206,51 @@ def test_incomplete_capture_is_not_stored_and_can_be_retried(db):
         profile=profile_from_spec(spec), persist=persist, limit=1,
     )
     assert second["applications"] == [number]
+
+
+def test_a_missing_portal_number_is_not_opened_again(db):
+    from sqlalchemy import text
+
+    from regintel.connectors.icfs_page import portal_record_missing
+
+    assert portal_record_missing("No records found", {"applicant_name": "", "exhibits": []})
+    assert not portal_record_missing(
+        "No records found", {"applicant_name": "Example Carrier", "exhibits": []}
+    )
+    settings, spec, platform, store, _source_id, run_id, _ingest_id = _prepare(db)
+    number = "SAT-LOA-20260101-00099"
+    opened: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        opened.append(url)
+        if "ibfs_home" in url:
+            body = f'<a href="?id=ibfs_application_summary&amp;number={number}">{number}</a>'
+            return FetchResponse(200, {"content-type": "text/html"}, body.encode(), url)
+        return FetchResponse(200, {"content-type": "text/html"}, f"No records found for {number}".encode(), url)
+
+    def persist(ingest_id, parsed, raw):
+        raise AssertionError("a missing number is not stored as a filing")
+
+    policy = icfs_fetch_policy(spec, (), True)
+    profile = profile_from_spec(spec)
+    first = crawl_portal(
+        db, settings, platform, store, run_id, policy, transport,
+        profile=profile, persist=persist, limit=1,
+    )
+    assert first["applications"] == []
+    assert any(number in url for url in opened)
+    outcome = db.execute(
+        text("SELECT locator->>'outcome' FROM raw.source_record WHERE natural_key = :key"),
+        {"key": f"icfs:{number}"},
+    ).scalar_one()
+    assert outcome == "not_found"
+    opened.clear()
+    second = crawl_portal(
+        db, settings, platform, store, run_id, policy, transport,
+        profile=profile, persist=persist, limit=1,
+    )
+    assert second["skipped"] == [number]
+    assert not any(number in url for url in opened)
 
 
 def test_captcha_with_a_stored_record_leaves_the_run_waiting(db, monkeypatch):
