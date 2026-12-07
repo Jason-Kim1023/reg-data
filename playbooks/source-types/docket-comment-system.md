@@ -8,7 +8,7 @@ A scope key `ecfs.docket.<number>`. The acceptance docket is **26-302** (MB, Tel
 
 ## Steps
 
-1. `regintel onboard ecfs.docket.<number>` loads filings. Pace is one request every 7.2 seconds. Check: loaded count versus the source's reported total.
+1. `regintel onboard ecfs.docket.<number>` loads filings. Pace is one request every 7.2 seconds. Check: loaded count versus the source's reported total. A capped smoke test uses `regintel enqueue ecfs.docket.<number> --max-filings <N> --max-documents <N>`, then `regintel worker` until `regintel status` shows an empty queue. The cap is a limit, not the source total.
 2. `regintel harvest plan --scope ecfs.docket.<number>` records every attachment URL.
 3. `regintel harvest run --scope ecfs.docket.<number> --source fcc.ecfs` downloads them. GET, then Playwright. The URL is stored when the bytes are saved.
 4. `regintel extract ocr --scope fcc.ecfs` for empty PDF text, then `regintel extract backfill-locators --scope fcc.ecfs`.
