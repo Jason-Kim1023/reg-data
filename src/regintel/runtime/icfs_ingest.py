@@ -14,7 +14,7 @@ from regintel.connectors.icfs_page import (
     received_from_file_number,
 )
 from regintel.connectors.parties import classify_party
-from regintel.db import exec_
+from regintel.db import exec_, first
 from regintel.extract.persist import store_pdf
 from regintel.fetch.guard import (
     EgressDenied,
@@ -55,11 +55,33 @@ from regintel.workflow.engine import audit
 EPOCH = datetime(2026, 12, 5, tzinfo=UTC)
 
 
-def ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, transport, limit=None) -> dict:
+def _record_has_applicant(session, source_record_id: int) -> bool:
+    row = first(
+        session,
+        """
+        SELECT 1
+          FROM evidence.provenance p
+          JOIN canonical.filing_v f
+            ON f.provenance_id = p.provenance_id AND f.superseded_at IS NULL
+          JOIN graph.relationship_v r
+            ON r.from_entity_id = f.entity_id
+           AND r.rel_type = 'applied_by'
+           AND r.superseded_at IS NULL
+         WHERE p.source_record_id = :id
+         LIMIT 1
+        """,
+        id=source_record_id,
+    )
+    return row is not None
+
+
+def ingest_icfs_live(
+    session, settings, platform, spec, store, run_id, policy, transport, limit=None, recapture=None
+) -> dict:
     """Render the public portal through the portal_crawl template.
 
     The page parser stays with the connector. Pace, service, and home URL come
-    from the bound spec. A file number already stored is skipped.
+    from the bound spec. A file number whose filing already has an applicant is skipped.
     """
     from regintel.connectors.templates.portal_crawl import crawl_portal, profile_from_spec
 
@@ -77,6 +99,7 @@ def ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, t
         profile=profile_from_spec(spec),
         persist=persist,
         limit=limit,
+        recapture=recapture,
     )
 
 
@@ -100,7 +123,8 @@ def map_icfs_capture(session, *, platform, spec, ingest_id, parsed, raw, store=N
         ensure_raw_object(session, raw_sha, f"memory://{raw_sha}", len(body), media)
     natural_key = f"icfs:{file_number}"
     existing = record_by_natural_key(session, source_id, natural_key)
-    if existing is not None and int(existing["mapped"]):
+    mapped = existing is not None and int(existing["mapped"])
+    if mapped and _record_has_applicant(session, int(existing["source_record_id"])):
         if store is not None and str(existing["storage_uri"]).startswith("memory://"):
             exec_(
                 session,
@@ -216,9 +240,21 @@ def ingest_icfs(
     policy: FetchPolicy,
     transport=None,
     limit=None,
+    recapture=None,
 ) -> dict:
     if settings.live_http:
-        return ingest_icfs_live(session, settings, platform, spec, store, run_id, policy, transport, limit=limit)
+        return ingest_icfs_live(
+            session,
+            settings,
+            platform,
+            spec,
+            store,
+            run_id,
+            policy,
+            transport,
+            limit=limit,
+            recapture=recapture,
+        )
     source_id = platform.sources[spec["source"]["key"]]
     version_id = platform.versions[spec["scope"]["key"]]
     ingest_id = _ingest_run(session, version_id, run_id)

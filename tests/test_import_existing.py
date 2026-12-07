@@ -435,6 +435,41 @@ def _filing_dir(db, docket: str, submission: str, document_url: str) -> str:
     return str(root)
 
 
+def test_a_stored_file_closes_the_missing_url_gap(db):
+    from regintel.fetch.ledger import bind_download
+    from regintel.ingest.canonical import ensure_raw_object
+
+    digest = "ab" * 32
+    ensure_raw_object(db, digest, "memory://narrative", 4, "application/pdf")
+    bind_download(
+        db,
+        scope_key="icfs.sat",
+        url="https://example.test/files/narrative.pdf",
+        status="stored",
+        sha256=digest,
+    )
+    bind_download(
+        db,
+        scope_key="icfs.sat",
+        url="missing:exhibits/narrative.pdf",
+        status="gap",
+        gap_reason="missing_url",
+    )
+    result = import_existing(db, "fcc.icfs:service=sat", from_database=True)
+    assert result["ok"] is True
+    assert result["gaps_closed"] == 1
+    row = db.execute(
+        text(
+            """
+            SELECT status, gap_reason FROM workflow.harvest_item
+             WHERE source_url = 'missing:exhibits/narrative.pdf'
+            """
+        )
+    ).one()
+    assert row.status == "stored"
+    assert row.gap_reason is None
+
+
 def _insert_version(db, source_id, url: str) -> None:
     digest = url.encode().hex()[:64].ljust(64, "a")
     db.execute(

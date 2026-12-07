@@ -248,6 +248,7 @@ def onboard_target(
     platform: PlatformIds | None = None,
     transport=None,
     limit: int | None = None,
+    recapture: list[str] | None = None,
 ) -> OnboardResult:
     settings = settings or load_settings()
     policy = load_policy(settings.policy_path)
@@ -478,6 +479,7 @@ def onboard_target(
             icfs_fetch_policy(spec, recorded, approved=True),
             transport,
             limit=limit,
+            recapture=recapture,
         )
         if _access_stop(detail):
             _hold_access_block(session, run_id, scope_key)
