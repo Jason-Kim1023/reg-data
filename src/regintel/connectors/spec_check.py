@@ -33,7 +33,10 @@ def validate_spec_document(spec: dict[str, Any]) -> dict[str, Any]:
 
 def validate_target(target: str, settings: Settings | None = None) -> dict[str, Any]:
     del settings
-    spec = _unbound_for_target(target)
+    from regintel.connectors.targets import split_target
+
+    _head, params = split_target(target)
+    spec = find_spec(target, load_specs()) if params else _unbound_for_target(target)
     result = validate_spec_document(spec)
     result["scope"] = spec["scope"]["key"]
     return result

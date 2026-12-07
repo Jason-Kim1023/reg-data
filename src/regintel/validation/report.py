@@ -36,9 +36,12 @@ def coverage_by_source(session: Session) -> dict:
            ORDER BY scope_key, started_at DESC
         ),
         raw_counts AS (
-          SELECT source_id, count(*) AS n
-            FROM raw.source_record
-           GROUP BY source_id
+          SELECT wr.scope_key, count(DISTINCT sr.source_record_id) AS n
+            FROM raw.source_record sr
+            JOIN raw.ingest_run ir ON ir.ingest_run_id = sr.ingest_run_id
+            JOIN workflow.workflow_run wr ON wr.run_id = ir.workflow_run_id
+           WHERE wr.scope_key IS NOT NULL
+           GROUP BY wr.scope_key
         ),
         attach AS (
           SELECT h.scope_key,
@@ -64,7 +67,7 @@ def coverage_by_source(session: Session) -> dict:
           FROM latest_run lr
           JOIN registry.source s ON s.source_id = lr.source_id
           LEFT JOIN workflow.backfill_checkpoint cp ON cp.run_id = lr.run_id
-          LEFT JOIN raw_counts ON raw_counts.source_id = lr.source_id
+          LEFT JOIN raw_counts ON raw_counts.scope_key = lr.scope_key
           LEFT JOIN attach att ON att.scope_key = lr.scope_key
           LEFT JOIN LATERAL (
             SELECT reachable_summary
@@ -80,13 +83,8 @@ def coverage_by_source(session: Session) -> dict:
     for row in rows:
         context = _json(row["context"])
         summary = _json(row["reachable_summary"])
-        reported = summary.get("records_reported", context.get("source_reported"))
-        if row["records_done"] is not None:
-            loaded = int(row["records_done"])
-        elif summary.get("records_loaded") is not None:
-            loaded = int(summary["records_loaded"])
-        else:
-            loaded = int(row["raw_records"] or context.get("records_loaded") or 0)
+        reported = _reported_total(session, row["scope_key"], summary, context)
+        loaded = _loaded_count(session, row, summary, context)
         attachments = {
             "total": int(row["total"]),
             "downloaded": int(row["downloaded"]),
@@ -108,6 +106,78 @@ def coverage_by_source(session: Session) -> dict:
     payload = {"ok": True, "sources": sources}
     audit(session, "regintel", "coverage.sources", "all", {"sources": len(sources)})
     return payload
+
+
+def _loaded_count(session: Session, row, summary: dict, context: dict) -> int:
+    """Records in this scope. Never the count of every row for the source.
+
+    A declared relationship (a filing filed in this docket) wins when it finds
+    rows. Otherwise the checkpoint, then records ingested under this scope.
+    """
+    membership = _membership_count(session, str(row["scope_key"]))
+    if membership:
+        return membership
+    if row["records_done"] is not None:
+        return int(row["records_done"])
+    if summary.get("records_loaded") is not None:
+        return int(summary["records_loaded"])
+    return int(row["raw_records"] or context.get("records_loaded") or 0)
+
+
+def _reported_total(session: Session, scope_key: str, summary: dict, context: dict) -> int | None:
+    reported = summary.get("records_reported", context.get("source_reported"))
+    if reported is not None:
+        return int(reported)
+    rows = all_(
+        session,
+        "SELECT cursor FROM workflow.backfill_checkpoint WHERE scope_key = :scope",
+        scope=scope_key,
+    )
+    for row in rows:
+        cursor = _json(row["cursor"])
+        if cursor.get("source_reported") is not None:
+            return int(cursor["source_reported"])
+        windows = cursor.get("windows") or []
+        if windows and all(isinstance(item, dict) and "total" in item for item in windows):
+            return sum(int(item["total"]) for item in windows)
+    return None
+
+
+def _membership_count(session: Session, scope_key: str) -> int | None:
+    """Filings related to this scope's identifier, when the spec declares one."""
+    from regintel.connectors.spec_loader import find_spec, load_specs
+
+    try:
+        spec = find_spec(scope_key, load_specs())
+    except KeyError:
+        return None
+    coverage = spec.get("coverage") or {}
+    relationship = coverage.get("relationship")
+    ident = coverage.get("scope_identifier") or {}
+    scheme = ident.get("scheme")
+    value = ident.get("value")
+    if not relationship or not scheme or value in (None, ""):
+        return None
+    return int(
+        scalar(
+            session,
+            """
+            SELECT count(DISTINCT rel.from_entity_id)
+              FROM canonical.identifier scope_id
+              JOIN graph.relationship_v rel
+                ON rel.to_entity_id = scope_id.entity_id
+               AND rel.rel_type = :rel
+               AND rel.superseded_at IS NULL
+             WHERE scope_id.scheme = :scheme
+               AND scope_id.value = :value
+               AND scope_id.superseded_at IS NULL
+            """,
+            rel=relationship,
+            scheme=scheme,
+            value=str(value),
+        )
+        or 0
+    )
 
 
 def coverage_for_run(session: Session, run_id: str, *, dry_run: bool = False) -> dict:
