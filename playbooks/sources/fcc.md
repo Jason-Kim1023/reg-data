@@ -36,7 +36,18 @@ A source spec under `specs/fcc/` and `policy/autonomy_policy.yaml`. Published li
 
 Auction 105 (3.5 GHz priority access licenses, closed 2020-08-25, AU Docket 19-244) is the completed auction. The source is the Public Reporting System results-by-license file: one row per license won, with bidder, FRN, county, and gross and net price. The spec is `specs/fcc/auction_results.spec.yaml`. It uses `tabular_file`. There is no auction code in the engine.
 
-The winning bidder is a Party (`fcc.frn`). The auction is a Proceeding (`fcc.auction`, and `fcc.docket` when `docket` is passed). The license is an Authorization. `service` is a parameter (Auction 105 is `priority_access`); it is not fixed in the spec. The county is a spectrum assignment. The closing date is an Event when `closed_on` is passed. Gross and net prices stay on the authorization's `attrs`. The file has no per-license frequency and no short-form application. This column map is the county layout. Do not point it at an auction whose file uses different headers.
+The winning bidder is a Party (`fcc.frn`). The auction is a Proceeding (`fcc.auction`, and `fcc.docket` when `docket` is passed). The license is an Authorization. `service` is a parameter (Auction 105 is `priority_access`); it is not fixed in the spec. The county is a spectrum assignment. The closing date is an Event when `closed_on` is passed. Gross and net prices stay on the authorization's `attrs`. The spec sets `price_currency` to USD. The file has no per-license frequency and no short-form application. This column map is the county layout. Do not point it at an auction whose file uses different headers.
+
+A load that skipped rows already stored still fills `price_currency` on current authorizations of this source that have none. Re-import the saved zip:
+
+```bash
+regintel import 'fcc.auction:auction=105' \
+  --file /path/to/results_by_license.zip \
+  --source-url 'https://auctiondata.fcc.gov/public/projects/auction105/static_files/results_by_license.zip/download' \
+  --obtained-via browser_download
+```
+
+`currency_filled` in the result is how many rows gained the currency.
 
 ```
 regintel spec probe 'fcc.auction:auction=105'

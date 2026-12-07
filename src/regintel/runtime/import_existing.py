@@ -188,6 +188,9 @@ def _import_obtained_file(
 
         _close_access_block(session, run_id)
         set_run(session, run_id, state="COMPLETED", status="completed")
+        closed = _complete_blocked_onboards(session, scope_key)
+    else:
+        closed = 0
     return {
         "ok": bool(detail.get("ok")),
         "dry_run": False,
@@ -201,6 +204,8 @@ def _import_obtained_file(
         "url": detail.get("url") or source_url,
         "obtained_via": detail.get("obtained_via") or obtained_via,
         "egress": detail.get("egress") or settings.egress,
+        "currency_filled": int(detail.get("currency_filled") or 0),
+        "blocked_runs_closed": closed,
         "reason": detail.get("reason"),
     }
 
@@ -250,6 +255,29 @@ def _close_access_block(session: Session, run_id: UUID) -> None:
         """,
         run=run_id,
     )
+
+
+def _complete_blocked_onboards(session: Session, scope_key: str) -> int:
+    """Finish every waiting access-block onboard for this scope.
+
+    The import may have attached to a different run, including one whose
+    source row is not the row this load used. The scope is the match.
+    """
+    rows = all_(
+        session,
+        """
+        SELECT run_id FROM workflow.workflow_run
+         WHERE scope_key = :scope
+           AND workflow_type IN ('onboard_source', 'drift_repair')
+           AND status = 'waiting'
+           AND state = 'BLOCKED_NEEDS_HUMAN'
+        """,
+        scope=scope_key,
+    )
+    for row in rows:
+        _close_access_block(session, row["run_id"])
+        set_run(session, row["run_id"], state="COMPLETED", status="completed")
+    return len(rows)
 
 
 def _release_import_runs(session: Session, scope_key: str) -> None:

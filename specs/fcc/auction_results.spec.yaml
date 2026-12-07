@@ -118,6 +118,7 @@ mapping:
         service: "{service}"
         gross_license_price: gross_license_price
         net_license_price: net_license_price
+        price_currency: "'USD'"
         bidding_credit_type: bidding_credit_type
         bidding_credit: bidding_credit
         effective_bidding_credit: effective_bidding_credit
