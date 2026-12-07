@@ -914,8 +914,9 @@ CREATE TABLE resolution.cluster_member (
 -- ===================================================================
 -- QUALITY and SEARCH
 -- ===================================================================
--- Produced at the end of backfill (and whenever a host is access-pending or blocked).
--- Required when history mode is reachable_plus_gap_report, or when any in-scope host failed.
+-- Produced at the end of backfill, and whenever an attachment host is blocked
+-- or its harvest is unfinished. A source with attachments reports total,
+-- downloaded, extracted, OCR'd, and gaps with reasons.
 CREATE TABLE quality.coverage_report (
   coverage_report_id    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   artifact_id           uuid,                            -- CoverageReport artifact
@@ -925,7 +926,7 @@ CREATE TABLE quality.coverage_report (
   history_mode          text NOT NULL CHECK (history_mode IN ('sample','full_history','reachable_plus_gap_report')),
   generated_at          timestamptz NOT NULL DEFAULT now(),
   reachable_summary     jsonb NOT NULL DEFAULT '{}',     -- what was loaded
-  gaps                  jsonb NOT NULL DEFAULT '[]'      -- [{what, why, host, http_status, observed_at, evidence}]
+  gaps                  jsonb NOT NULL DEFAULT '[]'      -- [{what, why, host, stance, http_status, attachments}]
 );
 
 CREATE TABLE quality.validation_report (

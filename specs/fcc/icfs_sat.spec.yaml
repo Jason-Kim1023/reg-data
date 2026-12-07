@@ -35,6 +35,8 @@ access:
     - {host: fccprod.servicenowservices.com, status: 200, egress: box, observed_at: "2026-12-05", note: "portal pages render in headless Chrome; robots.txt = 'User-agent: * Disallow: /'"}
     - {host: fccprod.servicenowservices.com, status: 401, egress: box, observed_at: "2026-12-05", note: "/api/now/table/* and the UI's 'Export as CSV/Excel' list.do links need login. Not pursued"}
     - {host: api-prod.fcc.gov, status: 200, egress: box, observed_at: "2026-12-05T15:43-05:00", note: "attachment GET /icfs-attachment/exp/api/v1/<sys_id> returns the PDF anonymously with content-disposition filename; robots.txt 403"}
+  document_hosts:
+    - {host: api-prod.fcc.gov, path_prefix: /icfs-attachment/, stance: in_scope, note: "Exhibit PDFs. Plain GET under the UI-equivalent rate limit, then native text, OCR, and vision. A non-PDF exhibit is extracted where feasible; otherwise a coverage gap with a reason."}
 fetch:
   template: custom_plugin
   mode: browser
@@ -53,21 +55,21 @@ fetch:
   page_signature:
     header_texts: ["Public Notices", "Related Filings", "Pleadings"]
     required_selectors: ["a[href*='ibfs_frn_summary']", "a[href*='ibfs_callsign_summary']"]
+  # 6/min and 10s are the approved robots-override limit (Jason, 2026-12-05), not a courtesy cap.
   politeness: {max_requests_per_min: 6, max_concurrency: 1, min_delay_ms: 10000, cache_ttl_seconds: 86400, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
 update:
   style: snapshot_diff
-  cadence: "daily: home 'Recent Filings' / 'Recent Actions' / 'Recent Public Notices' (last 7 days) → visit changed file numbers"
+  cadence: "full history, then incremental from the rendered public lists. A 7-day list is not the production scope."
   upsert_key: [file_number]
   delete_signal: "none; status changes version the row"
   backfill:
     order: source_natural
     cursor_key: "submission_date,file_number"
-    production_mode: reachable_plus_gap_report
+    production_mode: full_history
     coverage_required: true
-    # production: walk public Recent lists and public notices the UI shows, visit those file-number pages,
-    # download exhibits via the attachment API. Emit a CoverageReport of SAT history the UI does not list
-    # (no public bulk archive; 2017 IBFS open data is stale). Mock: saved SAT-LOA-20261119-00459 capture + 2 PDFs,
-    # plus a short UI-equivalent crawl under the override rate limit.
+    # production: every SAT filing that can be reached, and every exhibit, as full text.
+    # History the public UI does not show is a coverage gap, not a reason to stop at Recent lists.
+    # Mock: saved SAT-LOA-20261119-00459 capture + 2 PDFs, under the override rate limit.
     sample_limit: 20
 records:
   - name: application

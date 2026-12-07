@@ -142,55 +142,29 @@ def test_backfill_chunks_commit(db, engine):
     assert seen["committed"] == 2
 
 
-def test_recorded_approval_unblocks_full_history_and_resume(db):
+def test_full_history_starts_without_a_human_and_resumes(db):
     settings = replace(load_settings(), history_mode="full_history", live_http=False)
     first = onboard_target(
         db, "uls.microwave", settings=settings, confirm_sample_backfill=False, stop_after=1
     )
-    assert first.status == "waiting_approval"
-    step = db.execute(
-        text("SELECT step_id FROM workflow.workflow_step WHERE step_name = 'gate:backfill_start'")
-    ).scalar_one()
-    # Re-entering before a decision must not crash on a finished job claim.
-    again = onboard_target(db, "uls.microwave", settings=settings, stop_after=1)
-    assert again.status == "waiting_approval"
-    db.execute(
+    assert first.status == "paused"
+    waiting = db.execute(
         text(
             """
-            INSERT INTO workflow.gate_decision (step_id, decision, decided_by, comment)
-            VALUES (:step, 'approve', 'Jason', 'start full history after review')
+            SELECT count(*) FROM workflow.workflow_step
+             WHERE step_name = 'gate:backfill_start' AND status = 'waiting_approval'
             """
-        ),
-        {"step": step},
-    )
-    db.commit()
+        )
+    ).scalar_one()
+    assert int(waiting) == 0
+    assert db.execute(text("SELECT count(*) FROM raw.source_record")).scalar_one() >= 1
     resumed = onboard_target(db, "uls.microwave", settings=settings, stop_after=1)
     assert resumed.status == "paused"
-    assert db.execute(text("SELECT count(*) FROM raw.source_record")).scalar_one() >= 1
 
 
-def test_prior_audit_approval_starts_full_history(db):
+def test_full_history_does_not_need_a_prior_approval(db):
     settings = replace(load_settings(), history_mode="full_history", live_http=False)
-    platform = seed_platform(db)
-    db.execute(
-        text(
-            """
-            INSERT INTO audit.event (actor, action, subject, detail)
-            VALUES ('human:Jason', 'gate.approve', 'backfill_start:uls.microwave',
-                    CAST(:detail AS jsonb))
-            """
-        ),
-        {
-            "detail": json.dumps(
-                {
-                    "approver": "Jason",
-                    "reason": "approved full history",
-                    "approved_at": "2026-12-05T22:00:00Z",
-                }
-            )
-        },
-    )
-    result = onboard_target(db, "uls.microwave", settings=settings, platform=platform, stop_after=1)
+    result = onboard_target(db, "uls.microwave", settings=settings, stop_after=1)
     assert result.status == "paused"
 
 

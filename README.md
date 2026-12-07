@@ -28,9 +28,7 @@ alembic upgrade head
 regintel onboard --fixtures --confirm-sample-backfill
 ```
 
-`--fixtures` reads `samples/`, allows `DEMO_KEY` for the mock ECFS request builder, and does not open a socket to the FCC. `--confirm-sample-backfill` is the operator confirmation for the pilot `backfill_start` gate in sample mode. Omit it and the run stops in `waiting_approval` before any fetch. A later call to the same target resumes after a human writes `workflow.gate_decision` (approver, comment, time) or after a recorded `audit.event` `gate.approve`.
-
-Live load (no fixture shim). `full_history` stays gated until a recorded approval exists. The same command resumes after a crash and, once that run has completed, starts a delta from the frozen window end:
+`--fixtures` reads `samples/`, allows `DEMO_KEY` for the mock ECFS request builder, and does not open a socket to the FCC. Production onboarding starts `full_history` on its own. `--confirm-sample-backfill` is optional and does not gate the run. The same command resumes after a crash and, once that run has completed, starts a delta from the frozen window end:
 
 ```bash
 export DATABASE_URL=postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel
@@ -38,15 +36,15 @@ export OBJECT_STORE_URL="file://$PWD/.data/objects"
 export REGINTEL_LIVE_HTTP=1
 export REGINTEL_HISTORY_MODE=full_history
 export FCC_API_DATA_GOV_KEY=...          # registered api.data.gov key, not DEMO_KEY
-export REGINTEL_ECFS_MIN_INTERVAL_S=8.5  # optional; 8.5 is the default (~500 requests/hour)
-regintel onboard ecfs.docket.23-320 --approve-backfill 'Jane=start full history'
+export REGINTEL_ECFS_MIN_INTERVAL_S=7.2  # optional; 7.2 is the default (the published 500/hour ceiling)
+regintel onboard ecfs.docket.23-320
 ```
 
-Run that command again to resume. The planned `date_disseminated` windows, their frozen end, and the next page offset are in `workflow.backfill_checkpoint`. A completed run does not exit early: the next live onboard opens a delta from that frozen end through a new frozen end. ULS and ICFS use the same flag:
+Run that command again to resume. The planned `date_disseminated` windows, their frozen end, and the next page offset are in `workflow.backfill_checkpoint`. A completed run does not exit early: the next live onboard opens a delta from that frozen end through a new frozen end. ULS and ICFS use the same command, with no approval flag:
 
 ```bash
-regintel onboard uls.microwave --approve-backfill 'Jane=start full history'
-regintel onboard icfs.sat --approve-backfill 'Jane=UI-equivalent crawl'
+regintel onboard uls.microwave
+regintel onboard icfs.sat
 ```
 
 ICFS live render needs a browser: `pip install -e ".[browser]" && python -m playwright install chromium`. The connector opens the public home lists and SAT summary pages, then downloads exhibits with plain GETs, at most 6 requests a minute. SES, ITC, and SCL numbers on those lists are left as a coverage gap. It does not build ServiceNow queries or an Advanced Search crawl, and it stops on a CAPTCHA, a login wall, or HTTP 403.
@@ -85,7 +83,7 @@ onboard(target)
   specs/fcc/*.yaml             ->  one of the templates (no generated per-source code)
        bulk_file               ULS pipe files, join-until-field-count
        rest_paged              ECFS filings JSON, filter-echo, GET only
-       document_harvest        docs.fcc.gov PDFs; filer uploads are not fetched
+       document_harvest        every attachment: GET, then browser_download; native, OCR, vision
        custom_plugin           ICFS fixture + recorded-widget allow-list
   fetch/guard.py               GET/HEAD, robots, no evasion, no crafted portal RPC
   ingest/canonical.py          bitemporal versions; recorded_at is never rewritten
@@ -106,7 +104,8 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 | AT2 | `test_at2_bitemporal_correction_and_overlap` | status change closes the belief; `recorded_at` kept; overlap rejected |
 | AT3 | `test_at3_backfill_resume` | stop at 4 rows, resume from `backfill_checkpoint`, no duplicate natural keys |
 | AT4 | `test_at4_*` | GET-only, 577-way aggregation reconcile within 0.5%, bogus ORDER filter fails echo, `DEMO_KEY` refused outside the mock |
-| AT5 | `test_at5_documents_markdown_rendition_and_pending_uploads` | Markdown within 2% of the probe, a locator on every chunk, `_Rcd` is a rendition, filer uploads not fetched |
+| AT5 | `test_at5_documents_markdown_rendition_and_attachment_coverage` | Markdown within 2% of the probe, a locator on every chunk, `_Rcd` is a rendition, filer uploads reported as `browser_download` |
+| AT11 | planned | Attachment coverage counts. Live E2E, not CI: at least 5 filer-upload PDFs downloaded through the browser and extracted |
 | AT6 | `test_at6_els_parked_zero_fetches` | `onboard(fcc.els)` is parked, zero fetches, spec file still `status: parked` |
 | AT7 | `test_at7_icfs_override_and_crafted_rpc_blocked` | robots override logged at ≤6/min, crafted widget/`table` blocked, coverage gap, SAT row mapped |
 | AT8 | `test_at8_entities_frn_merge_and_affiliates` | three SpaceX names, one FRN; name-only matches queued; Astranis is `affiliated_with`, never `same_as` |
@@ -119,7 +118,7 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 - The weekly `l_micro.zip` is not in the fixture bundle (the samples README points at a rebuildable cache). AT1 checks the counts file (CP = 74,374 physical lines) and the Phase 3 record yield constant 68,210, and runs the join rule on the daily CP slice (34 physical lines → fewer records). LO/AN widths are checked on the weekly head fixture.
 - ECFS reconcile compares the captured aggregation buckets (proceedings `23-320`, express-comment `0`, and disseminated), which are all 577, within 0.5% of each other and of that Phase 3 total. The saved page has 10 filings, so the slice does not page all ~2,108 requests.
 - The public ICFS widget is a POST. The guard allows only a replay whose `table`/`filter`/`fields` match a body recorded in the fixture, and only with the robots override. Every other POST is rejected. ECFS has no replay exception.
-- `backfill_start` stays human. `--confirm-sample-backfill` writes that decision for sample mode. `full_history` is not auto-started.
+- `backfill_start` is automatic. Production is `full_history` for every source. `sample` is the fixture mode. A human is asked only for a hard access block, a step that spends money, or a large ontology change. A medium ontology extension gets one sign-off during the pilot.
 - Specs checked in as `status: active` are the Phase 3 approval. The spec-acceptance gate records that approval (`Jason`, or `policy:auto` for `bulk_file` when the validator passes) instead of blocking the fixture run.
 - `party_kind` has no `contact` value. ULS contact rows are stored as `unknown` with `attrs.entity_type = CL`. ECFS `ORDER` is stored as filing kind `order` (the check constraint has no `agency_issuance`).
 - ELS applicant strings reach the review queue from the saved RSS file during cross-source resolution. `onboard(fcc.els)` does not read that file and makes no requests.
@@ -129,10 +128,10 @@ Postgres is the only stateful service besides object storage. There is no Redis,
 
 ## Open items
 
-- Re-test `www.fcc.gov/ecfs/document` and the ELS hosts from the production VM. A 403 stays a coverage gap; it is not evaded.
+- `www.fcc.gov/ecfs/document` stays `browser_download`, pending a re-test from the production VM network. On the box network (2026-12-06) plain GET, headless Playwright, and headed Playwright under Xvfb all got Akamai 403. Record a coverage gap per network. A hand-driven desktop Chrome session is not a harvest mode. If the VM is also 403, the remedy is an FCC allowlist request for a declared bot UA and IP, a human gate. Do not imitate a human or hide automation. ELS stays parked.
 - Register `FCC_API_DATA_GOV_KEY`. `DEMO_KEY` stays mock-only.
 - Confirm headless Grok CLI flags, then implement `GrokCLIRunner` behind the same port.
-- Full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging, with `backfill_start` still human.
+- Run the full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging loads. The policy already starts them without a prompt.
 - ICFS history the rendered home lists do not show (no bulk archive, no Advanced Search crawl, stale 2017 IBFS open data) is a coverage gap. Only SAT file numbers from those lists are stored under `icfs.sat`.
 - Embedding model bake-off (`vector(1024)` is a placeholder).
-- Promote gates only with the policy's measured thresholds. `shadow_to_production` is still human.
+- Follow-up: an always-on worker and a Postgres `SKIP LOCKED` queue that runs the whole onboard, including the browser harvest, with no interactive session. The completion report (records versus the source total, attachment coverage, one coverage report) is the definition of done and is not built as a separate document yet.

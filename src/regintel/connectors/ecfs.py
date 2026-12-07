@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlencode, urlparse
 
-from regintel.fetch.guard import EgressDenied, FetchPolicy, check_request
+from regintel.fetch.guard import FetchPolicy, check_request
 
 
 class FilterEchoError(Exception):
@@ -120,9 +120,3 @@ def is_filer_upload(url: str) -> bool:
 
 def is_fcc_issued(url: str) -> bool:
     return document_host(url) == "docs.fcc.gov"
-
-
-def refuse_filer_upload(url: str) -> None:
-    """Filer uploads are access_pending. Calling this is the 'do not fetch' gate."""
-    if is_filer_upload(url):
-        raise EgressDenied("access_pending", f"{url} is a filer upload (www.fcc.gov 403); not fetched")

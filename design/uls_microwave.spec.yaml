@@ -33,7 +33,8 @@ fetch:
     - {role: full, url: "complete/l_micro.zip", archive: zip, member_pattern: "*.dat"}     # 211,011,428 bytes (Dec 2026)
     - {role: delta, url: "daily/l_mw_{day}.zip", day_tokens: [mon, tue, wed, thu, fri, sat, sun], archive: zip, member_pattern: "*.dat"}
   parse: {format: pipe_delimited, delimiter: "|", encoding: latin-1, quote: null, record_type_from: "field 1", multiline: join_until_field_count}
-  politeness: {max_requests_per_min: 6, max_concurrency: 1, min_delay_ms: 5000, cache_ttl_seconds: 86400, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
+  # No published rate limit on the bulk zip. No courtesy delay. Back off only on 429 or server pushback.
+  politeness: {max_requests_per_min: 600, max_concurrency: 4, min_delay_ms: 0, cache_ttl_seconds: 86400, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
 update:
   style: delta_files
   cadence: "daily ~04:00 America/New_York"
@@ -44,7 +45,7 @@ update:
     order: chronological
     cursor_key: usi
     production_mode: full_history
-    coverage_required: false
+    coverage_required: true
     # production: entire l_micro.zip + a_micro.zip (active, cancelled, expired) plus HS history applied oldest-first into bitemporal versions, then daily deltas
     # mock: a sample of the daily l_mw_*.zip (or a fixture slice of the weekly full)
     historical_files:

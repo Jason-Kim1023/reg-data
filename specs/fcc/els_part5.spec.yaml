@@ -31,6 +31,8 @@ access:
     - {host: fjallfoss.fcc.gov, status: 403, egress: box, observed_at: "2026-12-05"}
     - {host: apps2.fcc.gov, status: 403, egress: box, observed_at: "2026-12-05"}
     - {host: apps.fcc.gov, status: 200, egress: webfetch, observed_at: "2026-12-05T15:42-05:00", note: "RSS NewGrants, GetApplicationInfo and GenericSearch pages readable"}
+  document_hosts:
+    - {host: apps.fcc.gov, stance: blocked, note: "Exhibits and filing PDFs. 2026-12-05: scripted GET and headless Chrome were both Akamai 403, so the ladder stops. When this spec is unparked, try GET, then a UI-equivalent browser download. If the browser is still blocked, record a coverage gap. Never evade."}
 fetch:
   template: html_table
   mode: http
@@ -44,7 +46,8 @@ fetch:
   parse: {format: html}
   page_signature:
     header_texts: ["View Filing", "View Exhibits", "View Notes", "View Correspondence", "View Grant", "File Number", "Call Sign", "Applicant Name", "Receipt Date", "Status", "Status Date"]
-  politeness: {max_requests_per_min: 10, max_concurrency: 1, min_delay_ms: 6000, cache_ttl_seconds: 86400, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
+  # No published rate limit. No courtesy delay. The host is still blocked; this spec stays parked.
+  politeness: {max_requests_per_min: 600, max_concurrency: 2, min_delay_ms: 0, cache_ttl_seconds: 86400, respect_robots: true, user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"}
 update:
   style: cursor
   cadence: "daily (RSS covers ~30 days: 291 grants issued 11/05/2026-12/04/2026)"
@@ -53,10 +56,11 @@ update:
   backfill:
     order: chronological
     cursor_key: "receipt_date,file_number"
-    production_mode: reachable_plus_gap_report
+    production_mode: full_history
     coverage_required: true
-    # When un-parked after a VM egress re-test that returns 200: load what Generic Search / RSS can legally return,
-    # then emit a CoverageReport of the rest (no bulk archive exists). Guessing file-number ids is not allowed.
+    # When un-parked: full history of what Generic Search can legally return, plus every attachment.
+    # A 30-day RSS window is not the production scope. The unreachable remainder is a coverage gap.
+    # Guessing file-number ids is not allowed.
     # mock: excluded (spec is parked). Fixtures may still exist for a later slice.
     sample_limit: 50
 records:

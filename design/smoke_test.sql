@@ -101,7 +101,7 @@ SELECT 'robots_override' AS q, approver, approved_at, max_requests_per_min FROM 
 INSERT INTO quality.coverage_report (source_id, scope_key, history_mode, reachable_summary, gaps)
   VALUES ('00000000-0000-0000-0000-0000000000b1','ecfs.docket.23-320','full_history',
           '{"filings":577}',
-          '[{"what":"filer-uploaded PDFs at www.fcc.gov/ecfs/document","why":"Akamai 403 from box; access-pending pending VM re-test","host":"www.fcc.gov","http_status":403}]');
+          '[{"what":"filer-uploaded documents at www.fcc.gov/ecfs/document","why":"stance browser_download; scripted GET is 403; public UI download is the next step; this example records the gap shape","host":"www.fcc.gov","stance":"browser_download","http_status":403,"attachments":{"total":1,"downloaded":0,"extracted":0,"ocr":0,"gaps":1}}]');
 SELECT 'coverage' AS q, history_mode, jsonb_array_length(gaps) AS gaps FROM quality.coverage_report;
 
 SAVEPOINT s4;

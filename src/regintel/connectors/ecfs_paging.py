@@ -15,8 +15,9 @@ from typing import Callable
 
 ECFS_OFFSET_CAP = 10_000
 ECFS_PAGE_LIMIT = 100
-# 500 requests/hour is one every 7.2s. 8.5s stays under that cap with margin.
-DEFAULT_ECFS_MIN_INTERVAL_S = 8.5
+# Published ceiling: 500 requests/hour for one key, one request every 7.2s.
+# No slower courtesy gap. A 429 still waits for Retry-After. A second key is not used.
+DEFAULT_ECFS_MIN_INTERVAL_S = 7.2
 FAILED_TO_GET_FILING = b"Failed to get filing"
 
 

@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from regintel.config import Settings, repo_root
+from regintel.connectors.document_harvest import planned_browser_download_gap
 from regintel.connectors.ecfs import (
     PHASE3_NONEXPRESS_TOTAL,
     build_filings_request,
@@ -984,15 +985,7 @@ def ingest_ecfs_live(
         session.commit()
 
     if filer_gaps:
-        gaps.append(
-            {
-                "what": "filer-uploaded PDFs at www.fcc.gov/ecfs/document",
-                "why": "access_pending: not fetched",
-                "host": "www.fcc.gov",
-                "http_status": 403,
-                "count": len(filer_gaps),
-            }
-        )
+        gaps.append(planned_browser_download_gap([gap["url"] for gap in filer_gaps]))
     cursor["phase"] = "done"
     save_checkpoint(
         session,
@@ -1101,15 +1094,7 @@ def ingest_ecfs(
         ingest_id,
         {"filings": filing_count, "reported_nonexpress": PHASE3_NONEXPRESS_TOTAL, "reconcile": recon},
     )
-    gaps = [
-        {
-            "what": "filer-uploaded PDFs at www.fcc.gov/ecfs/document",
-            "why": "access_pending: Akamai 403 from the box; harvest only after a VM re-test returns 200. Not fetched.",
-            "host": "www.fcc.gov",
-            "http_status": 403,
-            "count": len(filer_gaps),
-        }
-    ]
+    gaps = [planned_browser_download_gap([gap["url"] for gap in filer_gaps])]
     write_coverage(
         session,
         run_id=run_id,
@@ -1269,7 +1254,7 @@ def _one_filing(
     for doc in filing.get("documents") or []:
         src = doc.get("src") or ""
         if is_filer_upload(src):
-            filer_gaps.append({"url": src, "stance": "access_pending"})
+            filer_gaps.append({"url": src, "stance": "browser_download"})
             continue
         if src and not is_fcc_issued(src):
             filer_gaps.append({"url": src, "stance": "out_of_host"})
@@ -1381,7 +1366,7 @@ def ingest_icfs_live(session, settings, platform, store, run_id, policy, transpo
             run_id=run_id,
             source_id=source_id,
             scope_key="icfs.sat",
-            history_mode="reachable_plus_gap_report" if settings.history_mode != "sample" else "sample",
+            history_mode="sample" if settings.history_mode == "sample" else "full_history",
             summary={"applications": len(written), "blocked": blocked, "shell": shell},
             gaps=gaps,
         )
@@ -1797,7 +1782,11 @@ def _cached_get(
 def harvest_official_pdfs(
     session, settings: Settings, platform: PlatformIds, store: ObjectStore
 ) -> list[str]:
-    """FCC-issued docs.fcc.gov PDFs. Filer-upload URLs are not opened."""
+    """FCC-issued docs.fcc.gov PDFs from fixtures.
+
+    Filer-upload URLs are left for the planned browser_download harvest. This
+    fixture path does not open them and does not treat that as the policy.
+    """
     source_id = platform.sources["fcc.ecfs"]
     stored: list[str] = []
     meta = (settings.fixtures_dir / "ecfs" / "documents.meta.tsv").read_text(encoding="utf-8")
@@ -1879,10 +1868,8 @@ def icfs_fetch_policy(spec: dict, recorded: tuple[RecordedWidgetCall, ...], appr
 
 
 def ecfs_fetch_policy(spec: dict) -> FetchPolicy:
-    blocked = {}
-    for barrier in spec["access"].get("observed_barriers") or []:
-        if barrier.get("status") in (401, 403) and barrier.get("host") == "www.fcc.gov":
-            blocked["www.fcc.gov"] = "access_pending"
+    # A scripted 403 on www.fcc.gov/ecfs/document is the first rung of
+    # browser_download. It does not mark the whole host egress-blocked.
     return FetchPolicy(
         source_key="fcc.ecfs",
         allowed_methods=tuple(spec["access"]["allowed_methods"]),
@@ -1891,7 +1878,7 @@ def ecfs_fetch_policy(spec: dict) -> FetchPolicy:
         override_approved=False,
         max_requests_per_min=int(spec["fetch"]["politeness"]["max_requests_per_min"]),
         min_delay_ms=int(spec["fetch"]["politeness"]["min_delay_ms"]),
-        blocked_hosts=blocked,
+        blocked_hosts={},
     )
 
 

@@ -49,6 +49,8 @@ def _hard_rule_fires(rule_id: str, ctx: dict[str, Any]) -> bool:
         return False
     if rule_id == "no_crafted_internal_rpc":
         return bool(ctx.get("crafted_internal_rpc"))
+    if rule_id == "spends_money":
+        return bool(ctx.get("spends_money"))
     # Fail closed.
     return True
 

@@ -9,23 +9,23 @@ Status as of 5 Dec 2026, America/New_York. Phase 3 decisions are settled (see th
 Stand up the modular monolith far enough that a single `onboard(target)` path can:
 
 1. Ingest a **sample** of ULS microwave (bulk files) into bitemporal canonical tables.
-2. Ingest ECFS docket **23-320** non-express filings plus **FCC-issued** PDFs on `docs.fcc.gov`, and store versioned Markdown in Postgres.
+2. Ingest ECFS docket **23-320** filings plus **every attached document** (FCC-issued PDFs on `docs.fcc.gov` and filer uploads on `www.fcc.gov/ecfs/document`), and store versioned Markdown in Postgres.
 3. Load ICFS SAT from **fixtures** plus a short, logged, UI-equivalent crawl under the recorded robots override, and extract the two saved exhibits.
 4. Resolve exact-FRN parties automatically; queue name-only matches; record **affiliates as `affiliated_with`, never `same_as`**.
 5. Answer one cited question from `document_text_chunk` without fetching the original PDF.
 
-The dev mock uses `history_mode=sample`. Production later uses `full_history` for ULS and ECFS, and `reachable_plus_gap_report` for ICFS (and ELS, once un-parked). ELS is **out of this slice**.
+The dev mock uses `history_mode=sample`. Production onboarding always uses `full_history` for every source, including ICFS and (once un-parked) ELS, and captures every attachment as full text. A recent list is not a production scope. ELS stays parked until its host is reachable.
 
 ## Slice scope
 
 | Source | In the mock / this slice? | What to build |
 |---|---|---|
 | ULS microwave (`uls.microwave`) | Yes | `bulk_file` template; sample of `l_micro.zip` / a daily delta; resumable backfill |
-| ECFS 23-320 (`ecfs.docket.23-320`) | Yes | `rest_paged` + `document_harvest`; 577 non-express filings; FCC-issued PDFs on `docs.fcc.gov` |
+| ECFS 23-320 (`ecfs.docket.23-320`) | Yes | `rest_paged` + `document_harvest`; filings plus every attachment. `docs.fcc.gov` is a plain GET. `www.fcc.gov/ecfs/document` is `browser_download`, pending a re-test from the production VM network. On the box network every automated client tried got Akamai 403 |
 | ICFS SAT (`icfs.sat`) | Yes | `custom_plugin` / browser mode; fixtures + slow UI-equivalent crawl; exhibit GETs |
 | ELS Part 5 (`els.part5`) | **No — parked** | Keep `els_part5.spec.yaml` in the repo as `status: parked`. `onboard(fcc.els)` must exit parked and make **no** live fetches |
 
-Out of this slice: live ELS crawling; ECFS filer-upload PDFs on `www.fcc.gov/ecfs/document` (stance: `access_pending` — re-test from the VM, then harvest or write a gap; never evade); OCR at scale (the engine is installed, but no tested document needed it); a full embedding bake-off; Temporal.
+Out of this slice: live ELS crawling; a full embedding bake-off; Temporal. Filer-upload PDFs are in scope. The `browser_download` harvest that fetches them is specified and not yet executed (see AT11). OCR (ocrmypdf/Tesseract) and the audited vision fallback are part of document capture even though the five fixture PDFs were born-digital and did not need them.
 
 ## Stack
 
@@ -50,7 +50,7 @@ Copy these files into the repo and treat them as the source of truth for v1. Do 
 | `artifacts.schema.json` | `src/regintel/contracts/` (CI artifact) | Regenerated from the Pydantic models |
 | `source_spec.schema.yaml` | `src/regintel/contracts/` | JSON Schema for specs |
 | `uls_microwave.spec.yaml` | `specs/fcc/` | `status: active`; `production_mode: full_history` |
-| `ecfs_docket.spec.yaml` | `specs/fcc/` | `status: active`; secret ref; `docs.fcc.gov` in scope; filer uploads `access_pending` |
+| `ecfs_docket.spec.yaml` | `specs/fcc/` | `status: active`; secret ref; `docs.fcc.gov` `in_scope`; filer uploads `browser_download` |
 | `icfs_sat.spec.yaml` | `specs/fcc/` | `status: active`; recorded `robots_override`; UI-equivalent only |
 | `els_part5.spec.yaml` | `specs/fcc/` | **`status: parked`** — do not wire a live connector |
 | `autonomy_policy.yaml` | `policy/autonomy_policy.yaml` | 7 hard rules; robots default `respect` + ICFS override; history modes |
@@ -78,7 +78,7 @@ reg-data/
 ## Hard rules (non-negotiable)
 
 - **GET and HEAD only.** Never POST/PUT/PATCH/DELETE to a regulator. ECFS write endpoints would create an official filing. Block them at the egress proxy and in `access.allowed_methods`.
-- **No evasion.** A CAPTCHA, login wall, or WAF/Akamai **403** is recorded (`registry.access_observation`) and stops the source (`egress_blocked`). Do not rotate IPs, spoof clients, or try another path around the block. Re-test from the production VM; if still blocked, write a `CoverageReport` gap.
+- **No evasion.** A CAPTCHA, login wall, or WAF/Akamai **403 from the browser itself** is recorded (`registry.access_observation`, one row per network) and stops that document host. Do not rotate IPs, spoof clients, imitate a human, hide automation, or reuse someone else's cookies. A scripted 403 is not the end when an automated browser on that network is served the file: the next step is `browser_download` (a real page view plus the page's Download control). If that browser itself is blocked, write a `CoverageReport` gap. `www.fcc.gov/ecfs/document` is `browser_download` pending a re-test from the production VM network: on the box network (2026-12-06) plain GET, headless Playwright, and headed Playwright under Xvfb all got Akamai 403, while a hand-driven desktop Chrome session was served and is not a harvest mode. If the VM network is also 403, the remedy is an FCC allowlist request for a declared bot UA and IP, tracked as a human gate.
 - **Robots.** Default is **respect**. Fetching a `disallow_all` host requires a row in `registry.robots_override` **and** a matching entry in `autonomy_policy.robots.override.approved` (approver, date, reason), plus a stricter rate limit and request logging. ICFS already has that override (Jason, 2026-12-05, “public regulatory records, UI-equivalent access only”, ≤6 req/min, concurrency 1, ≥10 s delay). No other source does.
 - **No custom queries to internal portal APIs** (`no_crafted_internal_rpc`, decision: `block`). ICFS may replay widget/page calls the public UI itself sends. Do not invent `table` / `filter` / `fields`. No `/api/now/table`. No login. No CSV/Excel `list.do` exports.
 - **Secrets via env / a secret manager**, never in the repo or in prompts. ECFS: `secret://fcc/api_data_gov_key` (Jason will register an api.data.gov key). **`DEMO_KEY` is only for mock smoke tests.**
@@ -106,9 +106,15 @@ AgentRunner.run(AgentRunRequest) -> AgentRunResult
 
 ## History and coverage
 
-- Mock: `sample` (checkpoint `sample_limit`).
-- Production: ULS and ECFS `full_history`; ICFS (and parked ELS) `reachable_plus_gap_report`.
-- Emit a `CoverageReport` (table `quality.coverage_report`) whenever the mode is `reachable_plus_gap_report`, or a host is `access_pending` / blocked (ECFS filer uploads are the first gap).
+- Mock: `sample` (checkpoint `sample_limit`). CI only.
+- Production: `full_history` for every source, plus full-text attachment capture. Not a sample and not a recent list.
+- Emit a `CoverageReport` at the end of every production onboard. For every source with attachments the report includes total, downloaded, extracted, OCR'd, and gaps with reasons.
+- An onboard is done when that report exists, the loaded record count is compared to the source's reported total, and one completion report is written. There is no intermediate human check-in.
+- Pace at the published or legal limit. Where a source has no published limit, do not add a courtesy cap. Back off on 429 / Retry-After or other server pushback. Do not add keys or accounts to exceed a published limit; ask for a higher limit.
+- Retries, timeouts, restarts, resume, and pacing are automatic.
+- Human gates are only: a hard access block (CAPTCHA, login wall, or a 403/challenge to the browser itself), anything that spends money, and a large ontology change (a new or redefined shared concept). During the pilot a medium ontology extension gets one quick sign-off. Small source-specific attributes are automatic.
+- Follow-up, not built here: an always-on worker and a durable Postgres `SKIP LOCKED` queue that runs the whole onboard, browser harvest included, with no interactive session.
+- Document runs are resumable and idempotent. Checkpoint the attachment cursor. A re-run matches `doc.document_version` on raw sha256 and does not insert a second active markdown row for the same bytes.
 
 ## Acceptance tests
 
@@ -118,7 +124,8 @@ These are the exit criteria for the slice. Automate what you can; AT9 may be a g
 - **AT2 ULS bitemporal.** A delta that changes license status closes the prior version; a correction keeps transaction time; overlapping beliefs are rejected.
 - **AT3 Backfill resume.** Stop mid-run, resume from `backfill_checkpoint`, no duplicate keys.
 - **AT4 ECFS.** GET-only paging of 23-320 reconciles within 0.5% of aggregations; a deliberately bogus filter fails a filter-echo check. Production key from env; `DEMO_KEY` only in mock smoke tests.
-- **AT5 Documents.** The three FCC PDFs (`DA-25-613A1`, `DA-25-613A1_Rcd`, `FCC-24-52A1`) and two ICFS exhibits get an active Markdown row within 2% of the Phase 3 probe character counts, with page locators on every chunk. `_Rcd` is linked as a rendition of the same order, not a second document. Filer-upload URLs are not fetched; they appear as `access_pending` in the coverage report.
+- **AT5 Documents.** The three FCC PDFs (`DA-25-613A1`, `DA-25-613A1_Rcd`, `FCC-24-52A1`) and two ICFS exhibits get an active Markdown row within 2% of the Phase 3 probe character counts, with page locators on every chunk. `_Rcd` is linked as a rendition of the same order, not a second document. The ECFS coverage report records filer uploads as `browser_download` (total / downloaded / extracted / OCR'd / gaps). It does not record them as `access_pending` or as "not fetched".
+- **AT11 Attachment coverage.** A docket or source onboarding counts as done only when attachment coverage is reported (total, downloaded, extracted, OCR'd, gaps with reasons) and every reachable attachment has an active markdown row in `doc.document_text` with page locators on its chunks. Harvest order is native text, then OCR (ocrmypdf/Tesseract), then the audited vision fallback. A non-PDF attachment is extracted where feasible; otherwise it is a coverage gap with a reason. **Live E2E (not CI):** on docket 23-320, at least 5 filer-upload PDFs are downloaded through the browser path and extracted to markdown. Five is the size of the SpaceX filing set that a metadata-only load could not answer. The browser_download harvest is a planned implementation; CI checks the ladder and the coverage shape, not a live FCC download.
 - **AT6 ELS parked.** `onboard` of `fcc.els` / `els.part5` ends in a parked / skipped state, issues **zero** live requests, and leaves the spec `status: parked`.
 - **AT7 ICFS override.** Onboarding proceeds under the recorded robots override (logged, ≤6 req/min). Crafted widget `table`/`filter` values are blocked by `no_crafted_internal_rpc`. Fixtures still map to the ontology. A `CoverageReport` lists SAT history the public UI does not show.
 - **AT8 Entities.** The three SpaceX ULS names merge on FRN `0025897208`. ELS/ECFS SpaceX name matches go to the review queue (no FRN). Astranis ICFS (`Astranis Projects USA LLC`, FRN `0032990756`) and ECFS (`Astranis Space Technologies Corp.`) are proposed as `affiliated_with`, never `same_as`.
@@ -132,7 +139,7 @@ Also keep the existing `smoke_test.sql` passing on the Alembic baseline (bitempo
 1. Repo skeleton, Compose, Alembic baseline from `schema.sql`, contracts package, policy loader, `smoke_test.sql` in CI.
 2. Workflow engine (runs, steps, jobs, gates, reaper, `backfill_checkpoint`) + `AgentRunner` with `FixtureRunner`.
 3. `bulk_file` + ingest writers; ULS sample through shadow and a sample backfill (AT1–AT3).
-4. `rest_paged` + `document_harvest` + `document_extract` for ECFS 23-320 official docs (AT4–AT5, AT9).
+4. `rest_paged` + `document_harvest` + `document_extract` for ECFS 23-320, including filer uploads via `browser_download` (AT4–AT5, AT9, AT11).
 5. ICFS fixture path + guarded browser fetch under the override (AT7). Hard-wire AT6 so ELS cannot be activated by accident.
 6. Entity resolution (AT8) and a synthetic drift fixture (AT10). Review-queue API as needed for human gates.
 

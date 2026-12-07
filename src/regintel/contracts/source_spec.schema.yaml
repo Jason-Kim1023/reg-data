@@ -73,25 +73,42 @@ properties:
           scope: {enum: [ui_equivalent_only]}
       document_hosts:
         type: array
-        description: "Per-host document harvest stance. access_pending = recorded gap; do not fetch until a VM egress re-test returns 200."
+        description: >
+          Per-host harvest mode. Try a plain GET first. If the host refuses
+          scripted access but an automated browser on that network is served the
+          file, use browser_download: a real page view plus the page's Download
+          control, one file at a time, paced, honoring 429 and Retry-After.
+          Record each result in registry.access_observation for that network.
+          If the browser itself gets a 403, a challenge, a CAPTCHA, or a login
+          wall, stop and record a coverage gap. Never evade, imitate a human,
+          or hide automation. www.fcc.gov/ecfs/document is browser_download
+          pending a re-test from the production VM network. access_pending
+          means the host is not yet classified. It is not a decision to skip
+          attachments. blocked means the ladder already stopped.
         items:
           type: object
           required: [host, stance]
           properties:
             host: {type: string}
             path_prefix: {type: string}
-            stance: {enum: [in_scope, access_pending, blocked, out_of_scope]}
+            stance:
+              description: >
+                in_scope: plain GET. browser_download: UI-equivalent download after
+                a scripted refusal. access_pending: not yet classified.
+                blocked: ladder stopped (403, challenge, CAPTCHA, or login).
+                out_of_scope: not stored for this source.
+              enum: [in_scope, browser_download, access_pending, blocked, out_of_scope]
             note: {type: string}
       observed_barriers:
         type: array
-        description: "Phase 3: access results per host and egress, recorded and never evaded."
+        description: "Access results per host and network (egress: box, vm, and so on). Recorded and never evaded."
         items:
           type: object
           required: [host, status, egress, observed_at]
           properties:
             host: {type: string}
             status: {type: [integer, string]}
-            egress: {enum: [box, webfetch, vm, other]}
+            egress: {enum: [box, webfetch, vm, browser, other]}
             observed_at: {type: string}
             note: {type: string}
   fetch:
@@ -174,7 +191,7 @@ properties:
       reconcile_with_full: {type: string, description: "cron for periodic full reconcile"}
       backfill:
         type: object
-        description: "First-class onboarding stage: load history, then incremental. Mode comes from autonomy_policy history (mock: sample; production: full_history for official archives, reachable_plus_gap_report otherwise)."
+        description: "First-class onboarding stage: load full history, then incremental. Production is full_history for every source. sample is the CI fixture mode only. reachable_plus_gap_report remains a legal value for a host the ladder cannot finish; it is not a production scope."
         properties:
           order: {enum: [chronological, source_natural]}
           sample_limit: {type: integer, minimum: 1}
@@ -279,7 +296,16 @@ properties:
         properties:
           source_published_at: {type: string}
           legal_effective_at: {type: ["string", "null"]}
-      document_capture: {enum: [none, metadata_only, full_text, full_text_with_spans]}
+      document_capture:
+        description: >
+          Default for every source that has attachments: full_text_with_spans.
+          Harvest every attachment, extract native text, then OCR (ocrmypdf/Tesseract),
+          then the audited vision fallback, and store versioned markdown with page
+          locators in doc.document, document_version, document_page, document_text,
+          and document_text_chunk. none and metadata_only are only for sources with
+          no attachments. A re-run matches an existing document_version on raw sha256
+          and must not insert a second active markdown row.
+        enum: [none, metadata_only, full_text, full_text_with_spans]
       extract:
         type: object
         description: "document_extract step: native text, then OCR, then vision fallback; markdown stored in Postgres."
