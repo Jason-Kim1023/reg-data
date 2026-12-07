@@ -1,6 +1,6 @@
 # Ofcom — Office of Communications
 
-Facts for the United Kingdom. The source recipe is `specs/ofcom/spectrum_auction.spec.yaml`. The query is `docs/decisions/0007-spectrum-auction-award.md`.
+Facts for the United Kingdom. The source recipe is `specs/ofcom/spectrum_auction.spec.yaml`. The query is `docs/decisions/0007-spectrum-auction-award.md`. Totals use `price_for_total` (`docs/decisions/0009-auction-price-total.md`).
 
 ## Jurisdiction
 
@@ -39,14 +39,32 @@ From the cloud-agent network, `GET` of `www.ofcom.org.uk` returned **403** and a
 
 ## Query
 
+`price_amount` is numeric. A bidder fee is repeated on each range, so `SUM(price_amount)` counts it once per range. `price_for_total` is that fee on one row of the winner, and a per-licence price on every row.
+
 ```sql
-SELECT jurisdiction_code, auction_id, winner_name, price_amount, price_currency,
-       price_scope, gross_license_price, net_license_price, freq_low_hz, freq_high_hz
+SELECT jurisdiction_code, auction_id, winner_name, price_amount, price_for_total,
+       price_currency, price_scope, freq_low_hz, freq_high_hz
   FROM canonical.spectrum_auction_award
  ORDER BY jurisdiction_code, auction_id, winner_name, freq_low_hz;
 ```
 
-Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price`. Its spectrum rows have no hertz. Both awards are rows of this view.
+The cross-country total is one sum per currency. It does not convert GBP to USD.
+
+```sql
+SELECT price_currency, SUM(price_for_total) AS total
+  FROM canonical.spectrum_auction_award
+ GROUP BY price_currency;
+```
+
+One auction:
+
+```sql
+SELECT jurisdiction_code, auction_id, price_currency, SUM(price_for_total) AS auction_total
+  FROM canonical.spectrum_auction_award
+ GROUP BY jurisdiction_code, auction_id, price_currency;
+```
+
+Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price` and each row counts. Its spectrum rows have no hertz. Both awards are rows of this view. Apply migration `0009_auction_price_total` (`alembic upgrade head`) before querying `price_for_total`.
 
 ```
 regintel spec validate 'ofcom.spectrum_auction:auction=700mhz-2021'
