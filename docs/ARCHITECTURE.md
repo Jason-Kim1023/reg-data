@@ -1,0 +1,258 @@
+# Architecture (target structure)
+
+Status: **proposal for approval.** Describes where the repo is going, not where it is. The current state and what happens to each file is in `CONSOLIDATION_INVENTORY.md`. How to build on it is in `ENGINEERING.md`.
+
+## 1. The idea in one paragraph
+
+You name a source. Grok reads `AGENTS.md`, then the playbook for that kind of source, then calls the platform's tools. Each tool does one job and records what it did in Postgres. When the checks pass, one completion report is written. Nothing about a source is hard-coded: a source is a spec file plus a playbook entry, and every capability exists once, as a tool.
+
+## 2. Three layers
+
+```mermaid
+flowchart LR
+  K["Knowledge<br/>AGENTS.md, playbooks,<br/>policy, specs"] --> G["Grok<br/>reads, decides, calls tools"]
+  G --> T["Tools<br/>regintel commands<br/>(one per capability)"]
+  T --> S["State<br/>Postgres + object store"]
+  S --> G
+```
+
+| Layer | Holds | Rule |
+|---|---|---|
+| **Knowledge** (markdown + YAML) | How to onboard each type of source, definition of done, autonomy policy, lessons learned, source specs | Grok reads it; humans review it in PRs. If a lesson isn't here, the next session will repeat the mistake |
+| **Tools** (Python, `regintel <group> <verb>`) | Every capability: fetch, download, extract, OCR, audit, report | One implementation each, typed inputs and outputs, tested. The worker and a Grok session call the same ones |
+| **State** (Postgres, object store) | Records, documents, jobs, audit trail, coverage, link-to-file ledger | All progress lives here, so any session or restart resumes without memory |
+
+Grok never touches the database or the network directly. It calls tools; tools enforce the access guard and write the audit trail.
+
+## 3. Folder tree
+
+```text
+reg-data/
+├── AGENTS.md                    # entry point for the Grok CLI
+├── README.md                    # what it is, quickstart, links (short)
+├── docs/
+│   ├── ARCHITECTURE.md  ENGINEERING.md
+│   ├── decisions/               # one short file per decision (ADR)
+│   └── history/                 # PLAN.md, PHASE4_BRIEF.md (frozen)
+├── playbooks/                   # KNOWLEDGE: see §5
+├── policy/autonomy_policy.yaml  # KNOWLEDGE: hard rules, gates, definition_of_done
+├── specs/<regulator>/<source>.spec.yaml     # KNOWLEDGE: one recipe per source
+├── migrations/                  # baseline + versions; schema.sql lives only here
+├── deploy/                      # regintel-worker.service, worker.env.example
+├── samples/<source>/            # fixtures, one copy
+├── tests/
+│   ├── unit/  integration/  acceptance/
+│   └── fixtures/  golden/
+├── .github/workflows/ci.yml
+└── src/regintel/
+    ├── cli/                     # thin argparse, one module per group + registry.py
+    ├── contracts/               # artifacts.py, source_spec schema (single copy)
+    ├── config.py  db.py  policy/
+    ├── workflow/                # engine, gates, queue (jobs, leases, checkpoints)
+    ├── agents/                  # Grok CLI runtime, notify sinks, prompts/
+    ├── fetch/                   # guard, http, browser, display, store, secrets, ledger
+    ├── connectors/
+    │   ├── templates/           # bulk_file, rest_paged, document_harvest, portal_crawl
+    │   └── parsers/             # source quirks the spec can't express (ecfs_paging, icfs_page, parties)
+    ├── ingest/                  # canonical (bitemporal), documents
+    ├── extract/                 # pdf, ocr, office, locators, persist
+    ├── resolution/              # entity matching
+    ├── validation/              # coverage, attachment_audit, drift, completion
+    ├── search/                  # chunk search + cited answers
+    ├── runtime/                 # worker (dispatch only), onboard, platform
+    └── api/
+```
+
+What disappears: `design/`, `extract_probe.py`, `runtime/supervise.py`, the 2,000-line `pipelines.py`, and everything under `live/` and `main-src/`.
+
+`tests/` mirrors `src/`. Each tool has a unit test and at least one fixture-based integration test.
+
+## 4. Tool catalog
+
+Every tool is a function with typed inputs and outputs (pydantic) in the package that owns it, one CLI subcommand, and a test. `regintel tools --json` lists them all, with their schemas, so Grok can discover them instead of guessing. **Planned** means it does not exist yet; **exists** means the command is in PR #5.
+
+Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, and exits non-zero with a machine-readable reason on a block.
+
+### Control
+
+| Tool | Purpose | In → Out | Absorbs |
+|---|---|---|---|
+| `onboard <target>` | Enqueue and run the whole flow for a scope | target, history mode → run id, completion report | `cli onboard`, `runtime/onboard.py`, `run_live.py` (exists) |
+| `enqueue`, `worker`, `status` | Queue, execute, inspect | scope → job rows, progress, gaps | exists |
+
+### Learn the source
+
+| Tool | Purpose | In → Out | Absorbs |
+|---|---|---|---|
+| `source discover <target>` | List the sources for a target | target → candidates with evidence | planned (Grok task, no code today) |
+| `spec validate <file>` | Check a spec against the schema, ontology and policy | spec → pass or list of errors | `connectors/spec_loader.py` (planned CLI) |
+| `spec probe <file>` | Fetch one page through the guard, parse it, report fields and total | spec → sample rows, reported total, field coverage | `probe1.py`, `explore/`, `extract_probe.py` (planned) |
+
+### Collect
+
+| Tool | Purpose | In → Out | Absorbs |
+|---|---|---|---|
+| `fetch get <url>` | Guarded GET: allow-list, robots, pacing, 429 `Retry-After`; stores bytes with sha256 and provenance | url → `raw.fetch` row, object | `fetch/guard.py`, `http.py`, `live/common.py` (exists as library; CLI planned) |
+| `fetch browser-download <url>` | Public-UI download via Playwright `expect_download`; the file is bound to the URL when saved | url → file + ledger row, or a gap with reason | `fetch/browser.py`, `crawl_ecfs_docs*.py` (exists as library) |
+| `harvest plan <scope>` | Enumerate every attachment link from stored records into the ledger | scope → `harvest_item` rows, expected total | `enumerate_attachments.py`, `browser_queue*.json` (planned) |
+| `harvest run <scope>` | Walk the ledger through the access ladder, paced | scope → items stored or gap-with-reason | `document_harvest.py`, `worker.handle_document`, `next_batch.sh` (partly exists) |
+| `crawl portal <spec>` | Enumerate and crawl a JavaScript portal through its public UI; resumable | spec → records, exhibits, state | `crawl_icfs.py`, `enumerate_icfs_sat.py` (planned) |
+
+### Understand
+
+| Tool | Purpose | In → Out | Absorbs |
+|---|---|---|---|
+| `ingest records <scope>` | Fetch and write records as bitemporal versions | scope → counts vs reported total | `pipelines.py` (ULS/ECFS/ICFS), `main_ecfs.py` (exists, will split by template) |
+| `ingest document <file> --item <id>` | Store a file against a ledger item; version and link it | file, item → `doc.*` rows | `worker._store_attachment`, `ingest_ecfs_docs.py` (planned) |
+| `extract run <document>` | Native text, then OCR, then (gated) vision; chunks with page and bbox | document → text version, chunks, locators | `extract/pdf.py`, `persist.py` (exists) |
+| `extract ocr`, `extract backfill-locators` | OCR scanned pages; fill locators for chunks that lack them | scope → updated text versions, locator rows | `ocr_db.py`, `backfill_chunk_loc.py`, `try_ocr` (planned) |
+| `resolve entities <scope>` | Exact-ID merges; name-only to a review queue | scope → merges, queue | `resolution/entities.py` (exists, hard-coded; make generic) |
+
+### Check and use
+
+| Tool | Purpose | In → Out | Absorbs |
+|---|---|---|---|
+| `audit attachments <scope>` | Compare each file's content with its filing's metadata; find byte-identical groups and misplaced files | scope → report: ok, weak, suspicious, with evidence | `audit_*.py`, `ingest_downloads.py` scoring (planned) |
+| `audit apply-moves <report>` | Move confirmed misplacements; quarantine, never delete; idempotent; dry-run first | report → moves and audit rows | `audit_repair.py`, `audit_plan.py` (planned) |
+| `coverage <scope>` | Expected vs stored vs extracted vs OCR'd vs gaps with reasons | scope → coverage rows | `pipelines.write_coverage` (exists) |
+| `report <run>` | Check every `definition_of_done` item and write the one completion record | run → pass/fail per item, `workflow.completion` | `worker.handle_complete`, `completion_report_*.json` (exists, move) |
+| `drift check <source>` | Detect format drift; open a repair run | source → drift level | `validation/drift.py` (exists) |
+| `search <query>` | Search chunks and return cited passages (page and box) | query, scope → passages with locators | replaces `search/qa.py` (a fixture today); planned. **Postgres full-text** in this consolidation; embeddings deferred to a later PR |
+
+A tool absorbs code: it does not wrap it. When a tool lands, the script it replaces is deleted in the same PR.
+
+## 5. Playbooks
+
+Playbooks are short markdown files (about a page each) that tell Grok what to do, which tools to call, how to know a step is done, and when to stop. Source *types* get playbooks; individual regulators get a facts file. `ENGINEERING.md` §5 says how to write one.
+
+| File | Covers | Status |
+|---|---|---|
+| `playbooks/README.md` | Index and the playbook template | TODO |
+| `playbooks/onboard-source.md` | The master loop for any source: define, learn, collect, understand, check, report | TODO |
+| `playbooks/source-types/docket-comment-system.md` | Dockets with filings and attachments (ECFS) | TODO |
+| `playbooks/source-types/filing-portal.md` | JavaScript portals with applications and exhibits (ICFS) | TODO |
+| `playbooks/source-types/bulk-database.md` | Pipe or CSV bulk files (ULS) | TODO |
+| `playbooks/source-types/rest-api.md` | Paged JSON APIs with published limits | TODO |
+| `playbooks/steps/attachment-harvest.md` | Access ladder, ledger, download-time mapping | TODO |
+| `playbooks/steps/extraction.md` | Native, OCR, non-PDF, locators | TODO |
+| `playbooks/steps/validation-and-done.md` | Coverage, content audit, completion report | TODO |
+| `playbooks/steps/access-blocks.md` | CAPTCHA, login, 403: stop, record, report | TODO |
+| `playbooks/steps/repair-and-drift.md` | Drift, repair loop, when to park | TODO |
+| `playbooks/sources/fcc.md` | FCC hosts, rate limits, Akamai behavior, per-network observations | TODO (from `fcc_source_research.md`) |
+| `playbooks/lessons-learned.md` | Dated lessons, newest first, each linking the fix | TODO (seed from 23-320) |
+
+Each PR that creates or changes a tool writes the matching playbook section in the same PR.
+
+## 6. How an onboarding run flows
+
+```mermaid
+flowchart LR
+  A["Define source<br/>target + spec"] --> B["Grok reads<br/>AGENTS.md + playbook"]
+  B --> C["Calls tools<br/>in playbook order"]
+  C --> D["State in Postgres"]
+  D --> E["Validate<br/>coverage + audit"]
+  E -->|pass| F["Completion report"]
+  E -->|fail| C
+```
+
+1. **Define.** `regintel onboard <target>` (or a Grok prompt such as "onboard ecfs docket 23-320, full history"). If no spec exists, Grok writes one with `spec validate` and `spec probe`.
+2. **Read.** Grok reads `AGENTS.md`, then `playbooks/onboard-source.md`, then the source-type playbook. These name the tools and the order.
+3. **Collect and understand.** Tools run under the autonomy policy: retries, pacing, restarts and resume are automatic. Each step writes its result and checkpoint to Postgres.
+4. **Validate.** `audit attachments`, `coverage`, then `report` checks `definition_of_done` in `policy/autonomy_policy.yaml`. A failure routes back to the step that owns it. The repair loop is capped (3 tries per stage in pilot, then PARKED with the evidence).
+5. **Report.** One completion record and one notification, against the definition-of-done checklist. No check-ins before that.
+
+**Human gates** open only for: a hard access block (CAPTCHA, login wall, browser-level 403 or challenge), spending money (vision fallback, paid APIs), or a large ontology change. Everything else is automatic, per the policy file.
+
+**Access ladder** (decided 2026-12-06). Plain GET or HEAD, then Playwright (headless, then headed under a private Xvfb), then stop. On a CAPTCHA, login wall, or browser 403 or challenge, record a coverage gap in `registry.access_observation` (per egress) and open `gate:fcc_access_request`. There is no desktop browser, hand-driven download, or computer-use step. The production target is a headless Linux VM.
+
+Jason has scraped ECFS and ICFS with Playwright from his own network. The Akamai 403s on `www.fcc.gov/ecfs/document` were seen only from the Grok Bot box (datacenter egress), likely IP reputation, not a failure of Playwright. The first step once the worker is on the VM is a re-test of document harvest on a few 23-320 attachment URLs, recorded for egress=`vm`. The 23-320 desktop-browser harvest on the box is a one-time bench exception, documented as history only, not a harvest mode.
+
+### Worker and Grok CLI share the tools
+
+```mermaid
+flowchart LR
+  W["regintel worker<br/>systemd on the VM"] --> T["regintel tools"]
+  G["Grok CLI session<br/>(interactive or headless)"] --> T
+  T --> S["Postgres + object store"]
+```
+
+| | Worker | Grok CLI session |
+|---|---|---|
+| Runs as | `regintel worker` under systemd (`Restart=always`), `AGENT_RUNTIME=grok_cli` | `grok` in the repo checkout |
+| Reads | Policy and specs; runs the template flow | `AGENTS.md`, playbooks |
+| Decides | Queue order, retries, pacing; Grok steps (spec writing, page understanding, repair) may call an allow-listed set of `regintel` tools | The next step, within the playbook |
+| Acts through | Python calls into the tools; worker Grok steps may call the same allow-listed tools | `regintel …` commands in a shell |
+| Survives a restart | Yes: jobs and checkpoints in Postgres | Yes: re-read the playbook, run `regintel status` |
+
+Today's `agents/runtime.py` calls the Grok CLI as a one-shot completion with tools denied (`--max-turns 1`), and its flags are marked *ASSUMED* in code. That is not the target. **Decided 2026-12-06:** worker Grok steps may call an allow-listed set of `regintel` tools. PR 7 verifies the installed CLI flags, implements the allow-list, and tests it with a fake CLI.
+
+Putting the repo on the VM means cloning it, setting env (`DATABASE_URL`, `OBJECT_STORE_URL`, `FCC_API_DATA_GOV_KEY`), logging the CLI in, and running `alembic upgrade head`. Grok does not need the repo's code in its prompt: `AGENTS.md` is what it reads.
+
+## 7. State
+
+Postgres stays the only stateful service besides object storage. Schemas unchanged: `raw`, `canonical`, `ontology`, `doc`, `graph`, `evidence`, `workflow`, `audit`, `quality`, `registry`, `search`.
+
+One addition (migration `0003`): **`workflow.harvest_item`**, the link ledger. One row per expected attachment: scope, URL, expected filing, status, method, stored sha256, observed time, and gap reason. A file is bound to its URL when GET or Playwright saves it, and it reaches a filing only through this row. This replaces the JSON files in `live/docs/` (`batch*_urls.json`, `requeue*.json`, `solo_map*.tsv`) and the after-the-fact matcher.
+
+## 8. Consolidation map (summary)
+
+Full per-file table: `CONSOLIDATION_INVENTORY.md`.
+
+| Today | Becomes |
+|---|---|
+| `design/*` (10 files, identical to runtime copies) | deleted; git tag `design-approved-v1` |
+| `runtime/pipelines.py` | split into `connectors/templates/*` and `ingest/` by source type |
+| `worker.try_ocr`, `live/docs/ocr_db.py` | `extract/ocr.py`, `extract ocr` (live version wins) |
+| `worker` "not a PDF" gap, `ingest_ecfs_docs.py` | `extract/office.py`, `ingest/documents.py` |
+| `live/docs/audit_*.py` (12 files), `ingest_downloads.py` | `validation/attachment_audit.py`, `audit …` |
+| `live/docs/*.json` run state (~190 files) | `workflow.harvest_item` rows; files archived |
+| `live/crawl_icfs.py`, `enumerate_icfs_sat.py` | `connectors/templates/portal_crawl.py` |
+| `live/run_live.py`, `main_ecfs.py`, `fetch_*.py`, patches, `.bak` | deleted (PR #5 fixed what they patched) |
+| `search/qa.py` (fixture-bound) | real `search` tool |
+| `main-src/` | deleted after #4 and #5 merge |
+
+## 9. Migration sequence
+
+Small PRs, each leaves tests green and deletes what it replaces. Docs PR first. PRs 1+ are stacked after #4 and #5, which keep waiting on Jason's merge (#4 first).
+
+| # | PR | Result |
+|---|---|---|
+| 0 | This docs PR: `ARCHITECTURE.md`, `ENGINEERING.md`, `AGENTS.md`, inventory | You approve the shape |
+| 1 | Hygiene and guardrails | Delete `design/` (tag first), dedupe samples, move planning docs, drop `extract_probe.py`; add the repo-hygiene test (no `.bak`, versioned names, duplicate config files) |
+| 2 | Extraction | Commit locator patch; `extract/ocr.py`, `extract/office.py`; backfill command; delete worker `try_ocr` |
+| 3 | Harvest ledger | Migration `0003`; `harvest plan/run`; download-time URL→file mapping (GET and Playwright); `ingest document`. After the worker is on the VM: re-test a few 23-320 attachment URLs and record `registry.access_observation` for egress=`vm` |
+| 4 | Audit and completion | `audit attachments`, `apply-moves`, `coverage`, `report` |
+| 5 | Portal crawl | `crawl portal`; ICFS onto it |
+| 6 | Structure | Split `pipelines.py`; shrink `worker.py` to dispatch; `cli/` package, tool registry, `regintel tools --json`; `search` as Postgres full-text (embeddings later) |
+| 7 | Agent runtime | Verify installed Grok CLI flags; worker Grok steps may call an allow-listed set of `regintel` tools (not one-shot); test with a fake CLI |
+| 8 | Entity resolution | Generic exact-ID merge, no hard-coded names |
+| 9 | Playbooks complete + acceptance test (§10) | Every TODO in §5 done |
+| 10 | Retire scratch | Archive and remove `live/`, `main-src/` (local, outside the repo) |
+
+## 10. Acceptance test
+
+A fresh clone onboards a small ECFS docket end to end, with no help from outside the repo, on the headless VM (Playwright only; no desktop browser).
+
+**Setup.** New clone, empty Postgres, empty object store, the Grok CLI logged in. The docket is a **small ECFS docket, chosen at PR-9**. Local samples only contain 23-320 (52,679 filings) and a 10-filing Astranis query that spans many dockets, so no suitable complete small docket is in the checkout. Prefer roughly 50 filings or fewer, including a scanned PDF, a Word file, and the same attachment filed under two submissions.
+
+**Run.** The only input is the prompt: *"Onboard ecfs docket `<number>`, full history."*
+
+**Pass** requires all of:
+
+1. Every `definition_of_done` item in `policy/autonomy_policy.yaml` reports pass in the completion record.
+2. `audit attachments` reports zero suspicious files; the duplicate attachment is stored once with both filings linked.
+3. Every stored chunk has a page locator; `search` returns a cited passage for a test question.
+4. Every tool call in the session's log is a `regintel` command. No new scripts or files appear in the repo (`git status` clean).
+5. The run was not given a hint, a pasted instruction or a manual fix. If Grok stalls, that is a gap in `AGENTS.md` or a playbook, and the fix goes into the repo before the test is re-run.
+6. Kill the worker mid-run; it resumes and finishes without repeating downloads.
+
+CI runs the same flow against recorded fixtures (`AGENT_RUNTIME=fixture`). The live run is manual, on the VM.
+
+## 11. Decisions (2026-12-06)
+
+Jason decided:
+
+1. **Worker Grok steps may call tools.** They may call an allow-listed set of `regintel` tools. They are not one-shot completions with tools denied. PR 7 does the runtime work (§6, §9).
+2. **No desktop browser.** The production target is a headless Linux VM. The access ladder is GET, then Playwright (headless, then headed under Xvfb), then stop, record a gap, and open `gate:fcc_access_request`. There is no hand-driven or computer-use download rung. The first VM step is a document-harvest re-test on a few 23-320 URLs (`registry.access_observation`, egress=`vm`). The 23-320 desktop harvest is history only. Detail is in §6.
+3. **Acceptance docket.** A small ECFS docket, chosen at PR-9 (§10).
+4. **Search is Postgres full-text.** The `search` tool starts as Postgres full-text over chunks, with page citations. Embeddings are deferred to a later PR.
