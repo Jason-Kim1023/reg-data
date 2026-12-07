@@ -44,6 +44,7 @@ class PortalProfile:
     parse: Callable[[str, str], dict]
     select: Callable[[list[str]], tuple[list[str], dict[str, int]]]
     shell: Callable[[str], bool]
+    missing: Callable[[str, dict], bool]
     service: str
     history_gap: dict
     enumeration: str
@@ -62,6 +63,7 @@ def _load_plugin(spec: dict):
         getattr(module, plugin.get("parse") or "parse"),
         getattr(module, plugin.get("select") or "select"),
         getattr(module, plugin.get("shell") or "shell"),
+        getattr(module, plugin.get("missing") or "portal_record_missing", lambda _text, _parsed: False),
     )
 
 
@@ -69,7 +71,7 @@ def profile_from_spec(spec: dict) -> PortalProfile:
     """Build the portal profile from a bound spec. The parser is the spec's plugin."""
     from urllib.parse import urlparse
 
-    parse, select, shell = _load_plugin(spec)
+    parse, select, shell, missing = _load_plugin(spec)
     service = str((spec.get("scope") or {}).get("filter", {}).get("subsystem") or "").upper()
     base = spec["access"]["base_url"].rstrip("/")
     home = spec["fetch"].get("home") or base
@@ -98,6 +100,7 @@ def profile_from_spec(spec: dict) -> PortalProfile:
         parse=parse,
         select=lambda numbers, code=service: select(numbers, code),
         shell=shell,
+        missing=missing,
         service=service,
         enumeration=enumeration,
         ready_selector=_ready_selector(spec),
@@ -283,6 +286,9 @@ def crawl_portal(
         opened = 0
         while queue:
             number = queue.pop(0)
+            if _not_found_recorded(session, source_id, profile.natural_key(number)):
+                skipped.append(number)
+                continue
             if _already_stored(session, source_id, profile.natural_key(number)):
                 skipped.append(number)
                 _expand_stored(session, source_id, profile, number, seen, queue)
@@ -297,6 +303,25 @@ def crawl_portal(
             text = page.body.decode("utf-8", "replace")
             parsed = profile.parse(text, url)
             parsed["file_number"] = number
+            if profile.missing(text, parsed):
+                _remember_not_found(
+                    session,
+                    store,
+                    source_id,
+                    ingest_id,
+                    profile.natural_key(number),
+                    url,
+                    page.body,
+                )
+                gaps.append(
+                    {
+                        "what": f"file number not found {number}",
+                        "why": "not_found",
+                        "host": profile.host,
+                        "retryable": False,
+                    }
+                )
+                continue
             if not _capture_ready(parsed, text, profile.ready_selector):
                 # The shell matched a file number before the summary rendered.
                 # Do not store it: a stored row would be skipped forever.
@@ -459,6 +484,39 @@ def _capture_ready(parsed: dict, text: str, selector: str | None) -> bool:
     if _exhibit_urls(parsed.get("exhibits") or []):
         return True
     return _selector_hit(selector, text)
+
+
+def _not_found_recorded(session: Session, source_id, natural_key: str) -> bool:
+    """A portal that said this number does not exist is not opened again."""
+    row = first(
+        session,
+        """
+        SELECT source_record_id FROM raw.source_record
+         WHERE source_id = :source AND natural_key = :key
+           AND locator->>'outcome' = 'not_found'
+         LIMIT 1
+        """,
+        source=source_id,
+        key=natural_key,
+    )
+    return row is not None
+
+
+def _remember_not_found(session, store, source_id, ingest_id, natural_key: str, url: str, body: bytes) -> None:
+    from regintel.ingest.canonical import ensure_raw_object, insert_source_record
+
+    digest, uri = store.put(body, "text/html")
+    ensure_raw_object(session, digest, uri, len(body), "text/html")
+    insert_source_record(
+        session,
+        source_id=source_id,
+        ingest_run_id=ingest_id,
+        raw_sha=digest,
+        locator={"url": url, "outcome": "not_found"},
+        record_type="application",
+        natural_key=natural_key,
+        raw=body.decode("utf-8", "replace"),
+    )
 
 
 def _already_stored(session: Session, source_id, natural_key: str) -> bool:

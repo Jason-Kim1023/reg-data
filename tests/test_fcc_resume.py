@@ -393,7 +393,8 @@ def test_exhibit_download_logs_actual_byte_count(db):
     assert payload_byte_count(body, {"content-length": "0"}) == len(body)
     assert payload_byte_count(body, {"content-length": "0"}) != 0
     home = (
-        "SAT-STA-20260101-00001\n"
+        '<a href="?id=ibfs_application_summary&amp;number=SAT-STA-20260101-00001">'
+        "SAT-STA-20260101-00001</a>\n"
         "Applicant: Example Civic Group\n"
     )
     summary = home + "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/abc123\n"
@@ -441,21 +442,27 @@ RENDERED_APPLICANT = """
 
 
 def test_icfs_sat_scope_legacy_numbers_and_rendered_applicant():
+    def linked(number: str) -> str:
+        return f'<a href="?id=ibfs_application_summary&amp;number={number}">{number}</a>'
+
     page = " ".join(
-        [
+        linked(number)
+        for number in (
             "SES-STA-20261130-03136",
             "SAT-LOA-20261119-00459",
             "ITC-STA-20260101-00011",
             "SCL-STA-20260102-00003",
             "SAT-STA-INTR2001-00695",
-        ]
+        )
     )
+    page += " The narrative mentions SAT-LOC-20260108-00016, which is not a link."
     numbers = parse_icfs_page(page)["file_numbers"]
+    assert "SAT-LOC-20260108-00016" not in numbers
     sat, counts = select_file_numbers(numbers, "SAT")
     assert counts == {"SES": 1, "SAT": 2, "ITC": 1, "SCL": 1}
     assert sat == ["SAT-LOA-20261119-00459", "SAT-STA-INTR2001-00695"]
     legacy = "SAT-STA-INTR2001-00695"
-    assert legacy in parse_icfs_page(legacy)["file_numbers"]
+    assert legacy in parse_icfs_page(linked(legacy))["file_numbers"]
     assert received_from_file_number(legacy) == datetime(2001, 1, 1, tzinfo=UTC)
     assert received_from_file_number("SAT-LOA-20261119-00459") == datetime(2026, 11, 19, tzinfo=UTC)
     parsed = parse_icfs_page(RENDERED_APPLICANT)
@@ -465,7 +472,10 @@ def test_icfs_sat_scope_legacy_numbers_and_rendered_applicant():
 
 def test_portal_crawl_does_not_reopen_a_stored_file_number(db):
     seen: list[str] = []
-    home = "SAT-STA-20260101-00001\nApplicant: Example Civic Group\n"
+    home = (
+        '<a href="?id=ibfs_application_summary&amp;number=SAT-STA-20260101-00001">'
+        "SAT-STA-20260101-00001</a>\nApplicant: Example Civic Group\n"
+    )
 
     def transport(url: str) -> FetchResponse:
         seen.append(url)
@@ -487,12 +497,13 @@ def test_portal_crawl_does_not_reopen_a_stored_file_number(db):
 
 def test_live_icfs_stores_sat_only_and_leaves_a_blank_applicant_blank(db):
     home = " ".join(
-        [
+        f'<a href="?id=ibfs_application_summary&amp;number={number}">{number}</a>'
+        for number in (
             "SES-STA-20261130-03136",
             "SAT-STA-INTR2001-00695",
             "ITC-STA-20260101-00011",
             "SCL-STA-20260102-00003",
-        ]
+        )
     )
     seen: list[str] = []
 
@@ -515,7 +526,10 @@ def test_live_icfs_stores_sat_only_and_leaves_a_blank_applicant_blank(db):
     assert any("SES 1" in gap and "ITC 1" in gap and "SCL 1" in gap for gap in gaps)
 
     # A second scope run is a new live delta. This page has a file number and no applicant.
-    blank = "SAT-LOA-20261119-00459"
+    blank = (
+        '<a href="?id=ibfs_application_summary&amp;number=SAT-LOA-20261119-00459">'
+        "SAT-LOA-20261119-00459</a>"
+    )
 
     def blank_transport(url: str) -> FetchResponse:
         if "ibfs_application_summary" in url:

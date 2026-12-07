@@ -96,6 +96,61 @@ def _applicant_from_rendered(text: str) -> str:
     return ""
 
 
+_HREF_RE = re.compile(r"""(?:href|src)\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_NUMBER_PARAM_RE = re.compile(r"(?:[?&])number=([^&#'\"<>\s]+)", re.IGNORECASE)
+_MISSING_PHRASES = (
+    "no records found",
+    "record not found",
+    "does not exist",
+    "no matching records",
+    "invalid file number",
+)
+_FILE_NUMBER_KEYS = {"file_number", "file_numbers"}
+
+
+def _append_number(numbers: list[str], token: str) -> None:
+    token = html.unescape(token).strip()
+    if FILE_NUMBER_RE.fullmatch(token) and token not in numbers:
+        numbers.append(token)
+
+
+def file_numbers_from_target(target: str) -> list[str]:
+    """File numbers that appear in a URL or an href, not in the surrounding prose."""
+    numbers: list[str] = []
+    if not target:
+        return numbers
+    plain = html.unescape(target)
+    for raw in _NUMBER_PARAM_RE.findall(plain):
+        _append_number(numbers, raw)
+    for found in FILE_NUMBER_RE.findall(plain):
+        _append_number(numbers, found)
+    return numbers
+
+
+def file_numbers_from_page(text: str, url: str = "") -> list[str]:
+    """Numbers from the page URL and from link targets. Prose is ignored."""
+    numbers = file_numbers_from_target(url)
+    for href in _HREF_RE.findall(text):
+        for token in file_numbers_from_target(href):
+            _append_number(numbers, token)
+    return numbers
+
+
+def portal_record_missing(text: str, parsed: dict) -> bool:
+    """True when the portal says this file number is not a record.
+
+    A page that names an applicant or an exhibit is a record, even if the
+    prose contains one of these phrases.
+    """
+    if str(parsed.get("applicant_name") or "").strip():
+        return False
+    exhibits = parsed.get("exhibits") or []
+    if isinstance(exhibits, list) and any(exhibits):
+        return False
+    lowered = text.lower()
+    return any(phrase in lowered for phrase in _MISSING_PHRASES)
+
+
 def looks_like_js_shell(text: str) -> bool:
     """True when the document is the unrendered ServiceNow shell.
 
@@ -136,12 +191,14 @@ def parse_icfs_capture(payload: dict, url: str = "") -> dict:
     if explicit:
         # Legacy file numbers contain "/", which FILE_NUMBER_RE does not match.
         numbers.append(explicit)
-    for found in FILE_NUMBER_RE.findall(f"{page_url}\n{blob}"):
-        if found not in numbers:
-            numbers.append(found)
+    for token in file_numbers_from_target(page_url):
+        _append_number(numbers, token)
+    _structured_file_numbers(payload, numbers)
     frn = _applicant_frn(payload)
     calls: list[str] = []
     for label, href in _link_pairs(payload):
+        for token in file_numbers_from_target(href):
+            _append_number(numbers, token)
         if not frn:
             matched = FRN_RE.search(href) or FRN_RE.search(label)
             if matched:
@@ -299,12 +356,32 @@ def _exhibit_values(payload: dict, blob: str) -> list[dict]:
     return found
 
 
+def _structured_file_numbers(payload: dict, numbers: list[str]) -> None:
+    """file_number fields and hrefs. A file number typed in prose is not a field."""
+
+    def walk(value, key: str = "") -> None:
+        if isinstance(value, dict):
+            for child_key, child in value.items():
+                walk(child, str(child_key))
+            return
+        if isinstance(value, list):
+            for child in value:
+                walk(child, key)
+            return
+        if not isinstance(value, str):
+            return
+        if key in _FILE_NUMBER_KEYS:
+            _append_number(numbers, value)
+        for href in _HREF_RE.findall(value):
+            for token in file_numbers_from_target(href):
+                _append_number(numbers, token)
+
+    walk(payload)
+
+
 def parse_icfs_page(text: str, url: str = "") -> dict:
     blob = f"{url}\n{text}"
-    numbers = []
-    for found in FILE_NUMBER_RE.findall(blob):
-        if found not in numbers:
-            numbers.append(found)
+    numbers = file_numbers_from_page(text, url)
     frns = FRN_RE.findall(blob)
     calls = [c for c in CALL_RE.findall(blob) if c.upper() != "NUMBER"]
     applicant = ""

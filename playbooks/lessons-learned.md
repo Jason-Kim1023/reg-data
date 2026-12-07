@@ -2,6 +2,7 @@
 
 Newest first. Each line is a rule that already has a home in a playbook.
 
+- **2026-12-07.** A file number typed in page prose is not a crawl target. Link targets and structured fields are. A portal page that says the number does not exist is `not_found` and is not opened again. See `source-types/filing-portal.md`.
 - **2026-12-07.** OCR claims the next low-text PDF with `SKIP LOCKED` and commits that document. `--workers` or `--shard i/n` uses the other CPUs. A row already `method = ocr` is left alone, so a new run resumes from a process that is still committing. See `steps/extract.md`.
 - **2026-12-07.** Party merge commits in batches and looks up a normalized name by the `party_name_lookup` index. A name of two characters or fewer is not one party. A title-case name with a public-company suffix is an organization. The review queue compares parties that share a token. See `sources/fcc.md`.
 - **2026-12-07.** A filing with no FRN must not create a new party when that normalized name already exists and the FRNs do not conflict. `regintel resolve parties` merges the duplicates already stored. See `sources/fcc.md`.
