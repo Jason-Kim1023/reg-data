@@ -96,8 +96,8 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
     settings = load_settings()
     ofcom = onboard_target(db, _OFCOM, settings=settings, confirm_sample_backfill=True)
     assert ofcom.status == "completed", ofcom.detail
-    assert ofcom.detail["records"] == 10
-    assert ofcom.detail["reported"] == 10
+    assert ofcom.detail["records"] == 73
+    assert ofcom.detail["reported"] == 73
     done = report_run(db, ofcom.run_id)
     assert done["ok"] is True, done["items"]
 
@@ -147,7 +147,7 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
 
     for target, blocks in (
         ("ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013", 16),
-        ("ofcom.spectrum_auction:auction=mmwave-2025", 6),
+        ("ofcom.spectrum_auction:auction=mmwave-2025", 21),
     ):
         loaded = onboard_target(db, target, settings=settings, confirm_sample_backfill=True)
         assert loaded.status == "completed", loaded.detail
@@ -176,3 +176,60 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
     ofcom_rows = [row for row in rows if row.auction_id == "700mhz-2021"]
     assert sum(row.price_amount for row in ofcom_rows) > sum(row.price_for_total or 0 for row in ofcom_rows)
     assert sum(row.price_for_total or 0 for row in ofcom_rows) == Decimal("1379400000")
+
+    bids = db.execute(
+        text(
+            """
+            SELECT auction_id, stage, bidder_name, round, amount, redacted
+              FROM canonical.auction_bid_v
+             WHERE superseded_at IS NULL
+            """
+        )
+    ).all()
+    principal = [row for row in bids if row.auction_id == "700mhz-2021" and row.stage == "principal"]
+    assignment = [row for row in bids if row.auction_id == "700mhz-2021" and row.stage == "assignment"]
+    assert len(principal) == 44
+    assert len(assignment) == 19
+    assert sum(1 for row in assignment if row.redacted and row.amount is None) == 9
+    assert any(row.amount == 0 and row.redacted is False for row in assignment)
+    assert {row.bidder_name for row in principal} == {
+        "EE Limited",
+        "Hutchison 3G UK Limited",
+        "Telefónica UK Limited",
+        "Vodafone Limited",
+    }
+    same_party = db.execute(
+        text(
+            """
+            SELECT count(DISTINCT p.entity_id)
+              FROM canonical.party_v p
+              JOIN canonical.identifier i
+                ON i.entity_id = p.entity_id
+               AND i.scheme = 'ofcom.licensee_name'
+               AND i.value = 'EE Limited'
+               AND i.superseded_at IS NULL
+             WHERE p.superseded_at IS NULL
+            """
+        )
+    ).scalar_one()
+    assert same_party == 1
+    events = db.execute(
+        text(
+            """
+            SELECT count(*)
+              FROM canonical.event_v
+             WHERE superseded_at IS NULL
+               AND event_kind = 'spectrum_auction'
+               AND attrs->>'auction_id' = '700mhz-2021'
+            """
+        )
+    ).scalar_one()
+    assert events == 1
+    mm_bids = [row for row in bids if row.auction_id == "mmwave-2025"]
+    assert sum(1 for row in mm_bids if row.stage == "principal") == 6
+    assert sum(1 for row in mm_bids if row.stage == "assignment") == 9
+    assert {row.bidder_name for row in mm_bids} == {
+        "British Telecommunications Public Limited Company",
+        "Telefonica UK Limited",
+        "Vodafone Limited",
+    }

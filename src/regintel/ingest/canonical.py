@@ -883,6 +883,67 @@ def write_spectrum(
     return version_id
 
 
+def write_auction_bid(
+    session: Session,
+    *,
+    entity_id: UUID,
+    provenance_id: UUID,
+    valid_from: datetime,
+    auction_id: str,
+    stage: str,
+    bidder_name: str,
+    amount: str | None,
+    currency: str | None,
+    round_name: str | None,
+    band_or_lot: str | None,
+    redacted: bool,
+    source_columns: dict | None = None,
+    attrs: dict | None = None,
+) -> UUID:
+    """One current bid per entity. A second load of the same bid inserts nothing."""
+    current = first(
+        session,
+        """
+        SELECT version_id FROM canonical.auction_bid_v
+         WHERE entity_id = :entity AND superseded_at IS NULL
+        """,
+        entity=entity_id,
+    )
+    if current:
+        return current["version_id"]
+    version_id = uuid4()
+    exec_(
+        session,
+        """
+        INSERT INTO canonical.auction_bid_v (
+            version_id, entity_id, auction_id, stage, round, bidder_name, amount, currency,
+            band_or_lot, redacted, source_columns, attrs, valid_from, recorded_at, provenance_id
+        ) VALUES (
+            :version, :entity, :auction, :stage, :round, :bidder, CAST(:amount AS numeric), :currency,
+            :band, :redacted, CAST(:columns AS jsonb), CAST(:attrs AS jsonb),
+            :valid_from, :recorded, :prov
+        )
+        """,
+        version=version_id,
+        entity=entity_id,
+        auction=auction_id,
+        stage=stage,
+        round=round_name,
+        bidder=bidder_name,
+        amount=amount,
+        currency=currency,
+        band=band_or_lot,
+        redacted=redacted,
+        columns=json.dumps(source_columns or {}),
+        attrs=json.dumps(attrs or {}),
+        valid_from=valid_from,
+        recorded=_now(),
+        prov=provenance_id,
+    )
+    link_evidence(session, "canonical.auction_bid_v", version_id, provenance_id)
+    return version_id
+
+
 def write_extracted(
     session: Session,
     *,

@@ -27,3 +27,4 @@ columns:
   - currency
   - band_or_lot
   - source_columns
+  - redacted

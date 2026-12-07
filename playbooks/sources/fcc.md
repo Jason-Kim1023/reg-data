@@ -36,6 +36,8 @@ A source spec under `specs/fcc/` and `policy/autonomy_policy.yaml`. Published li
 
 Auction 105 (3.5 GHz priority access licenses, closed 2020-08-25, AU Docket 19-244) is the completed auction. The source is the Public Reporting System results-by-license file: one row per license won, with bidder, FRN, county, and gross and net price. The spec is `specs/fcc/auction_results.spec.yaml`. It uses `tabular_file`. There is no auction code in the engine.
 
+A Public Reporting System round-results file, when one is loaded later, uses the same `AuctionBid` concept as an Ofcom round bid (`docs/decisions/0010-auction-bid.md`). `auction_id` is the auction number, `stage` is the round stage, `round` is the round, `bidder_name` is the bidder, `amount` is that round's bid, `currency` is USD, and `band_or_lot` is the license or market. The other PRS columns stay in `source_columns`. The results-by-license file below is the grant, not those round rows.
+
 The winning bidder is a Party (`fcc.frn`). The auction is a Proceeding (`fcc.auction`, and `fcc.docket` when `docket` is passed). The license is an Authorization. `service` is a parameter (Auction 105 is `priority_access`); it is not fixed in the spec. The county is a spectrum assignment. The closing date is an Event when `closed_on` is passed. Gross and net prices stay on the authorization's `attrs`. The spec sets `price_currency` to USD. The file has no per-license frequency and no short-form application. This column map is the county layout. Do not point it at an auction whose file uses different headers.
 
 A load that skipped rows already stored still fills `price_currency` on current authorizations of this source that have none. Re-import the saved zip:

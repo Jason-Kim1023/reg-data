@@ -37,6 +37,7 @@ from regintel.ingest.canonical import (
     link_relationship,
     normalize_name,
     write_asset,
+    write_auction_bid,
     write_authorization,
     write_event,
     write_filing,
@@ -90,6 +91,18 @@ _FILING_FIELDS = {"filing_kind", "status", "received_at", "disseminated_at", "va
 _EVENT_FIELDS = {"event_kind", "occurred_at", "description", "valid_from"}
 _SPECTRUM_FIELDS = {"freq_low_hz", "freq_high_hz", "valid_from"}
 _ASSET_FIELDS = {"asset_kind", "name", "valid_from"}
+_AUCTION_BID_FIELDS = {
+    "auction_id",
+    "stage",
+    "round",
+    "bidder_name",
+    "amount",
+    "currency",
+    "band_or_lot",
+    "redacted",
+    "source_columns",
+    "valid_from",
+}
 
 
 def table_from_bytes(
@@ -224,6 +237,7 @@ def ingest_obtained_file(
     parsed["http_status"] = None
     parsed["sha256"] = sha
     parsed["content_type"] = parsed.get("content_type") or _header_type({}, body)
+    parsed["record"] = str((entry or {}).get("record") or "")
     capture = {"url": source_url, "sha256": sha, "obtained_via": obtained_via, "egress": egress}
     detail = ingest_tabular(session, settings, platform, spec, run_id, prepared=parsed, capture=capture)
     detail["sha256"] = sha
@@ -284,9 +298,6 @@ def ingest_tabular(
     if capture is not None and parts:
         capture = {**capture, "sha256": parts[0]["digest"]}
     cap = _cap(spec, settings, limit)
-    mapping = spec.get("mapping") or {}
-    natural = mapping.get("natural_key") or "{row}"
-    record_type = mapping.get("record_type") or ((spec.get("records") or [{}])[0].get("name") or "row")
     parser_version = _parser_version(spec)
     home = _home_authority(session, source_id)
     file_ids: dict[str, UUID] = {}
@@ -294,19 +305,28 @@ def ingest_tabular(
     created_n = 0
     skipped_n = 0
     planned = 0
-    kept_rows = list(loaded["rows"])
-    if cap is not None:
-        kept_rows = kept_rows[:cap]
-    new_keys = {
-        _fill(str(natural), row, params) or f"row:{index + 1}" for index, row in enumerate(kept_rows)
-    }
-    _retire_stale_parses(session, source_id, record_type, parser_version, new_keys)
+    planned_rows: list[tuple[int, dict, dict, dict, str, str]] = []
     for index, row in enumerate(loaded["rows"]):
-        if cap is not None and walked >= cap:
+        if cap is not None and len(planned_rows) >= cap:
             break
+        part = _part_at(parts, index)
+        row_mapping = _mapping_for(spec, str(part.get("record") or ""))
+        natural = row_mapping.get("natural_key") or (spec.get("mapping") or {}).get("natural_key") or "{row}"
+        record_type = (
+            row_mapping.get("record_type")
+            or ((spec.get("records") or [{}])[0].get("name") or "row")
+        )
+        mapped = _apply_aliases(row, spec)
+        key = _fill(str(natural), row, params) or f"row:{index + 1}"
+        planned_rows.append((index, row, mapped, row_mapping, str(record_type), key))
+    keys_by_type: dict[str, set[str]] = {}
+    for _index, _row, _mapped, _row_mapping, record_type, key in planned_rows:
+        keys_by_type.setdefault(record_type, set()).add(key)
+    for record_type, keys in keys_by_type.items():
+        _retire_stale_parses(session, source_id, record_type, parser_version, keys)
+    for index, row, mapped, row_mapping, record_type, key in planned_rows:
         walked += 1
         raw = json.dumps(row, sort_keys=True, ensure_ascii=False)
-        key = _fill(str(natural), row, params) or f"row:{index + 1}"
         stored_version = _stored_parser_version(session, source_id, record_type, key)
         part = _part_at(parts, index)
         digest = part["digest"]
@@ -352,16 +372,19 @@ def ingest_tabular(
         row_ids = _write_entities(
             session,
             spec,
-            row,
+            mapped,
             params,
             provenance_id,
             file_ids,
             first_row=not file_ids,
             jurisdiction=home["jurisdiction_code"],
             authority_id=home["authority_id"],
+            mapping=row_mapping,
         )
         planned += _plan_attachments(session, spec, scope_key, row, record_id, key)
-        _write_relationships(session, spec, row, params, provenance_id, {**file_ids, **row_ids})
+        _write_relationships(
+            session, spec, mapped, params, provenance_id, {**file_ids, **row_ids}, mapping=row_mapping
+        )
     _record_run(
         session,
         settings,
@@ -471,6 +494,7 @@ def _load_fixture_entry(spec: dict, settings: Settings, entry: dict) -> dict:
     parsed["body"] = body
     parsed["url"] = str(entry.get("url") or path.as_uri())
     parsed["http_status"] = 200
+    parsed["record"] = str(entry.get("record") or "")
     return parsed
 
 
@@ -492,6 +516,7 @@ def _stored_parts(session, settings: Settings, source_id: UUID, loaded: dict, ca
                 "content_type": loaded.get("content_type") or "",
                 "http_status": loaded.get("http_status"),
                 "member": loaded.get("member"),
+                "record": loaded.get("record") or "",
                 "start": 0,
                 "end": len(loaded.get("rows") or []),
             }
@@ -545,6 +570,7 @@ def _merge_loaded(loaded: list[dict]) -> dict:
                 "content_type": item.get("content_type") or "",
                 "http_status": item.get("http_status"),
                 "member": item.get("member"),
+                "record": item.get("record") or "",
                 "start": start,
                 "end": len(rows),
             }
@@ -600,6 +626,7 @@ def _load_live_entry(spec: dict, entry: dict, transport) -> dict:
     parsed["body"] = response.body or b""
     parsed["url"] = url
     parsed["http_status"] = response.status
+    parsed["record"] = str(entry.get("record") or "")
     return parsed
 
 
@@ -623,9 +650,11 @@ def _write_entities(
     first_row: bool,
     jurisdiction: str = "US",
     authority_id: UUID | None = None,
+    mapping: dict | None = None,
 ) -> dict[str, UUID]:
     written: dict[str, UUID] = {}
-    for entity in (spec.get("mapping") or {}).get("entities") or []:
+    chosen = mapping if mapping is not None else (spec.get("mapping") or {})
+    for entity in chosen.get("entities") or []:
         concept = entity.get("concept")
         origin = entity.get("from") or "row"
         if origin == "file":
@@ -751,6 +780,24 @@ def _write_concept(session, concept, entity, rules, entity_id, provenance_id) ->
             valid_from=valid_from,
             freq_low_hz=rules.get("freq_low_hz"),
             freq_high_hz=rules.get("freq_high_hz"),
+            attrs=attrs,
+        )
+        return
+    if concept == "AuctionBid":
+        write_auction_bid(
+            session,
+            entity_id=entity_id,
+            provenance_id=provenance_id,
+            valid_from=rules.get("valid_from") or valid_from,
+            auction_id=str(rules.get("auction_id") or ""),
+            stage=str(rules.get("stage") or ""),
+            bidder_name=str(rules.get("bidder_name") or ""),
+            amount=_amount_or_none(rules.get("amount")),
+            currency=_blank(rules.get("currency")),
+            round_name=_blank(rules.get("round")),
+            band_or_lot=_blank(rules.get("band_or_lot")),
+            redacted=_is_redacted(rules.get("redacted")),
+            source_columns=_json_object(rules.get("source_columns")),
             attrs=attrs,
         )
         return
@@ -927,6 +974,7 @@ def _rules(entity: dict, row: dict, params: dict) -> dict:
         "Event": _EVENT_FIELDS,
         "SpectrumAssignment": _SPECTRUM_FIELDS,
         "Asset": _ASSET_FIELDS,
+        "AuctionBid": _AUCTION_BID_FIELDS,
     }.get(entity.get("concept"), set())
     fields: dict = {}
     attrs: dict = {}
@@ -949,9 +997,12 @@ def _rules(entity: dict, row: dict, params: dict) -> dict:
     return fields
 
 
-def _write_relationships(session, spec, row, params, provenance_id, ids: dict[str, UUID]) -> None:
+def _write_relationships(
+    session, spec, row, params, provenance_id, ids: dict[str, UUID], *, mapping: dict | None = None
+) -> None:
     valid_from = _DEFAULT_FROM
-    for link in (spec.get("mapping") or {}).get("relationships") or []:
+    chosen = mapping if mapping is not None else (spec.get("mapping") or {})
+    for link in chosen.get("relationships") or []:
         if link.get("when") and not _resolve(str(link["when"]), row, params):
             continue
         left = ids.get(str(link.get("from")))
@@ -1093,6 +1144,7 @@ _FACT_TABLES = (
     "canonical.event_v",
     "canonical.proceeding_v",
     "canonical.filing_v",
+    "canonical.auction_bid_v",
     "graph.relationship_v",
 )
 
@@ -1237,6 +1289,73 @@ def backfill_declared_currency(session: Session, target: str, settings: Settings
     }
 
 
+def _mapping_for(spec: dict, record_name: str) -> dict:
+    """The spec mapping, or the block named for this file's record."""
+    mapping = spec.get("mapping") or {}
+    by_record = mapping.get("by_record") if isinstance(mapping, dict) else None
+    if record_name and isinstance(by_record, dict):
+        chosen = by_record.get(record_name)
+        if isinstance(chosen, dict) and chosen.get("entities"):
+            return chosen
+    return mapping
+
+
+def _apply_aliases(row: dict, spec: dict) -> dict:
+    """Replace a column value when the spec's case lists that replacement.
+
+    The engine does not know which source the names come from. The case does.
+    """
+    aliases = spec.get("aliases") or {}
+    if not isinstance(aliases, dict) or not aliases:
+        return row
+    mapped = dict(row)
+    for column, replacements in aliases.items():
+        if not isinstance(replacements, dict):
+            continue
+        current = str(mapped.get(column) or "")
+        if current in replacements:
+            mapped[column] = str(replacements[current])
+    return mapped
+
+
+def _blank(value) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _amount_or_none(value) -> str | None:
+    text = _blank(value)
+    if text is None:
+        return None
+    cleaned = text.replace(",", "")
+    if re.fullmatch(r"-?\d+(?:\.\d+)?", cleaned):
+        return cleaned
+    return None
+
+
+def _is_redacted(value) -> bool:
+    return str(value or "").strip().lower() in {"true", "1", "yes"}
+
+
+def _json_object(value) -> dict:
+    if isinstance(value, dict):
+        return value
+    text = str(value or "").strip()
+    if text.startswith("{") or text.startswith("["):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            return {"raw": text}
+        if isinstance(parsed, dict):
+            return parsed
+        return {"values": parsed}
+    if text:
+        return {"raw": text}
+    return {}
+
+
 def _parser_name(spec: dict) -> str:
     return str(((spec.get("fetch") or {}).get("parse") or {}).get("parser") or "")
 
@@ -1252,7 +1371,13 @@ def _parser_rows(body: bytes, spec: dict, file_entry: dict | None = None) -> lis
     params = {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
     granted = str(((spec.get("provenance") or {}).get("timestamps") or {}).get("legal_effective_at") or "")
     rows = module.parse(
-        record, _body_text(body), {"auction_id": params.get("auction", ""), "granted_on": granted}
+        record,
+        _body_text(body),
+        {
+            "auction_id": params.get("auction", ""),
+            "granted_on": granted,
+            "tables": _pdf_table_markdown(body),
+        },
     )
     flat: list[dict] = []
     for row in rows:
@@ -1276,6 +1401,46 @@ def _body_text(body: bytes) -> str:
         finally:
             doc.close()
     return body.decode("utf-8-sig")
+
+
+def _pdf_table_markdown(body: bytes) -> str:
+    """Tables from a PDF, as markdown, for a parser that already understands tables.
+
+    A PDF with no table, or a reader that cannot find one, leaves this empty.
+    The page text is still passed separately.
+    """
+    if not body.startswith(b"%PDF"):
+        return ""
+    try:
+        import pymupdf
+    except ImportError:
+        return ""
+    blocks: list[str] = []
+    try:
+        doc = pymupdf.open(stream=body, filetype="pdf")
+    except Exception:
+        return ""
+    try:
+        for page in doc:
+            finder = page.find_tables()
+            for table in getattr(finder, "tables", []) or []:
+                lines: list[str] = []
+                for raw in table.extract() or []:
+                    cells = [_pdf_cell(cell) for cell in raw]
+                    if any(cells):
+                        lines.append("| " + " | ".join(cells) + " |")
+                if lines:
+                    blocks.append("\n".join(lines))
+    except Exception:
+        return ""
+    finally:
+        doc.close()
+    return "\n\n".join(blocks)
+
+
+def _pdf_cell(value) -> str:
+    text = "" if value is None else str(value)
+    return " ".join(text.replace("|", "/").split())
 
 
 def _challenge(body: bytes) -> bool:

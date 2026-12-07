@@ -19,18 +19,18 @@ The completed **700 MHz and 3.6–3.8 GHz** award. The regulation 121 notice is 
 
 The fee is the winner's total (`price_scope = bidder`). It repeats on each range. The grain of a loaded row is one range, so the source total is **10**, not 4.
 
-The principal-stage CSV and the assignment-stage CSV are bid files. This onboard does not GET them. Assignment-stage prices for 3.6 GHz are the published token `REDACTED`. They are not the licence fee. Copies of the text received on 2026-12-07 are under `samples/ofcom/700mhz-2021/`.
+The principal-stage CSV and the assignment-stage CSV are bid files on the same case. They load as `AuctionBid`, not as a second grant. Assignment-stage prices for 3.6 GHz are the published token `REDACTED`: a null amount and `redacted` true. A zero in that column is a real bid. Eligibility `REDACTED` on the principal CSV is not the amount. Copies of the files received on 2026-12-07 are under `samples/ofcom/700mhz-2021/`.
 
 ## One spec, one case per award
 
-`ofcom.spectrum_auction:auction=<id>`. `parameters.auction.cases` replaces `fetch.files` and fills `{award_title}`, `{granted_on}`, and `{service}`. A new award whose results notice is the same winner / ranges / licence-fee table is another case and a fixture. It does not need a parser change. `fetch.files` is a list, so a later award can name more than one results file. Bid and round files stay off that list. A round bid is not a licence grant, and it does not fit Authorization, Event, or Filing. A Bid concept is a schema proposal, not a migration in this change.
+`ofcom.spectrum_auction:auction=<id>`. `parameters.auction.cases` replaces `fetch.files` and fills `{award_title}`, `{granted_on}`, and `{service}`. An `aliases` map on the case rewrites short bidder names to the legal names on the results notice before the row is stored, so the bid and the grant share one Party. A new award whose results notice is the same winner / ranges / licence-fee table is another case and a fixture. It does not need a parser change. `fetch.files` is a list. A file with `record: principal_bid` or `record: assignment_bid` uses `mapping.by_record` and lands on `canonical.auction_bid_v`. The grant stays on Authorization. The bid uses the same Event (`event.natural_key` `{auction}|spectrum_auction`). The engine has no Ofcom column names.
 
 Checked against the index on 2026-12-07: <https://www.ofcom.org.uk/spectrum/spectrum-awards>. The index is the list. A row is loaded only when a current results file (winner, ranges, licence fee) was fetched.
 
 | Award | Index year | What Ofcom publishes | Loaded |
 |---|---|---|---|
-| mmWave (26 GHz and 40 GHz) | 2025, completed | Results notice PDF, plus bid PDFs | `mmwave-2025`, the results notice only |
-| 700 MHz and 3.6-3.8 GHz | 2021, completed | Results notice PDF, principal-stage CSV, assignment-stage CSV | `700mhz-2021`, the results notice only |
+| mmWave (26 GHz and 40 GHz) | 2025, completed | Results notice PDF, principal and assignment bid PDFs, bidding-data notice | `mmwave-2025`, the notice and the bid files. The bidding-data notice has no bid rows |
+| 700 MHz and 3.6-3.8 GHz | 2021, completed | Results notice PDF, principal-stage CSV, assignment-stage CSV | `700mhz-2021`, the notice and both CSVs |
 | 800 MHz and 2.6 GHz | 2013, completed | Final-results PDF (regulation 111) | `800mhz-2.6ghz-2013` |
 | 2.3 GHz and 3.4-3.6 GHz | 2018, completed | Daily principal-stage round prices (HTML). The regulation 111 PDF cited in the 2021 2100 MHz consultation returns 404 | not loaded |
 | 870-876 MHz and 915-921 MHz | 2014, completed | Licence-exempt statement, not an auction of licences | not loaded |
@@ -49,9 +49,9 @@ Checked against the index on 2026-12-07: <https://www.ofcom.org.uk/spectrum/spec
 
 ### URLs for the three loaded awards
 
-`mmwave-2025`. Page: <https://www.ofcom.org.uk/spectrum/spectrum-awards/award-of-26-ghz-and-40-ghz-mmwave-spectrum-by-auction>. Results file (loaded): <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750>. Bid PDFs, not loaded: principal stage <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---principal-stage-bids-and-results.pdf?v=407419>, assignment stage <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---assignment-stage-bids-and-results.pdf?v=407420>, bidding-data notice <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120---auction-bidding-data.pdf?v=407417>.
+`mmwave-2025`. Page: <https://www.ofcom.org.uk/spectrum/spectrum-awards/award-of-26-ghz-and-40-ghz-mmwave-spectrum-by-auction>. Results file (loaded): <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750>. Bid files (loaded): principal stage <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---principal-stage-bids-and-results.pdf?v=407419>, assignment stage <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---assignment-stage-bids-and-results.pdf?v=407420>, bidding-data notice <https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120---auction-bidding-data.pdf?v=407417>.
 
-`700mhz-2021`. Page: <https://www.ofcom.org.uk/spectrum/spectrum-awards/700-mhz-and-3.6-3.8-ghz-auction>. Results file (loaded): the regulation 121 notice below. Bid files, not loaded: principal CSV <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059>, assignment CSV <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058>.
+`700mhz-2021`. Page: <https://www.ofcom.org.uk/spectrum/spectrum-awards/700-mhz-and-3.6-3.8-ghz-auction>. Results file (loaded): the regulation 121 notice below. Bid files (loaded): principal CSV <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059>, assignment CSV <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058>.
 
 `800mhz-2.6ghz-2013`. Results file (loaded): <https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392> (1 March 2013). The licence fee is the last amount. Base price and additional prices are also printed. Design pages, not the results file: <https://www.ofcom.org.uk/spectrum/spectrum-awards/award-800mhz-2.6ghz>, <https://www.ofcom.org.uk/spectrum/spectrum-awards/combined-award>.
 
@@ -135,7 +135,38 @@ SELECT jurisdiction_code, auction_id, price_currency, SUM(price_for_total) AS au
  GROUP BY jurisdiction_code, auction_id, price_currency;
 ```
 
-Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price` and each row counts. Its spectrum rows have no hertz. Both awards are rows of this view. Apply migration `0009_auction_price_total` (`alembic upgrade head`) before querying `price_for_total`.
+Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price` and each row counts. Its spectrum rows have no hertz. Both awards are rows of this view. Apply `alembic upgrade head` (through `0011_auction_bid`) before querying bids.
+
+Bids by bidder across rounds:
+
+```sql
+SELECT auction_id, bidder_name, round, amount, redacted, currency
+  FROM canonical.auction_bid_v
+ WHERE superseded_at IS NULL
+   AND stage = 'principal'
+ ORDER BY auction_id, bidder_name, round;
+```
+
+The last principal-stage amount next to the licence fee. `price_for_total` is the fee once. A redacted assignment amount stays null.
+
+```sql
+WITH last_bid AS (
+  SELECT DISTINCT ON (auction_id, bidder_name)
+         auction_id, bidder_name, round, amount
+    FROM canonical.auction_bid_v
+   WHERE superseded_at IS NULL
+     AND stage = 'principal'
+     AND redacted = false
+     AND amount IS NOT NULL
+   ORDER BY auction_id, bidder_name, round DESC
+)
+SELECT a.auction_id, a.winner_name, a.price_for_total, b.round AS last_round, b.amount AS last_principal_bid
+  FROM canonical.spectrum_auction_award a
+  JOIN last_bid b
+    ON b.auction_id = a.auction_id
+   AND b.bidder_name = a.winner_name
+ WHERE a.price_for_total IS NOT NULL;
+```
 
 ```
 regintel spec validate 'ofcom.spectrum_auction:auction=700mhz-2021'
@@ -145,7 +176,7 @@ regintel onboard 'ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013'
 regintel onboard 'ofcom.spectrum_auction:auction=mmwave-2025'
 ```
 
-A scripted GET that stops on the Cloudflare challenge leaves the run waiting. The PDF a desktop browser already saved is loaded with the command in `steps/import-existing.md`. Pass that award's results-file URL as `--source-url`. Bid CSVs and bid PDFs are not this spec's file.
+A scripted GET that stops on the Cloudflare challenge leaves the run waiting. A file a desktop browser already saved is loaded with the command in `steps/import-existing.md`. Pass that file's URL from the case as `--source-url`. The notice, each bid file, and the bidding-data notice are separate imports when they were saved one at a time. `alembic upgrade head` must include `0011_auction_bid`.
 
 ```bash
 regintel import 'ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013' \
@@ -156,5 +187,30 @@ regintel import 'ofcom.spectrum_auction:auction=800mhz-2.6ghz-2013' \
 regintel import 'ofcom.spectrum_auction:auction=mmwave-2025' \
   --file /path/to/regulation-120-results-of-the-mmwave-auction.pdf \
   --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750' \
+  --obtained-via browser_download
+
+regintel import 'ofcom.spectrum_auction:auction=700mhz-2021' \
+  --file /home/box/Downloads/principal-stage-bid-data.csv \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059' \
+  --obtained-via browser_download
+
+regintel import 'ofcom.spectrum_auction:auction=700mhz-2021' \
+  --file /home/box/Downloads/assignment-stage-bid-data.csv \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058' \
+  --obtained-via browser_download
+
+regintel import 'ofcom.spectrum_auction:auction=mmwave-2025' \
+  --file /home/box/Downloads/mmwave-auction---principal-stage-bids-and-results.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---principal-stage-bids-and-results.pdf?v=407419' \
+  --obtained-via browser_download
+
+regintel import 'ofcom.spectrum_auction:auction=mmwave-2025' \
+  --file /home/box/Downloads/mmwave-auction---assignment-stage-bids-and-results.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---assignment-stage-bids-and-results.pdf?v=407420' \
+  --obtained-via browser_download
+
+regintel import 'ofcom.spectrum_auction:auction=mmwave-2025' \
+  --file /home/box/Downloads/regulation-120---auction-bidding-data.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120---auction-bidding-data.pdf?v=407417' \
   --obtained-via browser_download
 ```

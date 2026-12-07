@@ -113,7 +113,12 @@ def _apply_parameter_cases(spec: dict[str, Any], params: dict[str, str]) -> dict
         if files:
             spec.setdefault("fetch", {})["files"] = copy.deepcopy(files)
         for key, item in chosen.items():
-            if key == "files" or isinstance(item, (dict, list)):
+            if key == "files":
+                continue
+            if key == "aliases" and isinstance(item, dict):
+                spec["aliases"] = copy.deepcopy(item)
+                continue
+            if isinstance(item, (dict, list)):
                 continue
             params[key] = str(item)
     return spec

@@ -23,7 +23,9 @@ properties:
           description: >
             One entry per allowed value. `files` replaces fetch.files. Other
             string fields become substitution parameters (`{award_title}`).
-            A new value with the same parser and mapping is another case.
+            A dict named `aliases` is copied onto the spec. The loader rewrites
+            those column values before mapping. A new value with the same
+            parser and mapping is another case.
           additionalProperties: true
   fixtures:
     type: object

@@ -69,7 +69,8 @@ def test_a_different_egress_retries_the_same_run(db):
     loaded = onboard_target(db, _OFCOM, settings=vm, confirm_sample_backfill=True, transport=transport)
     assert loaded.status == "completed", loaded.detail
     assert loaded.run_id == stopped.run_id
-    assert calls["n"] == 2
+    # The case is the notice plus two bid files. Each attempt reads every file.
+    assert calls["n"] == 6
     rows = db.execute(
         text("SELECT count(*) FROM raw.source_record WHERE record_type = 'licence_block'")
     ).scalar_one()
@@ -96,7 +97,7 @@ def test_captcha_waits_and_a_saved_pdf_supersedes_the_gap(db, tmp_path):
     assert stopped.status == "waiting_approval", stopped.detail
     assert stopped.detail["gate"] == "access_block"
     assert str(stopped.detail["content_type"]).startswith("text/html")
-    assert calls["n"] == 1
+    assert calls["n"] == 3
 
     run = db.execute(
         text("SELECT status, state FROM workflow.workflow_run WHERE run_id = :id"),
@@ -130,7 +131,7 @@ def test_captcha_waits_and_a_saved_pdf_supersedes_the_gap(db, tmp_path):
     again = onboard_target(db, _OFCOM, settings=settings, confirm_sample_backfill=True, transport=transport)
     assert again.status == "waiting_approval"
     assert again.detail.get("resumed") is True
-    assert calls["n"] == 1
+    assert calls["n"] == 3
 
     from uuid import uuid4
 

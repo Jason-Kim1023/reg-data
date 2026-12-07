@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from typing import Any
 
@@ -46,14 +47,20 @@ _MONTHS = {
 }
 
 
+_REDACTED = re.compile(r"^redacted$", re.IGNORECASE)
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+_ROUND_BIDDER = re.compile(r"^(\d+)\s+(.+)$")
+_SKIP_TABLE = ("total price", "base price", "licence fee", "license fee")
+
+
 def parse(record: str, text: str, context: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Return normalized rows for one Ofcom file. `context` carries the auction id."""
     ctx = context or {}
     auction_id = str(ctx.get("auction_id") or "")
-    if record == "principal_bid":
-        return _csv_rows(text, auction_id, kind="principal_bid")
-    if record == "assignment_bid":
-        return _csv_rows(text, auction_id, kind="assignment_bid")
+    if record in {"principal_bid", "assignment_bid"}:
+        return _bid_rows(record, text, auction_id, str(ctx.get("tables") or ""))
+    if record == "bidding_notice":
+        return []
     if record == "licence":
         granted = str(ctx.get("granted_on") or "") or _date(text)
         return _licences(text, auction_id, granted)
@@ -63,38 +70,295 @@ def parse(record: str, text: str, context: dict[str, Any] | None = None) -> list
     raise KeyError(record)
 
 
-def _csv_rows(text: str, auction_id: str, *, kind: str) -> list[dict[str, Any]]:
-    reader = csv.DictReader(io.StringIO(text))
+def _bid_rows(record: str, text: str, auction_id: str, tables: str) -> list[dict[str, Any]]:
+    """One row per round or per assignment option. REDACTED is an empty amount."""
+    stage = "principal" if record == "principal_bid" else "assignment"
+    from_csv = _csv_bids(text, auction_id, stage)
+    if from_csv is not None:
+        return _unique_bids(from_csv)
+    return _unique_bids(_table_bids(f"{text}\n{tables}", auction_id, stage))
+
+
+def _csv_bids(text: str, auction_id: str, stage: str) -> list[dict[str, Any]] | None:
+    sample = text.lstrip("\ufeff")
+    first = next((line for line in sample.splitlines() if line.strip()), "")
+    if "Bidder" not in first or "," not in first:
+        return None
+    reader = csv.DictReader(io.StringIO(sample))
+    names = [str(name).strip() for name in (reader.fieldnames or []) if name]
+    if "Bidder" not in names:
+        return None
+    if stage == "principal" and not any("exposure" in name.lower() for name in names):
+        return None
+    if stage == "assignment" and "Amount" not in names:
+        return None
     rows: list[dict[str, Any]] = []
     for raw in reader:
         columns = {
-            str(key).strip(): (value.strip() if isinstance(value, str) else value)
+            str(key).strip(): (value.strip() if isinstance(value, str) else "")
             for key, value in raw.items()
             if key
         }
-        if kind == "principal_bid":
-            rows.append(
-                {
-                    "auction_id": auction_id,
-                    "round": columns.get("Round", ""),
-                    "bidder": columns.get("Bidder", ""),
-                    "financial_exposure_gbp": columns.get("Financial exposure (GBP)", ""),
-                    "columns": columns,
-                }
-            )
+        bidder = columns.get("Bidder", "")
+        if not bidder:
             continue
+        if stage == "principal":
+            amount, redacted = _amount_cell(columns.get("Financial exposure (GBP)", ""))
+            round_name = columns.get("Round", "")
+            band = ""
+            bid_key = f"{auction_id}:principal:{round_name}:{bidder}"
+        else:
+            amount, redacted = _amount_cell(columns.get("Amount", ""))
+            round_name = ""
+            band = columns.get("Frequencies") or columns.get("Band") or ""
+            bid_key = (
+                f"{auction_id}:assignment:{bidder}:{columns.get('Band', '')}:"
+                f"{columns.get('Assignment', '')}:{columns.get('Frequencies', '')}"
+            )
         rows.append(
-            {
-                "auction_id": auction_id,
-                "bidder": columns.get("Bidder", ""),
-                "band": columns.get("Band", ""),
-                "assignment": columns.get("Assignment", ""),
-                "frequencies": columns.get("Frequencies", ""),
-                "amount": columns.get("Amount", ""),
-                "columns": columns,
-            }
+            _bid(
+                bid_key=bid_key,
+                auction_id=auction_id,
+                stage=stage,
+                round_name=round_name,
+                bidder=bidder,
+                amount=amount,
+                redacted=redacted,
+                band=band,
+                columns=columns,
+            )
         )
     return rows
+
+
+def _table_bids(text: str, auction_id: str, stage: str) -> list[dict[str, Any]]:
+    """A markdown table, or a wide sheet split into column groups of the same rows."""
+    complete: list[dict[str, Any]] = []
+    identities: list[tuple] = []
+    amounts: list[tuple] = []
+    for table in _markdown_tables(text):
+        header_at = _header_at(table)
+        if header_at is None:
+            continue
+        headers = table[header_at]
+        joined = " ".join(headers).lower()
+        if any(token in joined for token in _SKIP_TABLE):
+            continue
+        data = [row for row in table[header_at + 1 :] if any(cell.strip() for cell in row)]
+        score, index = _amount_column(headers)
+        if _names_a_bidder(headers):
+            if score >= 2 and index is not None:
+                complete.extend(_rows_from_table(headers, data, index, auction_id, stage))
+            else:
+                identities.append((headers, data))
+        elif score:
+            amounts.append((headers, data, score, index))
+    if complete:
+        return complete
+    if not identities or not amounts:
+        return []
+    headers, data = identities[0]
+    chosen = None
+    for candidate in amounts:
+        if len(candidate[1]) != len(data):
+            continue
+        if chosen is None or candidate[2] > chosen[2]:
+            chosen = candidate
+    if chosen is None or chosen[3] is None:
+        return []
+    rows: list[dict[str, Any]] = []
+    for left, right in zip(data, chosen[1], strict=False):
+        round_name, bidder = _identity(headers, left)
+        if not bidder:
+            continue
+        cell = right[chosen[3]] if chosen[3] < len(right) else ""
+        amount, redacted = _amount_cell(cell)
+        columns = {**_paired(headers, left), **_paired(chosen[0], right)}
+        rows.append(
+            _bid(
+                bid_key=f"{auction_id}:{stage}:{round_name}:{bidder}:{_band(headers, left)}",
+                auction_id=auction_id,
+                stage=stage,
+                round_name=round_name,
+                bidder=bidder,
+                amount=amount,
+                redacted=redacted,
+                band=_band(headers, left),
+                columns=columns,
+            )
+        )
+    return rows
+
+
+def _rows_from_table(
+    headers: list[str], data: list[list[str]], amount_at: int, auction_id: str, stage: str
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for cells in data:
+        round_name, bidder = _identity(headers, cells)
+        if not bidder:
+            continue
+        cell = cells[amount_at] if amount_at < len(cells) else ""
+        amount, redacted = _amount_cell(cell)
+        band = _band(headers, cells)
+        rows.append(
+            _bid(
+                bid_key=f"{auction_id}:{stage}:{round_name}:{bidder}:{band}",
+                auction_id=auction_id,
+                stage=stage,
+                round_name=round_name,
+                bidder=bidder,
+                amount=amount,
+                redacted=redacted,
+                band=band,
+                columns=_paired(headers, cells),
+            )
+        )
+    return rows
+
+
+def _bid(
+    *,
+    bid_key: str,
+    auction_id: str,
+    stage: str,
+    round_name: str,
+    bidder: str,
+    amount: str,
+    redacted: str,
+    band: str,
+    columns: dict,
+) -> dict[str, Any]:
+    return {
+        "bid_key": bid_key,
+        "auction_id": auction_id,
+        "stage": stage,
+        "round": round_name,
+        "bidder": bidder,
+        "amount": amount,
+        "redacted": redacted,
+        "band_or_lot": band,
+        "financial_exposure_gbp": str(columns.get("Financial exposure (GBP)", "")),
+        "source_columns": json.dumps(columns, ensure_ascii=False, sort_keys=True),
+    }
+
+
+def _amount_cell(raw: object) -> tuple[str, str]:
+    """The amount cell. REDACTED is empty and flagged. Zero stays zero."""
+    text = str(raw or "").strip().replace("£", "").replace(",", "").strip()
+    if _REDACTED.fullmatch(text):
+        return "", "true"
+    if _NUMBER.fullmatch(text):
+        return text, "false"
+    return "", "false"
+
+
+def _markdown_tables(text: str) -> list[list[list[str]]]:
+    tables: list[list[list[str]]] = []
+    current: list[list[str]] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("|") and stripped.count("|") >= 2:
+            cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+            if cells and set("".join(cells).replace(":", "")) <= set("- "):
+                continue
+            current.append(cells)
+            continue
+        if current:
+            tables.append(current)
+            current = []
+    if current:
+        tables.append(current)
+    return tables
+
+
+def _header_at(table: list[list[str]]) -> int | None:
+    for index, cells in enumerate(table[:4]):
+        joined = " ".join(cells).lower()
+        if any(token in joined for token in ("bidder", "commitment", "exposure", "bid price", "amount")):
+            return index
+    return None
+
+
+def _names_a_bidder(headers: list[str]) -> bool:
+    return "bidder" in " ".join(headers).lower()
+
+
+def _amount_column(headers: list[str]) -> tuple[int, int | None]:
+    best = (0, None)
+    for index, header in enumerate(headers):
+        text = header.lower()
+        score = 0
+        if "end of round commitment" in text or "financial exposure" in text:
+            score = 3
+        elif "bid price" in text and "total" not in text:
+            score = 3
+        elif text.strip() == "amount":
+            score = 2
+        elif "commitment" in text:
+            score = 1
+        if score > best[0]:
+            best = (score, index)
+    return best
+
+
+def _identity(headers: list[str], cells: list[str]) -> tuple[str, str]:
+    round_name = ""
+    bidder = ""
+    for index, header in enumerate(headers):
+        if index >= len(cells):
+            break
+        low = header.lower().strip()
+        value = cells[index].strip()
+        round_header = low == "round" or low.startswith("round ")
+        if "bidder" in low and not round_header:
+            bidder = value
+        elif round_header and "bidder" not in low:
+            round_name = value
+        elif round_header and "bidder" in low:
+            match = _ROUND_BIDDER.match(value)
+            if match:
+                round_name, bidder = match.group(1), match.group(2).strip()
+            else:
+                bidder = value
+    if not bidder and cells:
+        match = _ROUND_BIDDER.match(cells[0].strip())
+        if match:
+            round_name, bidder = match.group(1), match.group(2).strip()
+    return round_name, bidder
+
+
+def _band(headers: list[str], cells: list[str]) -> str:
+    for needle in ("option", "frequenc", "assignment", "band", "lot type"):
+        for index, header in enumerate(headers):
+            if index >= len(cells):
+                break
+            low = header.lower()
+            if needle in low and "bid price" not in low and "price" not in low:
+                return cells[index].strip()
+    return ""
+
+
+def _paired(headers: list[str], cells: list[str]) -> dict[str, str]:
+    paired: dict[str, str] = {}
+    for index, header in enumerate(headers):
+        name = " ".join(header.split())
+        if not name or index >= len(cells):
+            continue
+        paired[name] = cells[index].strip()
+    return paired
+
+
+def _unique_bids(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    unique: list[dict[str, Any]] = []
+    for row in rows:
+        key = str(row.get("bid_key") or "")
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        unique.append(row)
+    return unique
 
 
 def _licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
