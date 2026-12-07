@@ -11,8 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
-import subprocess
 import tempfile
 import threading
 import time
@@ -34,8 +32,11 @@ from regintel.connectors.document_harvest import observation_egress, observation
 from regintel.connectors.ecfs_paging import ECFS_PAGE_LIMIT, offsets_for_total
 from regintel.connectors.spec_loader import find_spec, is_parked, load_specs
 from regintel.db import all_, exec_, first, scalar, session_scope, settings_engine
-from regintel.extract.pdf import ChunkDraft, Extraction, PageText, extract_pdf
+from regintel.extract.ocr import ocr_pdf
+from regintel.extract.office import suffix_for
+from regintel.extract.pdf import ChunkDraft, Extraction, PageText
 from regintel.extract.persist import store_pdf, supersede_text
+from regintel.extract.service import store_office_bytes
 from regintel.fetch.guard import host_of
 from regintel.fetch.http import httpx_transport
 from regintel.fetch.store import store_for
@@ -82,24 +83,6 @@ class Outcome:
     delay_s: float | None = None
     when: datetime | None = None
     detail: dict[str, Any] = field(default_factory=dict)
-
-
-def try_ocr(path: Path) -> Extraction | None:
-    """Local ocrmypdf/Tesseract. Missing tools are skipped, not a failure."""
-    if shutil.which("ocrmypdf") is None:
-        return None
-    destination = path.with_suffix(".ocr.pdf")
-    completed = subprocess.run(
-        ["ocrmypdf", "--skip-text", "--quiet", str(path), str(destination)],
-        check=False,
-        capture_output=True,
-    )
-    if completed.returncode != 0 or not destination.exists():
-        return None
-    try:
-        return extract_pdf(destination)
-    finally:
-        destination.unlink(missing_ok=True)
 
 
 def _json(value: Any) -> dict:
@@ -187,7 +170,7 @@ class Worker:
         self.transport = transport or httpx_transport
         self.document_get = document_get or httpx_transport
         self.browser = browser or self._playwright
-        self.ocr = try_ocr if ocr is None else ocr
+        self.ocr = ocr_pdf if ocr is None else ocr
         self.notify = notify
         self.agent = agent or runtime_for(self.settings)
         self.lease_s = lease_s if lease_s is not None else self.settings.worker_lease_s
@@ -531,17 +514,18 @@ class Worker:
                 detail=detail,
             )
         body = harvested.body or b""
-        if harvested.action != "store" or not body.startswith(b"%PDF"):
+        if harvested.action != "store" or not body:
             detail["outcome"] = "gap"
-            if harvested.action == "store":
-                detail["reason"] = "attachment was not a PDF"
             if vm_needs_allowlist(self.settings.egress, harvested.notes, stored=False):
                 self._enqueue_fcc_access_request(session, job["run_id"])
             return Outcome("done", detail=detail)
-        version_id, method = self._store_attachment(session, run, url, body)
+        if body.startswith(b"%PDF"):
+            version_id, method = self._store_attachment(session, run, url, body)
+        else:
+            version_id, method = self._store_office(session, run, url, body)
         if version_id is None:
             detail["outcome"] = "gap"
-            detail["reason"] = "attachment was not stored"
+            detail["reason"] = method if method not in {"", "gap"} else "attachment was not stored"
             return Outcome("done", detail=detail)
         if method == "needs_vision":
             policy = load_policy(self.settings.policy_path)
@@ -613,9 +597,33 @@ class Worker:
                 return version_id, "native"
             extracted = self.ocr(path)
             if extracted is not None and extracted.native_char_count > 0:
-                supersede_text(session, version_id, extracted, method="ocr", extractor="ocrmypdf")
+                supersede_text(session, version_id, extracted, method="ocr", extractor="tesseract")
                 return version_id, "ocr"
             return version_id, "needs_vision"
+        finally:
+            path.unlink(missing_ok=True)
+
+    def _store_office(self, session, run, url: str, body: bytes) -> tuple[UUID | None, str]:
+        suffix = suffix_for(url, body)
+        handle = tempfile.NamedTemporaryFile(prefix="regintel-", suffix=suffix, delete=False)
+        path = Path(handle.name)
+        handle.close()
+        path.write_bytes(body)
+        try:
+            version_id, method = store_office_bytes(
+                session,
+                self.settings,
+                source_id=run["source_id"],
+                path=path,
+                source_url=url,
+                title=_document_ref(url),
+                scope_key=run["scope_key"],
+                run_id=run["run_id"],
+                source_document_ref=_document_ref(url),
+            )
+            if version_id is None:
+                return None, method or "gap"
+            return version_id, method
         finally:
             path.unlink(missing_ok=True)
 

@@ -40,7 +40,7 @@ Run `regintel tools --json` (**PLANNED**) to list every tool with its schema. Un
 | `regintel harvest plan`, `harvest run`, `harvest ledger` | PLANNED |
 | `regintel crawl portal` | PLANNED |
 | `regintel ingest records`, `ingest document` | PLANNED |
-| `regintel extract run`, `extract ocr`, `extract backfill-locators` | PLANNED |
+| `regintel extract run`, `extract ocr`, `extract backfill-locators` | exists. See `playbooks/steps/extract.md` |
 | `regintel resolve entities` | PLANNED |
 | `regintel audit attachments`, `audit apply-moves` | PLANNED |
 | `regintel coverage`, `report`, `drift check` | PLANNED |

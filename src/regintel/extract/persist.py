@@ -10,6 +10,8 @@ from uuid import UUID, uuid4
 from sqlalchemy.orm import Session
 
 from regintel.db import exec_, first
+from regintel.extract.locators import default_locator_for_chunk
+from regintel.extract.office import media_type_for
 from regintel.extract.pdf import Extraction, extract_pdf
 from regintel.fetch.store import ObjectStore
 from regintel.ingest.canonical import ensure_raw_object
@@ -63,31 +65,28 @@ def canonical_document_ref(filename: str) -> tuple[str, bool]:
     return stem, False
 
 
-def store_pdf(
+def _persist_version(
     session: Session,
     store: ObjectStore,
     *,
+    data: bytes,
+    media_type: str,
     source_id: UUID,
-    path: Path,
     source_url: str,
-    title: str | None = None,
-    doc_kind: str = "order",
-    retrieved_at: datetime | None = None,
-    scope_key: str = "documents",
-    run_id: UUID | None = None,
-    source_document_ref: str | None = None,
-) -> UUID | None:
-    data = path.read_bytes()
-    kind = classify_bytes(data)
-    if kind != "pdf":
-        _gap(session, source_id, scope_key, run_id, path.name, kind, source_url)
-        return None
-    sha, uri = store.put(data, "application/pdf")
-    ensure_raw_object(session, sha, uri, len(data), "application/pdf")
+    title: str | None,
+    doc_kind: str,
+    retrieved_at: datetime | None,
+    source_document_ref: str | None,
+    filename: str,
+    extracted: Extraction,
+    extractor: str | None = None,
+) -> UUID:
+    sha, uri = store.put(data, media_type)
+    ensure_raw_object(session, sha, uri, len(data), media_type)
     if source_document_ref:
         ref, rendition = source_document_ref, False
     else:
-        ref, rendition = canonical_document_ref(path.name)
+        ref, rendition = canonical_document_ref(filename)
     label = title or ref
     if rendition:
         label = f"{label} (Rcd rendition)"
@@ -125,7 +124,6 @@ def store_pdf(
     if already:
         return already["document_version_id"]
     version_id = uuid4()
-    extracted = extract_pdf(path)
     extracted.markdown = strip_nuls(extracted.markdown)
     for chunk in extracted.chunks:
         chunk.markdown = strip_nuls(chunk.markdown) or " "
@@ -136,19 +134,101 @@ def store_pdf(
             document_version_id, document_id, raw_sha256, source_url, media_type,
             page_count, text_sha256, retrieved_at
         ) VALUES (
-            :id, :doc, :sha, :url, 'application/pdf', :pages, :text_sha, :retrieved
+            :id, :doc, :sha, :url, :media, :pages, :text_sha, :retrieved
         )
         """,
         id=version_id,
         doc=document_id,
         sha=sha,
         url=source_url,
+        media=media_type,
         pages=extracted.page_count,
         text_sha=extracted.markdown_sha256,
         retrieved=retrieved_at or datetime.now(UTC),
     )
-    _write_text(session, version_id, extracted)
+    if extractor is None:
+        extractor = "pymupdf" if media_type == "application/pdf" else "office"
+    _write_text(
+        session,
+        version_id,
+        extracted,
+        method=extracted.method or "native",
+        extractor=extractor,
+    )
     return version_id
+
+
+def store_pdf(
+    session: Session,
+    store: ObjectStore,
+    *,
+    source_id: UUID,
+    path: Path,
+    source_url: str,
+    title: str | None = None,
+    doc_kind: str = "order",
+    retrieved_at: datetime | None = None,
+    scope_key: str = "documents",
+    run_id: UUID | None = None,
+    source_document_ref: str | None = None,
+) -> UUID | None:
+    data = path.read_bytes()
+    kind = classify_bytes(data)
+    if kind != "pdf":
+        _gap(session, source_id, scope_key, run_id, path.name, kind, source_url)
+        return None
+    extracted = extract_pdf(path)
+    return _persist_version(
+        session,
+        store,
+        data=data,
+        media_type="application/pdf",
+        source_id=source_id,
+        source_url=source_url,
+        title=title,
+        doc_kind=doc_kind,
+        retrieved_at=retrieved_at,
+        source_document_ref=source_document_ref,
+        filename=path.name,
+        extracted=extracted,
+    )
+
+
+def store_extracted(
+    session: Session,
+    store: ObjectStore,
+    *,
+    source_id: UUID,
+    path: Path,
+    extracted: Extraction,
+    source_url: str,
+    title: str | None = None,
+    doc_kind: str = "attachment",
+    retrieved_at: datetime | None = None,
+    scope_key: str = "documents",
+    run_id: UUID | None = None,
+    source_document_ref: str | None = None,
+    media_type: str = "application/octet-stream",
+) -> UUID | None:
+    """Store bytes that are already extracted (docx, rtf, txt)."""
+    del scope_key, run_id
+    data = path.read_bytes()
+    if media_type == "application/octet-stream":
+        media_type = media_type_for(path.suffix)
+    return _persist_version(
+        session,
+        store,
+        data=data,
+        media_type=media_type,
+        source_id=source_id,
+        source_url=source_url,
+        title=title,
+        doc_kind=doc_kind,
+        retrieved_at=retrieved_at,
+        source_document_ref=source_document_ref,
+        filename=path.name,
+        extracted=extracted,
+    )
 
 
 def supersede_text(
@@ -251,7 +331,12 @@ def _write_text(
             c1=chunk.char_end,
             markdown=chunk.markdown,
         )
-        for loc_ordinal, (page, x0, y0, x1, y1) in enumerate(chunk.locators, start=1):
+        locs = list(chunk.locators)
+        if not locs:
+            # Non-PDF / OCR callers that omitted locators still need a loc_ordinal=1
+            # row so `regintel qa` can cite the chunk.
+            locs = [default_locator_for_chunk(chunk.page_start, extracted.pages)]
+        for loc_ordinal, (page, x0, y0, x1, y1) in enumerate(locs, start=1):
             exec_(
                 session,
                 """
