@@ -76,15 +76,8 @@ def upgrade() -> None:
          WHERE superseded_at IS NULL
         """
     )
-    op.execute(
-        """
-        INSERT INTO ontology.rel_type (rel_type, from_concept, to_concept, definition, introduced_in)
-        VALUES
-          ('placed', 'Party', 'AuctionBid', 'A party placed a bid', '1.0.0'),
-          ('bid_in', 'AuctionBid', 'Event', 'A bid was placed in an auction', '1.0.0')
-        ON CONFLICT (rel_type) DO NOTHING
-        """
-    )
+    # placed and bid_in reference Party and Event. Those concepts are seeded
+    # after migrations. seed_platform inserts the relationship types then.
 
 
 def downgrade() -> None:
