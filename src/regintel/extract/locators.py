@@ -1,8 +1,9 @@
 """Page locators for document_text_chunk_loc.
 
 store_pdf records one locator per chunk in PyMuPDF page space: origin at the
-top-left of page.rect, units in PDF points (1/72 in). For native PDFs that
-locator is the full page rectangle.
+top-left of page.rect, units in PDF points (1/72 in). Native PDF chunks use
+the union of the word boxes that make up that passage. A page with no words
+falls back to the page rectangle.
 
 This module also:
 

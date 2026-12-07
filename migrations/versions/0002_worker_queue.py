@@ -1,5 +1,7 @@
 """Worker queue: job payload, waiting status, host pace, completion record.
 
+adr: docs/decisions/0002-worker-queue.md
+
 Revision ID: 0002_worker_queue
 Revises: 0001_baseline
 Create Date: 2026-12-06

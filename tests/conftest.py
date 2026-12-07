@@ -63,6 +63,24 @@ def psql_dsn() -> str:
     return _libpq(os.environ.get("DATABASE_URL", _DEFAULT_TEST))
 
 
+def database_name(url: str) -> str:
+    """Database name from a SQLAlchemy or libpq URL, without query parameters."""
+    return urlparse(_libpq(url)).path.lstrip("/").split("?")[0]
+
+
+def assert_test_database(url: str) -> None:
+    """Refuse to migrate or truncate any database whose name does not end in `_test`.
+
+    `truncate` deletes every application table. A DATABASE_URL that points at
+    the bench or production database must fail before a connection is used.
+    """
+    name = database_name(url)
+    if not name.endswith("_test"):
+        raise RuntimeError(
+            f"refusing to use database {name!r}: tests only migrate and truncate a database whose name ends with _test"
+        )
+
+
 os.environ.setdefault(
     "DATABASE_URL",
     test_url_from_admin(os.environ["REGINTEL_ADMIN_DSN"])
@@ -73,6 +91,7 @@ os.environ.setdefault(
 
 def _ensure_database() -> str:
     url = os.environ["DATABASE_URL"]
+    assert_test_database(url)
     admin = admin_dsn()
     with psycopg.connect(admin, autocommit=True) as conn:
         exists = conn.execute("SELECT 1 FROM pg_database WHERE datname = 'regintel_test'").fetchone()
@@ -97,6 +116,7 @@ def engine():
 
 
 def truncate(engine) -> None:
+    assert_test_database(str(engine.url))
     with engine.begin() as conn:
         conn.execute(
             text(

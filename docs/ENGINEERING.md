@@ -22,7 +22,7 @@ Files to touch are listed per step. Do the steps in order and stop at the first 
 1. **Pick the source type.** Docket/comment system, filing portal, bulk database or REST API. If none fit, say so in the PR and write the new type's playbook first.
 2. **Write facts.** Add the regulator's hosts, published rate limits, robots rules and observed behavior to `playbooks/sources/<regulator>.md`. Cite where each came from, and date it.
 3. **Write the spec.** `specs/<regulator>/<source>.spec.yaml`. Copy the nearest existing spec and change it. Run `regintel spec validate`. Run `regintel spec probe` and attach the output to the PR.
-4. **Map to the ontology.** Fields to existing types first. A new type or field is a schema change: small ones are automatic, large ones need a human gate (policy). Include the migration.
+4. **Review the schema, then map.** Run `regintel schema review` and read the current concepts and tables. A new table, column, view, or concept is allowed when an existing concept does not already cover it, a cross-source question such as "all filings by entity X" stays one query, and the name matches the ontology. Record that review as `docs/decisions/<name>.md` and, for a change you will apply, `regintel schema review --proposal <file> --record` (writes `ontology.schema_proposal` and `ontology.adr`). The migration must name the ADR (`adr: docs/decisions/<file>.md`). A large shared-concept change waits on the human gate. A small, justified source extension proceeds after the ADR. Include the migration.
 5. **Fit the template.** The spec picks a template (`bulk_file`, `rest_paged`, `document_harvest`, `portal_crawl`). If the template cannot do something this source needs, add it to the template with a test. Source quirks that the spec cannot express go in `connectors/parsers/<name>.py`: small, pure functions with golden-file tests.
 6. **Add fixtures.** Record real responses into `samples/<source>/` (small; redact keys). They drive the CI run.
 7. **Run it.** `regintel onboard <target>` on fixtures in CI, then a live run on the VM.
@@ -50,8 +50,8 @@ Changing an existing tool: keep the old behavior behind the same command until c
 | Kind | Where | Needs |
 |---|---|---|
 | Unit | `tests/unit/` | No DB, no network. Pure functions: parsers, scorers, locator math |
-| Integration | `tests/integration/` | Postgres (CI service), fixtures only, `AGENT_RUNTIME=fixture` |
-| Acceptance | `tests/acceptance/` | The fresh-clone docket flow (`ARCHITECTURE.md` §10) |
+| Integration | `tests/test_*.py` | Postgres (CI service), fixtures only, `AGENT_RUNTIME=fixture` |
+| Acceptance | `tests/test_acceptance.py`, `tests/test_fresh_clone.py`, `tests/acceptance/` | The fresh-clone flow (`ARCHITECTURE.md` §10) |
 | Live | marked `live`, opt-in | Real network, capped, never in CI |
 
 Rules:
@@ -106,7 +106,7 @@ These came from real failures. Each has a test or an audit behind it.
 
 ## 8. Definition of done
 
-**For data** (a source load): the `definition_of_done` block in `policy/autonomy_policy.yaml` is the checklist: records vs the source total, attachment counts (total, downloaded, extracted, OCR'd, gaps with reasons), a coverage report, and one completion report. `regintel report <run>` evaluates it. Plus §6 rules 4 and 7.
+**For data** (a source load): the `definition_of_done` block in `policy/autonomy_policy.yaml` is the checklist: records vs the source total, attachment counts (total, downloaded, extracted, OCR'd, gaps with reasons), a coverage report, one completion report, zero suspicious attachments, and a locator on every chunk. `regintel report --run <run>` evaluates it. `regintel coverage` with no `--run` prints the same counts for every onboarded source.
 
 **For code** (a PR):
 
@@ -114,7 +114,7 @@ These came from real failures. Each has a test or an audit behind it.
 - [ ] No duplicate: nothing else already does this, and what it replaces is deleted
 - [ ] Playbook and `AGENTS.md` updated if behavior or commands changed
 - [ ] The tool is registered, with docs in `ARCHITECTURE.md` §4
-- [ ] Migration included if schema changed, and the baseline stays the only `schema.sql`
+- [ ] Migration included if schema changed, and the baseline stays the only `schema.sql`. The migration names an ADR (`adr: docs/decisions/...`)
 - [ ] No secrets, personal paths, run state or temporary files
 - [ ] A real-data check where it matters: output attached to the PR
 

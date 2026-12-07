@@ -1,5 +1,7 @@
 """Baseline: approved Phase 2/3 schema.sql (67 tables). Do not edit the DDL here.
 
+adr: docs/decisions/0001-baseline-schema.md
+
 Revision ID: 0001_baseline
 Revises:
 Create Date: 2026-12-05

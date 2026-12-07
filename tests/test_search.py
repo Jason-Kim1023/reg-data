@@ -23,6 +23,9 @@ def test_tools_json_lists_search_and_the_groups():
     assert "attachments" in commands["audit"]
     assert main(["tools"]) == 0
     assert main(["tools", "--json"]) == 0
+    empty = [row["command"] for row in catalog if not row["help"]]
+    assert empty == []
+    assert catalog and all(row["command"] != "schema" or row["verb_help"].get("review") for row in catalog)
 
 
 def test_search_returns_the_page_of_a_stored_chunk(db, tmp_path):

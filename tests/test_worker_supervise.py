@@ -19,6 +19,7 @@ from regintel.runtime.supervise import (
     ensure_worker,
     pid_is_worker,
     read_pid,
+    worker_command,
     write_pidfile,
 )
 
@@ -40,6 +41,20 @@ def _stop(pid: int) -> None:
             return
         time.sleep(0.05)
     os.kill(pid, 9)
+
+
+def test_ensure_launches_the_package_main():
+    command = worker_command(Path("/tmp/regintel-worker.pid"), worker_id="box")
+    assert command[1:4] == ["-m", "regintel", "worker"]
+    completed = subprocess.run(
+        [sys.executable, "-m", "regintel.cli", "tools"],
+        cwd=repo_root(),
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert '"command": "schema"' in completed.stdout
 
 
 def test_default_paths_are_persistent_workspace_files(monkeypatch):

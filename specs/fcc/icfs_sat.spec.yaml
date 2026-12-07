@@ -156,7 +156,7 @@ provenance:
   extract:
     enabled: true
     native: [pymupdf, pdfplumber, docling]
-    ocr: ocrmypdf_tesseract
+    ocr: tesseract
     vision_fallback: grok_vision
     quality: {native_min: 0.7, ocr_min: 0.6, garbled_max_ratio: 0.15}
     chunk: {target_chars: 2000, overlap_chars: 200, split: heading_then_size}

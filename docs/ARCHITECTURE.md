@@ -86,6 +86,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 |---|---|---|---|
 | `source discover <target>` | List the sources for a target | target → candidates with evidence | planned (Grok task, no code today) |
 | `spec validate <file>` | Check a spec against the schema, ontology and policy | spec → pass or list of errors | `connectors/spec_loader.py` (planned CLI) |
+| `schema review` | Print concepts, tables, and overlap for a proposed change | proposal → overlap, gate | `validation/schema_review.py` (exists) |
 | `spec probe <file>` | Fetch one page through the guard, parse it, report fields and total | spec → sample rows, reported total, field coverage | `probe1.py`, `explore/`, `extract_probe.py` (planned) |
 
 ### Collect
@@ -268,3 +269,5 @@ Jason decided:
 11. **Grok CLI flags were not re-checked against a binary.** `grok` is not installed in this environment. The allow-list is `ALLOWED_REGINTEL`. Web tools stay denied. `--max-turns` is 8 so a step can call a tool. A fake binary covers the argv.
 12. **Acceptance docket is MB 26-302.** A public filing tracker listed 2 formal filings in November 2026 for Television Broadcasting Services Odessa, Texas. That count was not re-queried from the ECFS API here. The live run confirms the source total. The extract playbook file is `playbooks/steps/extract.md`.
 13. **`live/` and `main-src/` were never tracked.** `.gitignore` lists both. The hygiene test already rejects those prefixes. Nothing was deleted from git. The egress=`vm` re-test of 23-320 attachment URLs remains a manual step on the production VM.
+14. **Schema changes are reviewed, not banned.** A new table, column, view, or concept is allowed when `regintel schema review` shows it does not duplicate an existing concept, cross-source queries stay one query, and the name fits the ontology. The review is an ADR in `docs/decisions/` and a row in `ontology.schema_proposal` / `ontology.adr`. CI rejects a migration that adds a table or column and does not name that ADR. A large shared concept still waits on the human gate. A small source extension proceeds after the ADR.
+15. **Native PDF locators are passage boxes.** `extract/pdf.py` unions the word boxes that make up a chunk. A page with no words keeps the page rectangle. Non-paged files keep a whole-document locator.

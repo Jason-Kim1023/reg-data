@@ -63,3 +63,20 @@ def test_done_checklist_requires_the_source_total():
         parked=0,
     )
     assert ready["ok"] is True
+    assert ready["items"]["suspicious_attachments"]["pass"] is True
+    assert ready["items"]["locators"]["pass"] is True
+    blocked = evaluate_done(
+        loaded=2,
+        reported=2,
+        attachments={"total": 1, "downloaded": 1, "extracted": 1, "ocr": 0, "gaps": 0},
+        gaps=[],
+        has_coverage=True,
+        completion_rows=0,
+        parked=0,
+        suspicious=1,
+        chunks=2,
+        chunks_with_locators=1,
+    )
+    assert blocked["items"]["suspicious_attachments"]["pass"] is False
+    assert blocked["items"]["locators"]["pass"] is False
+    assert blocked["ok"] is False

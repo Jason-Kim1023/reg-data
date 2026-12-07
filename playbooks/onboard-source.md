@@ -4,19 +4,21 @@ When to use it: someone asks to load a regulator source, for example "onboard EC
 
 ## Inputs
 
-The scope key (`ecfs.docket.26-302`, `icfs.sat`, `uls.microwave`) and `REGINTEL_HISTORY_MODE=full_history` for a real load. `REGINTEL_LIVE_HTTP=1` and a registered `FCC_API_DATA_GOV_KEY` for a live run. `DEMO_KEY` is only for mocks.
+The source (`fcc.ecfs:docket=26-302`, `icfs.sat`, `uls.microwave`) and `REGINTEL_HISTORY_MODE=full_history` for a real load. `REGINTEL_LIVE_HTTP=1` and a registered `FCC_API_DATA_GOV_KEY` for a live run. `DEMO_KEY` is only for mocks.
 
 ## Steps
 
-1. Read `AGENTS.md`, this file, the source-type playbook, and `playbooks/sources/fcc.md` when the source is FCC.
-2. `regintel onboard <scope>` enqueues and runs the flow. Check: the JSON status is `completed`, or `waiting_approval` / `blocked` with a gate name.
-3. Follow the source-type playbook for records, attachments, and exhibits.
-4. `regintel audit attachments --scope <scope>`, then `regintel coverage --run <run_id>`, then `regintel report --run <run_id>`.
-5. `regintel search "<question>"` to confirm a stored chunk comes back with a page.
+1. Read `AGENTS.md`, this file, the source-type playbook, and `playbooks/sources/<regulator>.md` when one exists.
+2. If the source needs a new table, column, view, or concept, run `regintel schema review` first. Write the review as `docs/decisions/<name>.md` (why, alternatives, overlap). A large shared concept waits for a person. A small extension proceeds after the ADR, and the migration names that file.
+3. `regintel onboard <source>` enqueues and runs the flow. A parameterized source is `<source_key>:<name>=<value>`, for example `fcc.ecfs:docket=26-302`. Check: the JSON status is `completed`, or `waiting_approval` / `blocked` with a gate name.
+4. Follow the source-type playbook for records, attachments, and exhibits.
+5. `regintel audit attachments --scope <scope>`, then `regintel coverage --run <run_id>`, then `regintel report --run <run_id>`.
+6. `regintel coverage` with no `--run` shows every onboarded source on one list.
+7. `regintel search "<question>"` to confirm a stored chunk comes back with a page.
 
 ## Done
 
-`regintel report` prints `"ok": true`. That is every item in `definition_of_done`. `audit attachments` shows zero `suspicious`. Every chunk has a locator. `search` cites a page.
+`regintel report --run <run_id>` prints `"ok": true`. That is every item in `definition_of_done`, including zero suspicious attachments and a locator on every chunk. `regintel coverage` with no `--run` is the one view of every onboarded source. `search` cites a page.
 
 ## Stop conditions
 

@@ -299,7 +299,7 @@ properties:
       document_capture:
         description: >
           Default for every source that has attachments: full_text_with_spans.
-          Harvest every attachment, extract native text, then OCR (ocrmypdf/Tesseract),
+          Harvest every attachment, extract native text, then OCR (Tesseract),
           then the audited vision fallback, and store versioned markdown with page
           locators in doc.document, document_version, document_page, document_text,
           and document_text_chunk. none and metadata_only are only for sources with
@@ -312,7 +312,7 @@ properties:
         properties:
           enabled: {type: boolean}
           native: {type: array, items: {enum: [docling, pymupdf, pdfplumber]}}
-          ocr: {enum: [ocrmypdf_tesseract, docling_ocr, none]}
+          ocr: {enum: [tesseract, docling_ocr, none]}
           vision_fallback: {enum: [grok_vision, none]}
           quality:
             type: object
