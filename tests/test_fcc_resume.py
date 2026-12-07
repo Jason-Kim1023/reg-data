@@ -519,7 +519,12 @@ def test_live_icfs_stores_sat_only_and_leaves_a_blank_applicant_blank(db):
 
     def blank_transport(url: str) -> FetchResponse:
         if "ibfs_application_summary" in url:
-            return FetchResponse(200, {"content-type": "text/html"}, b"<html>SAT-LOA-20261119-00459</html>", url)
+            return FetchResponse(
+                200,
+                {"content-type": "text/html"},
+                b"<html>Related Filings SAT-LOA-20261119-00459</html>",
+                url,
+            )
         return FetchResponse(200, {"content-type": "text/html"}, blank.encode(), url)
 
     second = onboard_target(
