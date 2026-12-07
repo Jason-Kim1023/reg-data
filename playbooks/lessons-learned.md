@@ -2,6 +2,7 @@
 
 Newest first. Each line is a rule that already has a home in a playbook.
 
+- **2026-12-07.** An event with no identifier was a new entity on every load that did not skip the row, so the award view doubled. The event mapping carries `event.natural_key` (`{auction}|kind`). A later load keeps that event and closes the extra copies. `regintel backfill currency --scope ...` fills a declared price currency without reading the file again. `import --file` accepts `--obtained-via http_get`, `browser_download`, or `manual`. See `sources/fcc.md`.
 - **2026-12-07.** One Ofcom spec carries every award whose results notice is a winner, ranges, and a licence fee. The award id selects `parameters.auction.cases`, which replaces `fetch.files`. Bid and round files are not that list. See `sources/ofcom.md` and `source-types/tabular-file.md`.
 - **2026-12-07.** Two parties with different FRNs are not a review pair. A name that has several FRNs is one queue row. `regintel resolve parties --withdraw-run <timestamp>` supersedes `queue:human` rows recorded at or after that time. See `sources/fcc.md`.
 - **2026-12-07.** A tabular spec that sets `price_currency` fills that currency on current authorizations that have none, including a re-import that inserts no rows. A successful `browser_download` import completes every waiting `BLOCKED_NEEDS_HUMAN` onboard for that scope. A live `regintel spec probe` of a tabular file writes `registry.access_observation` for the GET, including a 200. See `sources/fcc.md`, `sources/ofcom.md`, and `steps/access-blocks.md`.
