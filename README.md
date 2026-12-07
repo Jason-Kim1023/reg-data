@@ -1,6 +1,6 @@
 # reg-data
 
-Phase 4 slice of the Autonomous Regulatory Intelligence Platform. One `onboard(target)` path loads a sample of ULS microwave, ECFS docket 23-320, and ICFS SAT from fixtures into bitemporal Postgres, extracts document text to versioned Markdown, and records a cross-source relationship with evidence. ELS Part 5 stays parked.
+Phase 4 slice of the Autonomous Regulatory Intelligence Platform. One `onboard(target)` path loads a sample of ULS microwave, ECFS docket 23-320, ICFS SAT, FCC Auction 105, and the Ofcom 700 MHz award from fixtures into bitemporal Postgres, extracts document text to versioned Markdown, and records a cross-source relationship with evidence. ELS Part 5 stays parked.
 
 The approved design snapshot is git tag `design-approved-v1`. The runtime copies are the only ones in the tree:
 
@@ -9,7 +9,7 @@ The approved design snapshot is git tag `design-approved-v1`. The runtime copies
 | Schema | `migrations/baseline/schema.sql` (Alembic revision `0001_baseline`) |
 | Artifact models | `src/regintel/contracts/artifacts.py` |
 | Autonomy policy | `policy/autonomy_policy.yaml` |
-| Source specs | `specs/fcc/` |
+| Source specs | `specs/fcc/`, `specs/ofcom/` |
 | Smoke SQL | `tests/smoke_test.sql` |
 
 How the repo is built and how a session should act: `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/ENGINEERING.md`. FCC hosts and limits: `playbooks/sources/fcc.md`.
@@ -82,8 +82,9 @@ Tests are offline. Nothing is marked `live` in this slice; the marker is how a f
 onboard(target)
   policy/autonomy_policy.yaml  ->  workflow/gates.py     hard rules, then the pilot gate
   workflow/engine.py           ->  workflow_run / step / job (SKIP LOCKED) / backfill_checkpoint
-  specs/fcc/*.yaml             ->  one of the templates (no generated per-source code)
+  specs/<regulator>/*.yaml     ->  one of the templates (no generated per-source code)
        bulk_file               ULS pipe files, join-until-field-count
+       tabular_file            header-row CSV or zip; a named parser when the file is not a header row
        rest_paged              ECFS filings JSON, filter-echo, GET only
        document_harvest        every attachment: GET, then browser_download; native, OCR, vision
        custom_plugin           ICFS fixture + recorded-widget allow-list

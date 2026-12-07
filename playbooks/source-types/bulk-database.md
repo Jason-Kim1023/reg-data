@@ -1,6 +1,8 @@
 # Bulk database
 
-When to use it: the source publishes pipe-delimited or CSV files. ULS daily files are this type.
+When to use it: the source publishes pipe-delimited files whose columns are positions. ULS daily files are this type.
+
+A file whose first row is column names, or a notice that a spec parses into those rows, is `tabular_file`. See `tabular-file.md`.
 
 ## Inputs
 

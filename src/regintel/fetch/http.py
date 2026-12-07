@@ -30,6 +30,27 @@ class HttpStats:
     retries: int = 0
 
 
+def access_block(status: int, headers: dict | None, body: bytes) -> str | None:
+    """Return captcha or http_block when the ladder must stop.
+
+    A Cloudflare challenge page is captcha: the same stop as a CAPTCHA.
+    A bare 401 or 403 is http_block. A normal file returns None.
+    """
+    sample = body[:8000].decode("utf-8", "replace").lower()
+    lowered = {str(key).lower(): str(value).lower() for key, value in (headers or {}).items()}
+    challenge = (
+        "challenge" in lowered.get("cf-mitigated", "")
+        or "just a moment" in sample
+        or "challenges.cloudflare.com" in sample
+        or "cf-challenge" in sample
+    )
+    if challenge:
+        return "captcha"
+    if status in {401, 403} or status >= 400:
+        return "http_block"
+    return None
+
+
 def payload_byte_count(body: bytes, headers: dict | None = None) -> int:
     """Bytes actually received.
 

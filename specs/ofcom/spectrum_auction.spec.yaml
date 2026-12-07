@@ -1,0 +1,145 @@
+# Ofcom award of the 700 MHz and 3.6-3.8 GHz bands. Licences granted 27 April 2021.
+# The results that name the winner, the ranges, and the fee are the regulation 121 notice (PDF).
+# tabular_file reads that one file. parse.parser turns the notice text into one row per range.
+# The principal-stage and assignment-stage CSVs are bid files. This onboard does not GET them.
+# 2026-12-07: GET and headless Chrome from this cloud agent received a Cloudflare challenge.
+spec_format_version: "1.0"
+status: active
+source:
+  key: ofcom.spectrum_auction
+  name: "Ofcom spectrum auction results"
+  source_type: other
+  authority: Ofcom
+  authority_name: "Office of Communications"
+  homepage_url: "https://www.ofcom.org.uk/"
+  jurisdiction: GB
+  jurisdiction_name: "United Kingdom"
+  data_protection_regime: gdpr_like
+parameters:
+  auction:
+    description: "Completed award whose notice is listed below. Only 700mhz-2021 is wired."
+    required: true
+    pattern: "^700mhz-2021$"
+fixtures:
+  seed_values:
+    - {auction: "700mhz-2021"}
+  file: "ofcom/700mhz-2021/notice-reg-121.md"
+scope:
+  key: "ofcom.auction.{auction}"
+  description: "Winning bidders, frequency ranges, and the licence fee in Ofcom's regulation 121 notice for the 700 MHz and 3.6-3.8 GHz award (27 April 2021)."
+documentation:
+  - {title: "Award of 700 MHz and 3.6-3.8 GHz spectrum by auction", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards/700-mhz-and-3.6-3.8-ghz-auction", kind: help_page}
+  - {title: "Final auction results announced", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards/final-spectrum-auction-results", kind: notice}
+  - {title: "Notice under regulation 121", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352", kind: notice}
+  - {title: "Principal stage bid data (not loaded by this spec)", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059", kind: data_dictionary}
+  - {title: "Assignment stage bid data (not loaded by this spec)", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058", kind: data_dictionary}
+access:
+  kind: bulk_file
+  base_url: "https://www.ofcom.org.uk/"
+  is_official_feed: true
+  auth: none
+  allowed_methods: [GET, HEAD]
+  egress_allowlist: [www.ofcom.org.uk]
+  barrier_policy: stop_and_flag
+  robots: allow
+  observed_barriers:
+    - {host: www.ofcom.org.uk, status: 403, egress: other, observed_at: "2026-12-07T06:46:00Z", note: "Cloud agent GET of the regulation 121 PDF URL returned 403 with a Cloudflare challenge (Just a moment). Headless Chrome on the same network received the same page. Ladder stops. Not evaded."}
+    - {host: www.ofcom.org.uk, status: 200, egress: webfetch, observed_at: "2026-12-07T06:19:00Z", note: "The notice text and both bid CSVs were readable from this egress. robots.txt allows the award paths."}
+fetch:
+  template: tabular_file
+  mode: http
+  files:
+    - role: full
+      url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352"
+      archive: none
+  parse:
+    format: pdf
+    encoding: utf-8
+    parser: ofcom_auction
+  limits: {sample: 20, full: null}
+  politeness:
+    max_requests_per_min: 600
+    max_concurrency: 1
+    min_delay_ms: 0
+    cache_ttl_seconds: 86400
+    respect_robots: true
+    user_agent: "RegIntelBot/0.1 (+mailto:ops@example.invalid)"
+update:
+  style: full_snapshot
+  cadence: "completed award; the notice is the final publication of 27 April 2021"
+  upsert_key: [block_key]
+records:
+  - name: licence_block
+    grain: "one frequency range granted to one winner"
+    key: [block_key]
+    fields:
+      - {name: winner, path: winner, type: string, nullable: false, basis: observed}
+      - {name: licence_key, path: licence_key, type: string, nullable: false, basis: observed}
+      - {name: fee_gbp, path: fee_gbp, type: string, nullable: false, basis: observed, note: "Winner total in GBP. The same total is on every range that winner holds."}
+      - {name: granted_on, path: granted_on, type: date, format: "YYYY-MM-DD", basis: observed}
+      - {name: auction_id, path: auction_id, type: string, nullable: false, basis: observed}
+      - {name: block_key, path: block_key, type: string, nullable: false, basis: observed}
+      - {name: freq_low_hz, path: freq_low_hz, type: integer, nullable: false, basis: observed}
+      - {name: freq_high_hz, path: freq_high_hz, type: integer, nullable: false, basis: observed}
+      - {name: label, path: label, type: string, basis: observed}
+mapping:
+  ontology_version: "1.0.0"
+  natural_key: "{block_key}"
+  record_type: licence_block
+  entities:
+    - from: file
+      concept: Proceeding
+      identifiers:
+        - {param: auction, scheme: ofcom.auction}
+      rules:
+        title: "Ofcom 700 MHz and 3.6-3.8 GHz award"
+        status: "'closed'"
+    - from: file
+      concept: Event
+      rules:
+        event_kind: "'spectrum_auction'"
+        occurred_at: granted_on
+        description: "Ofcom award of the 700 MHz and 3.6-3.8 GHz bands"
+        auction_id: "{auction}"
+    - from: row
+      concept: Party
+      identifiers: [{column: winner, scheme: ofcom.licensee_name}]
+      rules: {display_name: winner, party_kind: "'organization'"}
+    - from: row
+      concept: Authorization
+      subtype: license
+      identifiers: [{column: licence_key, scheme: ofcom.auction_licence}]
+      rules:
+        status: "'active'"
+        source_status: "'granted'"
+        service: "'mobile'"
+        valid_from: granted_on
+        price_amount: fee_gbp
+        price_currency: "'GBP'"
+        price_scope: "'bidder'"
+        auction_id: "{auction}"
+    - from: row
+      concept: SpectrumAssignment
+      identifiers: [{column: block_key, scheme: ofcom.spectrum_block}]
+      rules:
+        freq_low_hz: freq_low_hz
+        freq_high_hz: freq_high_hz
+        label: label
+        valid_from: granted_on
+  relationships:
+    - {type: holds, from: Party, to: Authorization}
+    - {type: assigned_spectrum, from: Authorization, to: SpectrumAssignment}
+    - {type: resulted_in, from: Event, to: Authorization}
+provenance:
+  locator: {url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352", block_key: "{block_key}"}
+  timestamps: {source_published_at: "2021-04-27", legal_effective_at: "2021-04-27"}
+  document_capture: none
+pii:
+  default_tag: none
+  fields: []
+  jurisdiction_flag: GB
+uncertainties:
+  - {statement: "The licence fee is one total per winner. price_scope bidder means that total is repeated on each frequency range. FCC Auction 105 stores a per-licence net price and leaves price_scope empty.", basis: observed, confidence: 0.95}
+  - {statement: "The fixture is the text of the notice fetched on 2026-12-07, not the PDF bytes. A live GET that receives the PDF is read with the same parser after the page text is extracted.", basis: observed, confidence: 0.9}
+  - {statement: "CSV short names (EE, H3G, Telefonica, Vodafone) are not joined to the legal names in the notice. Parties are the legal names.", basis: observed, confidence: 0.9}
+  - {statement: "The principal-stage and assignment-stage CSVs are not this file. Assignment-stage 3.6 GHz amounts are the published token REDACTED. They are not the licence fee.", basis: observed, confidence: 0.99}

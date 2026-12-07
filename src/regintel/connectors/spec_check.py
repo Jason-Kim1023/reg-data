@@ -72,13 +72,19 @@ def _probe_fixture(spec: dict, settings: Settings) -> dict[str, Any]:
     fixtures = spec.get("fixtures") or {}
     page_rel = fixtures.get("page")
     payload = None
-    if page_rel:
-        path = settings.fixtures_dir / page_rel
-        if path.exists():
-            payload = json.loads(path.read_text(encoding="utf-8"))
     fields: list[str] = []
     reported = None
     patterns: list[str] = []
+    if page_rel and str(page_rel).endswith(".csv"):
+        path = settings.fixtures_dir / page_rel
+        if path.exists():
+            rows = _csv_rows(path.read_text(encoding="utf-8"))
+            fields = sorted(rows[0].keys()) if rows else []
+            reported = len(rows)
+    elif page_rel:
+        path = settings.fixtures_dir / page_rel
+        if path.exists():
+            payload = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(payload, dict):
         rows = _first_rows(payload)
         if rows:
@@ -93,6 +99,7 @@ def _probe_fixture(spec: dict, settings: Settings) -> dict[str, Any]:
         "reported_total": reported,
         "field_names": fields,
         "attachment_patterns": patterns,
+        "sample_file": page_rel,
         "mapping": sorted((spec.get("mapping") or {}).keys()) if isinstance(spec.get("mapping"), dict) else [],
     }
 
@@ -134,6 +141,13 @@ def _probe_live(spec: dict, settings: Settings) -> dict[str, Any]:
         "field_names": sorted(rows[0].keys()) if rows else [],
         "attachment_patterns": _url_patterns(payload),
     }
+
+
+def _csv_rows(text: str) -> list[dict]:
+    import csv
+    import io
+
+    return [dict(row) for row in csv.DictReader(io.StringIO(text))]
 
 
 def _filings_url(base: str, docket: str, api_key: str) -> tuple[str, str]:

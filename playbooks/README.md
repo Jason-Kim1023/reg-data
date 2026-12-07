@@ -17,6 +17,7 @@ Read `AGENTS.md` first, then the playbook for the task. A playbook names the `re
 | CAPTCHA, login, 403 | `steps/access-blocks.md` |
 | Drift and repair | `steps/repair-and-drift.md` |
 | FCC hosts and limits | `sources/fcc.md` |
+| Ofcom hosts and the 700 MHz award | `sources/ofcom.md` |
 | Dated lessons | `lessons-learned.md` |
 
 Commands must exist. `regintel tools --json` is the list.

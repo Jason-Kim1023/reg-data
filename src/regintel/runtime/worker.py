@@ -341,7 +341,7 @@ class Worker:
         elif template == "tabular_file":
             from regintel.ingest.tabular import ingest_tabular
 
-            ingest_tabular(
+            detail = ingest_tabular(
                 session,
                 self.settings,
                 platform,
@@ -350,19 +350,26 @@ class Worker:
                 limit=payload.get("limit"),
                 transport=self.transport,
             )
+            if detail.get("reason") in {"http_status", "captcha"}:
+                return Outcome(
+                    "park",
+                    reason=str(detail.get("reason") or "access_block"),
+                    policy_key="hard_rules.no_access_bypass",
+                    detail=detail,
+                )
         elif template == "bulk_file":
             from regintel.runtime.onboard import _continue_uls
 
             _continue_uls(
-                session,
-                self.settings,
-                platform,
-                spec,
-                job["run_id"],
-                platform.sources[spec["source"]["key"]],
-                None,
-                self.transport,
-            )
+                    session,
+                    self.settings,
+                    platform,
+                    spec,
+                    job["run_id"],
+                    platform.sources[spec["source"]["key"]],
+                    None,
+                    self.transport,
+                )
         else:
             raise RuntimeError(f"no records handler for {template}")
         self._enqueue(session, job["run_id"], "settle", "onboard", payload, priority=0)
