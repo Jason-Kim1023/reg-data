@@ -112,6 +112,27 @@ def test_same_applicant_without_an_frn_is_one_party(db, tmp_path):
     assert parties == 1
 
 
+def test_a_zip_named_as_text_is_unsupported_once(db, tmp_path):
+    apps = tmp_path / "apps"
+    files = tmp_path / "files"
+    apps.mkdir()
+    files.mkdir()
+    (apps / "1.json").write_text(json.dumps(_capture(_FILE, "Example Carrier")), encoding="utf-8")
+    (files / "narrative.txt").write_bytes(b"PK\x03\x04this is a zip, not text")
+    first = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert first["ok"] is True, first
+    row = db.execute(
+        text("SELECT status, gap_reason FROM workflow.harvest_item WHERE source_url = :url"),
+        {"url": _URL},
+    ).mappings().one()
+    assert row["status"] == "gap"
+    assert row["gap_reason"] == "unsupported_format"
+    second = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert second["gaps"] == 0
+    assert second["skipped"] >= 1
+    assert db.execute(text("SELECT count(*) FROM workflow.harvest_item WHERE gap_reason = 'unsupported_format'")).scalar_one() == 1
+
+
 def test_same_natural_key_is_not_inserted_twice(db, tmp_path):
     apps = tmp_path / "apps"
     files = tmp_path / "files"

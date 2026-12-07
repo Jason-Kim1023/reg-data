@@ -47,6 +47,9 @@ def test_docx_rtf_and_txt_carry_a_locator(tmp_path: Path):
     assert extract_office(txt).native_char_count > 0
     assert suffix_for("https://www.fcc.gov/ecfs/document/1/1.txt", b"plain") == ".txt"
     assert suffix_for("https://example.test/file.bin", b"\x00\x01\x02\xff") == ".bin"
+    assert suffix_for("https://example.test/scan.pdf", b"%PDF-1.7\n") == ".pdf"
+    assert suffix_for("https://example.test/scan.pdf", b"PK\x03\x04not-a-docx") == ".zip"
+    assert suffix_for("https://example.test/scan.pdf", b"\xd0\xcf\x11\xe0Standard Jet DB") == ".mdb"
     blob = tmp_path / "nope.bin"
     blob.write_bytes(b"\x00\x01\x02\xff")
     assert extract_office(blob) is None

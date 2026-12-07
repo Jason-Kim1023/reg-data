@@ -199,3 +199,24 @@ def test_incomplete_capture_is_not_stored_and_can_be_retried(db):
         profile=profile_from_spec(spec), persist=persist, limit=1,
     )
     assert second["applications"] == [number]
+
+
+def test_captcha_with_a_stored_record_leaves_the_run_waiting(db, monkeypatch):
+    from dataclasses import replace
+
+    from sqlalchemy import text
+
+    from regintel.runtime.onboard import onboard_target
+
+    settings = replace(load_settings(), live_http=True)
+    monkeypatch.setattr(
+        "regintel.runtime.icfs_ingest.ingest_icfs_live",
+        lambda *args, **kwargs: {"blocked": "captcha", "applications": ["SAT-LOA-20260101-00021"]},
+    )
+    result = onboard_target(db, "fcc.icfs:service=sat", settings=settings, confirm_sample_backfill=True)
+    assert result.status == "waiting_approval", result
+    assert result.detail["gate"] == "access_block"
+    assert result.detail["applications"] == ["SAT-LOA-20260101-00021"]
+    run = db.execute(text("SELECT status, state FROM workflow.workflow_run")).one()
+    assert run.status == "waiting"
+    assert run.state == "BLOCKED_NEEDS_HUMAN"

@@ -353,6 +353,11 @@ def onboard_target(
             return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
     hard = evaluate_hard_rules(policy, _ctx(spec))
     if hard is not None and hard.decision == "block":
+        if hard.policy_key == "hard_rules.no_access_bypass":
+            _hold_access_block(session, run_id, scope_key)
+            return OnboardResult(
+                target, "waiting_approval", str(run_id), 0, {"rule": hard.policy_key, "gate": "access_block"}
+            )
         set_run(session, run_id, state="BLOCKED_NEEDS_HUMAN", status="failed")
         return OnboardResult(target, "blocked", str(run_id), 0, {"rule": hard.policy_key})
 
@@ -474,6 +479,11 @@ def onboard_target(
             transport,
             limit=limit,
         )
+        if _access_stop(detail):
+            _hold_access_block(session, run_id, scope_key)
+            return OnboardResult(
+                target, "waiting_approval", str(run_id), 0, {**detail, "gate": "access_block"}
+            )
     else:
         raise KeyError(template)
 
@@ -487,6 +497,17 @@ def onboard_target(
     if settings.live_http:
         session.commit()
     return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
+
+
+_ACCESS_STOPS = frozenset(
+    {"captcha", "login", "login_required", "challenge", "403", "http_block", "http_status"}
+)
+
+
+def _access_stop(detail: dict) -> bool:
+    """A scripted captcha or block, including one that already stored some records."""
+    reason = str(detail.get("blocked") or detail.get("reason") or "")
+    return reason in _ACCESS_STOPS
 
 
 def _blocked_on_this_egress(session: Session, source_id: UUID, egress: str) -> bool:

@@ -327,7 +327,7 @@ class Worker:
             return self._ecfs_fixture(session, job, spec, platform, payload)
         if template == "custom_plugin" or spec["fetch"].get("mode") == "browser":
             recorded = recorded_from_fixture(self.settings)
-            ingest_icfs(
+            detail = ingest_icfs(
                 session,
                 self.settings,
                 platform,
@@ -338,6 +338,16 @@ class Worker:
                 self.transport,
                 limit=payload.get("limit"),
             )
+            from regintel.runtime.onboard import _access_stop
+
+            if isinstance(detail, dict) and _access_stop(detail):
+                set_run(session, job["run_id"], state="BLOCKED_NEEDS_HUMAN", status="waiting")
+                return Outcome(
+                    "park",
+                    reason=str(detail.get("blocked") or detail.get("reason") or "access_block"),
+                    policy_key="hard_rules.no_access_bypass",
+                    detail={**detail, "gate": "access_block"},
+                )
         elif template == "tabular_file":
             from regintel.ingest.tabular import ingest_tabular
 
