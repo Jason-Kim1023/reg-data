@@ -543,7 +543,7 @@ def _import_record_file(
     mapper = _load(layout["map"])
     parser = _load(layout["parser"]) if layout.get("parser") else None
     for item, raw in zip(parsed_rows, raw_rows, strict=True):
-        parsed = _parse_row(parser, item, layout, values)
+        parsed = _parse_row(parser, item, layout, values, spec)
         if not isinstance(parsed, dict):
             counts["gaps"] += 1
             _gap(session, scope_key, f"missing:{relative}", "unreadable_capture", None, pattern, dry_run)
@@ -584,9 +584,18 @@ def _rows(layout: dict, body: bytes) -> tuple[list, list[bytes]]:
     return [payload], [body]
 
 
-def _parse_row(parser, item, layout: dict, values: dict[str, str]):
+def _parse_row(parser, item, layout: dict, values: dict[str, str], spec: dict | None = None):
+    discover = None
+    if spec is not None:
+        from regintel.connectors.discover import discovery_rules
+
+        rules = discovery_rules(spec)
+        if rules.get("pattern"):
+            discover = rules
     if parser is None:
         parsed = item if isinstance(item, dict) else {"body": item}
+    elif discover is not None:
+        parsed = parser(item, "", discover=discover)
     elif isinstance(item, dict):
         parsed = parser(item, "")
     else:

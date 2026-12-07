@@ -165,7 +165,7 @@ def looks_like_js_shell(text: str) -> bool:
     return "servicenow" in lowered or "webpack" in lowered or "ng-app" in lowered or len(text) > 50_000
 
 
-def parse_icfs_record(text: str, url: str = "") -> dict:
+def parse_icfs_record(text: str, url: str = "", *, discover: dict | None = None) -> dict:
     """Parse a rendered page or a JSON capture of the portal's own responses.
 
     A capture is the page URL, the XHR bodies, the link list, and the exhibit
@@ -178,11 +178,11 @@ def parse_icfs_record(text: str, url: str = "") -> dict:
         except json.JSONDecodeError:
             payload = None
         if isinstance(payload, dict):
-            return parse_icfs_capture(payload, url)
-    return parse_icfs_page(text, url)
+            return parse_icfs_capture(payload, url, discover=discover)
+    return parse_icfs_page(text, url, discover=discover)
 
 
-def parse_icfs_capture(payload: dict, url: str = "") -> dict:
+def parse_icfs_capture(payload: dict, url: str = "", *, discover: dict | None = None) -> dict:
     """Read one JSON capture. Applicant, FRN, and exhibits stay inside the payload."""
     page_url = str(payload.get("url") or url or "")
     blob = json.dumps(payload)
@@ -194,6 +194,7 @@ def parse_icfs_capture(payload: dict, url: str = "") -> dict:
     for token in file_numbers_from_target(page_url):
         _append_number(numbers, token)
     _structured_file_numbers(payload, numbers)
+    _discover_into(numbers, discover, payload=payload, text="", url=page_url)
     frn = _applicant_frn(payload)
     calls: list[str] = []
     for label, href in _link_pairs(payload):
@@ -356,6 +357,28 @@ def _exhibit_values(payload: dict, blob: str) -> list[dict]:
     return found
 
 
+def _discover_into(
+    numbers: list[str],
+    discover: dict | None,
+    *,
+    payload,
+    text: str,
+    url: str,
+) -> None:
+    """Spec fields and table cells. The pattern has to match the whole value."""
+    if not discover or not discover.get("pattern"):
+        return
+    from regintel.connectors.discover import discover_ids, discover_in
+
+    fields = list(discover.get("fields") or [])
+    pattern = str(discover["pattern"])
+    for token in discover_ids(text, url, fields=fields, pattern=pattern):
+        _append_number(numbers, token)
+    if payload is not None:
+        for token in discover_in(payload, fields=fields, pattern=pattern):
+            _append_number(numbers, token)
+
+
 def _structured_file_numbers(payload: dict, numbers: list[str]) -> None:
     """file_number fields and hrefs. A file number typed in prose is not a field."""
 
@@ -379,9 +402,10 @@ def _structured_file_numbers(payload: dict, numbers: list[str]) -> None:
     walk(payload)
 
 
-def parse_icfs_page(text: str, url: str = "") -> dict:
+def parse_icfs_page(text: str, url: str = "", *, discover: dict | None = None) -> dict:
     blob = f"{url}\n{text}"
     numbers = file_numbers_from_page(text, url)
+    _discover_into(numbers, discover, payload=None, text=text, url=url)
     frns = FRN_RE.findall(blob)
     calls = [c for c in CALL_RE.findall(blob) if c.upper() != "NUMBER"]
     applicant = ""

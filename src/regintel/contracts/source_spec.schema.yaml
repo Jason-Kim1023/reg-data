@@ -173,6 +173,15 @@ properties:
         additionalProperties: false
         properties:
           strategy: {enum: [rendered_lists, follow_rendered_links]}
+          discover:
+            type: object
+            additionalProperties: false
+            required: [fields, pattern]
+            properties:
+              fields:
+                type: array
+                items: {type: string}
+              pattern: {type: string}
           gap:
             type: object
             additionalProperties: false
