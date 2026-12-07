@@ -100,6 +100,8 @@ def import_existing(
                 dry_run=dry_run,
             )
         counts.pop("_pending", None)
+        closed = 0 if dry_run else _close_stored_url_gaps(session, source_id, scope_key)
+        counts["gaps_closed"] = closed
         if not dry_run:
             audit(session, "connector:import", "import.completed", scope_key, counts)
         return {
@@ -320,6 +322,45 @@ def _fill(template: str, values: dict[str, Any]) -> str:
         return str(values[key])
 
     return _TOKEN.sub(repl, template)
+
+
+def _close_stored_url_gaps(session, source_id, scope_key: str) -> int:
+    """Close a missing_url gap once a stored file has the same filename.
+
+    The gap was recorded as ``missing:<relative path>`` before the URL was
+    known. The stored harvest row or document carries the URL. Matching the
+    filename closes the gap. The row stays; its status becomes stored.
+    """
+    result = exec_(
+        session,
+        """
+        UPDATE workflow.harvest_item AS gap
+           SET status = 'stored',
+               gap_reason = NULL,
+               raw_sha256 = COALESCE(gap.raw_sha256, stored.raw_sha256),
+               document_version_id = COALESCE(gap.document_version_id, stored.document_version_id),
+               observed_at = now()
+          FROM (
+                SELECT source_url, raw_sha256, document_version_id, expected_filename
+                  FROM workflow.harvest_item
+                 WHERE scope_key = :scope AND status = 'stored'
+                UNION ALL
+                SELECT v.source_url, v.raw_sha256, v.document_version_id, NULL
+                  FROM doc.document_version v
+                  JOIN doc.document d ON d.document_id = v.document_id
+                 WHERE d.source_id = :source
+               ) AS stored
+         WHERE gap.scope_key = :scope
+           AND gap.status = 'gap'
+           AND gap.gap_reason = 'missing_url'
+           AND regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', '')
+             = regexp_replace(COALESCE(stored.expected_filename, stored.source_url), '^.*/', '')
+           AND regexp_replace(regexp_replace(gap.source_url, '^missing:', ''), '^.*/', '') <> ''
+        """,
+        scope=scope_key,
+        source=source_id,
+    )
+    return int(result.rowcount or 0)
 
 
 def _gap(

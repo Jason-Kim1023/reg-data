@@ -159,6 +159,7 @@ def crawl_portal(
     profile: PortalProfile,
     persist: Callable,
     limit: int | None = None,
+    recapture: list[str] | None = None,
 ) -> dict:
     """Render the home list and each selected record. Skip records already stored."""
     from regintel.runtime.pipelines import _finish_ingest, _ingest_run, log_fetch, write_coverage
@@ -283,13 +284,18 @@ def crawl_portal(
     try:
         queue = list(kept)
         seen = set(queue)
+        forced = {number.strip() for number in (recapture or []) if number and number.strip()}
+        for number in forced:
+            if number not in seen:
+                seen.add(number)
+                queue.append(number)
         opened = 0
         while queue:
             number = queue.pop(0)
             if _not_found_recorded(session, source_id, profile.natural_key(number)):
                 skipped.append(number)
                 continue
-            if _already_stored(session, source_id, profile.natural_key(number)):
+            if number not in forced and _already_stored(session, source_id, profile.natural_key(number)):
                 skipped.append(number)
                 _expand_stored(session, source_id, profile, number, seen, queue)
                 continue
@@ -520,10 +526,10 @@ def _remember_not_found(session, store, source_id, ingest_id, natural_key: str, 
 
 
 def _already_stored(session: Session, source_id, natural_key: str) -> bool:
-    """A raw row is not done until something mapped it.
+    """A raw row is done only when its filing has an applicant.
 
-    Provenance is written when the parser's mapping ran. An imported capture
-    that never became a filing must be opened again, not skipped forever.
+    Provenance alone is not enough. An empty capture (no applicant) has to be
+    opened again. An imported row that never became a filing is not done either.
     """
     row = first(
         session,
@@ -532,7 +538,14 @@ def _already_stored(session: Session, source_id, natural_key: str) -> bool:
           FROM raw.source_record sr
          WHERE sr.source_id = :source AND sr.natural_key = :key
            AND EXISTS (
-                SELECT 1 FROM evidence.provenance p
+                SELECT 1
+                  FROM evidence.provenance p
+                  JOIN canonical.filing_v f
+                    ON f.provenance_id = p.provenance_id AND f.superseded_at IS NULL
+                  JOIN graph.relationship_v r
+                    ON r.from_entity_id = f.entity_id
+                   AND r.rel_type = 'applied_by'
+                   AND r.superseded_at IS NULL
                  WHERE p.source_record_id = sr.source_record_id
            )
          LIMIT 1

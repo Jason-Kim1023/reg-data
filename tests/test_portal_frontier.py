@@ -253,6 +253,45 @@ def test_a_missing_portal_number_is_not_opened_again(db):
     assert not any(number in url for url in opened)
 
 
+def test_an_empty_capture_is_opened_again_from_the_recapture_list(db):
+    settings, spec, platform, store, _source_id, run_id, _ingest_id = _prepare(db)
+    number = "SAT-LOA-20260101-00031"
+    phase = {"home": "link"}
+    opened: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        opened.append(url)
+        if "ibfs_home" in url:
+            if phase["home"] == "link":
+                body = f'<a href="?id=ibfs_application_summary&amp;number={number}">{number}</a>'
+            else:
+                body = "Home"
+            return FetchResponse(200, {"content-type": "text/html"}, body.encode(), url)
+        return FetchResponse(200, {"content-type": "text/html"}, b"<html>Related Filings</html>", url)
+
+    policy = icfs_fetch_policy(spec, (), True)
+    profile = profile_from_spec(spec)
+
+    def persist(ingest_id, parsed, raw):
+        return _persist_icfs(db, platform, spec, ingest_id, parsed, raw, store=store)
+
+    first = crawl_portal(
+        db, settings, platform, store, run_id, policy, transport,
+        profile=profile, persist=persist, limit=2,
+    )
+    assert first["applications"] == [number]
+    assert number not in first["skipped"]
+    phase["home"] = "plain"
+    opened.clear()
+    second = crawl_portal(
+        db, settings, platform, store, run_id, policy, transport,
+        profile=profile, persist=persist, limit=2, recapture=[number],
+    )
+    assert second["applications"] == [number]
+    assert any(number in url for url in opened)
+    assert number not in second["skipped"]
+
+
 def test_captcha_with_a_stored_record_leaves_the_run_waiting(db, monkeypatch):
     from dataclasses import replace
 

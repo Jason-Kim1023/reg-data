@@ -326,6 +326,11 @@ def build_parser() -> argparse.ArgumentParser:
     schema_review.add_argument("--dry-run", action="store_true")
     crawl_portal.add_argument("--spec", required=True, help="scope key or source:name=value")
     crawl_portal.add_argument("--limit", type=int, default=None)
+    crawl_portal.add_argument(
+        "--recapture",
+        default=None,
+        help="text file of record ids to open again, one per line, including empty captures",
+    )
     crawl_portal.add_argument("--dry-run", action="store_true")
 
     return parser
@@ -648,8 +653,22 @@ def main(argv: list[str] | None = None) -> int:
                     payload = {"ok": False, "reason": "live_http_disabled", "plan": payload}
                 print(json.dumps(payload, indent=2))
                 return 0 if payload.get("ok") else 1
+            recapture = None
+            if args.recapture:
+                from pathlib import Path
+
+                recapture = [
+                    line.strip()
+                    for line in Path(args.recapture).read_text(encoding="utf-8").splitlines()
+                    if line.strip() and not line.strip().startswith("#")
+                ]
             result = onboard_target(
-                session, args.spec, settings=settings, confirm_sample_backfill=True, limit=args.limit
+                session,
+                args.spec,
+                settings=settings,
+                confirm_sample_backfill=True,
+                limit=args.limit,
+                recapture=recapture,
             )
             payload = {"ok": result.status == "completed", "status": result.status, "detail": result.detail}
             print(json.dumps(payload, indent=2, default=str))
