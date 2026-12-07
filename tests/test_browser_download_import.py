@@ -132,6 +132,27 @@ def test_captcha_waits_and_a_saved_pdf_supersedes_the_gap(db, tmp_path):
     assert again.detail.get("resumed") is True
     assert calls["n"] == 1
 
+    from uuid import uuid4
+
+    other = uuid4()
+    db.execute(
+        text(
+            """
+            INSERT INTO registry.source (
+                source_id, source_key, authority_id, name, source_type, lifecycle_state
+            )
+            SELECT :id, 'example.other', authority_id, name, source_type, lifecycle_state
+              FROM registry.source
+             WHERE source_key = 'ofcom.spectrum_auction'
+            """
+        ),
+        {"id": other},
+    )
+    db.execute(
+        text("UPDATE workflow.workflow_run SET source_id = :source WHERE run_id = :run"),
+        {"source": other, "run": stopped.run_id},
+    )
+
     pdf = tmp_path / "notice-reg-121.pdf"
     _pdf(pdf, _NOTICE.read_text(encoding="utf-8"))
     loaded = import_existing(
@@ -144,6 +165,13 @@ def test_captcha_waits_and_a_saved_pdf_supersedes_the_gap(db, tmp_path):
     )
     assert loaded["ok"] is True, loaded
     assert loaded["records"] == 10
+    assert loaded["blocked_runs_closed"] == 1
+    closed_run = db.execute(
+        text("SELECT status, state FROM workflow.workflow_run WHERE run_id = :id"),
+        {"id": stopped.run_id},
+    ).one()
+    assert closed_run.status == "completed"
+    assert closed_run.state == "COMPLETED"
     assert loaded["egress"] == "box"
     assert loaded["obtained_via"] == "browser_download"
     assert loaded["sha256"]
@@ -227,6 +255,46 @@ def test_auction_zip_uses_the_same_import(db):
     )
     assert second["records"] == 0
     assert second["skipped"] == 3
+    currencies = db.execute(
+        text(
+            """
+            SELECT attrs->>'price_currency'
+              FROM canonical.authorization_v
+             WHERE superseded_at IS NULL
+            """
+        )
+    ).scalars().all()
+    assert currencies == ["USD", "USD", "USD"]
+    db.execute(
+        text(
+            """
+            UPDATE canonical.authorization_v
+               SET attrs = attrs - 'price_currency'
+             WHERE superseded_at IS NULL
+            """
+        )
+    )
+    again = import_existing(
+        db,
+        _AUCTION,
+        settings=settings,
+        file=str(_ZIP),
+        source_url=_AUCTION_URL,
+        obtained_via="browser_download",
+    )
+    assert again["ok"] is True
+    assert again["currency_filled"] == 3
+    restored = db.execute(
+        text(
+            """
+            SELECT count(*)
+              FROM canonical.authorization_v
+             WHERE superseded_at IS NULL
+               AND attrs->>'price_currency' = 'USD'
+            """
+        )
+    ).scalar_one()
+    assert restored == 3
 
 
 def test_probe_records_the_live_get(db, monkeypatch):
@@ -263,3 +331,39 @@ def test_probe_records_the_live_get(db, monkeypatch):
     assert row.egress == "vm"
     assert row.obtained_via == "http"
     assert row.http_status == 403
+
+
+def test_probe_records_a_successful_get(db, monkeypatch):
+    spec = find_spec(_AUCTION)
+    body = b"auction_id,license\n105,AAA\n"
+
+    def fake(_spec, _transport):
+        return {
+            "ok": True,
+            "rows": [{"auction_id": "105", "license": "AAA"}],
+            "reported": 1,
+            "body": body,
+            "url": _AUCTION_URL,
+            "http_status": 200,
+            "content_type": "text/csv",
+        }
+
+    monkeypatch.setattr("regintel.ingest.tabular._load_live", fake)
+    result = probe_table(spec, replace(load_settings(), egress="vm", live_http=True), live=True, session=db)
+    assert result["ok"] is True
+    assert result["live"] is True
+    row = db.execute(
+        text(
+            """
+            SELECT outcome, egress, obtained_via, http_status, note
+              FROM registry.access_observation
+             WHERE url = :url
+            """
+        ),
+        {"url": _AUCTION_URL},
+    ).one()
+    assert row.outcome == "ok"
+    assert row.egress == "vm"
+    assert row.obtained_via == "http"
+    assert row.http_status == 200
+    assert row.note == "ok"

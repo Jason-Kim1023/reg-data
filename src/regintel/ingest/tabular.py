@@ -407,6 +407,7 @@ def ingest_tabular(
             "created": created_n,
         },
     )
+    filled = fill_declared_price_currency(session, spec, source_id)
     return {
         "ok": True,
         "records": walked,
@@ -414,6 +415,7 @@ def ingest_tabular(
         "skipped": skipped_n,
         "reported": loaded["reported"],
         "attachments_planned": planned,
+        "currency_filled": filled,
         "capped": cap is not None and walked < int(loaded["reported"]),
     }
 
@@ -958,6 +960,46 @@ def _supersede_record_facts(session: Session, record_id: int) -> None:
             f"UPDATE {table} SET superseded_at = now() WHERE version_id = :id AND superseded_at IS NULL",
             id=fact["fact_version_id"],
         )
+
+
+def declared_price_currency(spec: dict) -> str | None:
+    """The quoted price_currency on an Authorization rule, when the spec sets one."""
+    mapping = spec.get("mapping") or {}
+    entities = mapping.get("entities") if isinstance(mapping, dict) else None
+    for entity in entities or []:
+        if str(entity.get("concept")) != "Authorization":
+            continue
+        raw = str((entity.get("rules") or {}).get("price_currency") or "")
+        if len(raw) >= 2 and raw[0] == "'" and raw[-1] == "'" and "{" not in raw:
+            return raw[1:-1]
+    return None
+
+
+def fill_declared_price_currency(session: Session, spec: dict, source_id: UUID) -> int:
+    """Set the spec's currency on this source's current authorizations that have none.
+
+    A later import of the same file skips unchanged rows. This still fills the
+    currency the spec now declares, without rewriting the other attributes.
+    """
+    currency = declared_price_currency(spec)
+    if not currency:
+        return 0
+    result = exec_(
+        session,
+        """
+        UPDATE canonical.authorization_v
+           SET attrs = COALESCE(attrs, '{}'::jsonb)
+                       || jsonb_build_object('price_currency', CAST(:currency AS text))
+         WHERE superseded_at IS NULL
+           AND COALESCE(attrs->>'price_currency', '') = ''
+           AND provenance_id IN (
+                SELECT provenance_id FROM evidence.provenance WHERE source_id = :source
+           )
+        """,
+        currency=currency,
+        source=source_id,
+    )
+    return int(result.rowcount or 0)
 
 
 def _parser_name(spec: dict) -> str:

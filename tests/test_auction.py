@@ -52,6 +52,16 @@ def test_auction_105_onboards_through_the_generic_path(db):
         )
     ).scalars().all()
     assert prices == ["11000", "17000", "17000"]
+    currencies = db.execute(
+        text(
+            """
+            SELECT attrs->>'price_currency'
+              FROM canonical.authorization_v
+             WHERE superseded_at IS NULL
+            """
+        )
+    ).scalars().all()
+    assert currencies == ["USD", "USD", "USD"]
     assert db.execute(text("SELECT count(*) FROM graph.relationship_v WHERE rel_type = 'holds'")).scalar_one() == 3
     assert db.execute(text("SELECT count(*) FROM canonical.spectrum_assignment_v")).scalar_one() == 3
     frns = db.execute(

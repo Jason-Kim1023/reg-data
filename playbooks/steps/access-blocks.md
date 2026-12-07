@@ -24,7 +24,7 @@ regintel import '<target>' \
   --obtained-via browser_download
 ```
 
-`<target>` is any `tabular_file` spec (`source:name=value`). The file is parsed and mapped by that spec, then stored. Provenance `capture` and `registry.access_observation` record the original URL, the sha256, `obtained_via=browser_download`, and `REGINTEL_EGRESS`. The observation outcome is `ok`. A second run with the same sha and natural keys inserts nothing. The coverage gap for that URL is marked superseded.
+`<target>` is any `tabular_file` spec (`source:name=value`). The file is parsed and mapped by that spec, then stored. Provenance `capture` and `registry.access_observation` record the original URL, the sha256, `obtained_via=browser_download`, and `REGINTEL_EGRESS`. The observation outcome is `ok`. A second run with the same sha and natural keys inserts nothing. The coverage gap for that URL is marked superseded. Every waiting `BLOCKED_NEEDS_HUMAN` onboard for that scope is completed, including one recorded on an older source row. `blocked_runs_closed` is that count. Re-run the same import to close a run the first import left waiting.
 
 Set `REGINTEL_EGRESS` to the network the browser was on (`box` on the test box, `vm` on the production VM) before the command.
 

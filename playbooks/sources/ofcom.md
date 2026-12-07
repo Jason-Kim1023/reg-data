@@ -42,6 +42,8 @@ regintel import 'ofcom.spectrum_auction:auction=700mhz-2021' \
 
 A live onboard that can GET the PDF does the same rewrite. Set `REGINTEL_EGRESS` to the network the file was read on.
 
+The same command completes every waiting `BLOCKED_NEEDS_HUMAN` onboard for `ofcom.auction.700mhz-2021`, including a run the first import did not attach to. `blocked_runs_closed` is that count. Run it again when an older blocked run is still open. The records stay as they are (`records` 0 when the notice is already stored).
+
 ## Access, checked 2026-12-07
 
 The award page states no rate limit. The client copies the ULS politeness: 600 per minute, no minimum delay. The tabular GET does not set a user agent. The playbook for this template says not to.
