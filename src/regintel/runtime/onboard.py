@@ -313,25 +313,24 @@ def onboard_target(
         return OnboardResult(
             target, "parked", str(run_id), fetch_count(session, source_id), {"resumed": "parked"}
         )
-    if existing and existing["status"] == "failed" and existing["state"] == "BLOCKED_NEEDS_HUMAN":
-        # A challenge on one network does not stick the scope. The next run is a new row.
-        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + uuid4().hex[:8]
-        request_id = create_request(
-            session,
-            target_ref=f"{source_key}/{scope_key}",
-            idempotency_key=f"onboard:{scope_key}:{settings.history_mode}:retry:{stamp}",
-            history_mode=settings.history_mode
-            if settings.history_mode in {"sample", "full_history", "reachable_plus_gap_report"}
-            else "sample",
-            requested_by=settings.operator,
-        )
-        run_id = create_run(
-            session,
-            request_id=request_id,
-            source_id=source_id,
-            scope_key=scope_key,
-            idempotency_key=f"run:{scope_key}:{settings.history_mode}:retry:{stamp}",
-        )
+    if (
+        existing
+        and existing["state"] == "BLOCKED_NEEDS_HUMAN"
+        and existing["status"] in {"failed", "waiting"}
+    ):
+        # The same network stays on the access gate. A different egress may try again.
+        if _blocked_on_this_egress(session, source_id, settings.egress):
+            _hold_access_block(session, run_id, scope_key)
+            return OnboardResult(
+                target,
+                "waiting_approval",
+                str(run_id),
+                0,
+                {"gate": "access_block", "resumed": True},
+            )
+        # One live onboard per scope. A different egress continues this run
+        # instead of inserting a second waiting row.
+        set_run(session, run_id, state="BACKFILLING", status="running")
         existing = None
     if (
         existing
@@ -456,12 +455,12 @@ def onboard_target(
     elif template == "tabular_file":
         from regintel.ingest.tabular import ingest_tabular
 
-        detail = ingest_tabular(
-            session, settings, platform, spec, run_id, limit=limit, transport=transport
-        )
+        detail = ingest_tabular(session, settings, platform, spec, run_id, limit=limit, transport=transport)
         if detail.get("reason") in {"http_status", "captcha"}:
-            set_run(session, run_id, state="BLOCKED_NEEDS_HUMAN", status="failed")
-            return OnboardResult(target, "blocked", str(run_id), 0, detail)
+            _hold_access_block(session, run_id, scope_key)
+            return OnboardResult(
+                target, "waiting_approval", str(run_id), 0, {**detail, "gate": "access_block"}
+            )
     elif template == "custom_plugin" or spec["fetch"].get("mode") == "browser":
         recorded = recorded_from_fixture(settings)
         detail = ingest_icfs(
@@ -478,6 +477,7 @@ def onboard_target(
     else:
         raise KeyError(template)
 
+    _release_access_block(session, run_id)
     set_run(session, run_id, state="COMPLETED", status="completed")
     exec_(
         session,
@@ -487,6 +487,64 @@ def onboard_target(
     if settings.live_http:
         session.commit()
     return OnboardResult(target, "completed", str(run_id), fetch_count(session, source_id), detail)
+
+
+def _blocked_on_this_egress(session: Session, source_id: UUID, egress: str) -> bool:
+    """True when the latest block for this source was observed on this egress."""
+    row = first(
+        session,
+        """
+        SELECT egress FROM registry.access_observation
+         WHERE source_id = :source AND outcome IN ('captcha', 'http_block')
+         ORDER BY observed_at DESC
+         LIMIT 1
+        """,
+        source=source_id,
+    )
+    if row is None:
+        return True
+    return str(row["egress"]) == egress
+
+
+def _hold_access_block(session: Session, run_id: UUID, scope_key: str) -> None:
+    """Leave the run waiting on gate:access_block. The next step is import, not another client."""
+    _advance_gate(
+        session,
+        run_id,
+        "gate:access_block",
+        scope_key=scope_key,
+        should_pass=False,
+        policy_key="hard_rules.no_access_bypass",
+        decider="policy:block",
+        comment="Scripted fetch stopped. Load a browser-saved file with regintel import --file.",
+    )
+    set_run(session, run_id, state="BLOCKED_NEEDS_HUMAN", status="waiting")
+
+
+def _release_access_block(session: Session, run_id: UUID) -> None:
+    """Close a waiting access gate once this run has loaded the file."""
+    exec_(
+        session,
+        """
+        UPDATE workflow.workflow_step
+           SET status = 'succeeded', decision = 'auto', finished_at = now()
+         WHERE run_id = :run AND step_name = 'gate:access_block' AND status = 'waiting_approval'
+        """,
+        run=run_id,
+    )
+    exec_(
+        session,
+        """
+        UPDATE workflow.job j
+           SET status = 'succeeded', finished_at = now()
+          FROM workflow.workflow_step s
+         WHERE s.step_id = j.step_id
+           AND s.run_id = :run
+           AND s.step_name = 'gate:access_block'
+           AND j.status = 'waiting'
+        """,
+        run=run_id,
+    )
 
 
 def _continue_uls(

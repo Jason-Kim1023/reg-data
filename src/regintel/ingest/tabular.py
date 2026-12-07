@@ -8,12 +8,14 @@ is a zip; an HTML page at the file URL is a gap, not a table.
 from __future__ import annotations
 
 import csv
+import hashlib
 import importlib
 import io
 import json
 import re
 import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -21,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from regintel.config import Settings
 from regintel.connectors.targets import substitute
-from regintel.db import exec_, first
+from regintel.db import all_, exec_, first
 from regintel.fetch.http import FetchResponse
 from regintel.fetch.ledger import plan_item
 from regintel.fetch.store import store_for
@@ -173,6 +175,58 @@ def table_from_bytes(body: bytes, spec: dict, *, content_type: str = "") -> dict
     }
 
 
+def ingest_obtained_file(
+    session: Session,
+    settings: Settings,
+    platform: PlatformIds,
+    spec: dict,
+    run_id: UUID,
+    path: str,
+    source_url: str,
+    obtained_via: str,
+) -> dict:
+    """Load a file a person already saved, through this spec's parser and mapping.
+
+    The original URL is the locator. The bytes are stored under their sha256.
+    A second call with the same sha and natural keys inserts nothing.
+    """
+    if spec.get("fetch", {}).get("template") != "tabular_file":
+        return {"ok": False, "reason": "obtained file import is for tabular_file specs", "records": 0}
+    if obtained_via != "browser_download":
+        return {"ok": False, "reason": "obtained_via must be browser_download", "records": 0}
+    if not str(source_url).startswith("http"):
+        return {"ok": False, "reason": "source_url must be the original http(s) URL", "records": 0}
+    file_path = Path(path)
+    if not file_path.is_file():
+        return {"ok": False, "reason": "missing_file", "records": 0, "path": str(file_path)}
+    body = file_path.read_bytes()
+    if not body:
+        return {"ok": False, "reason": "empty_file", "records": 0, "path": str(file_path)}
+    parsed = table_from_bytes(body, spec)
+    if not parsed.get("ok"):
+        return {
+            "ok": False,
+            "reason": parsed.get("reason") or "parse_error",
+            "detail": parsed.get("detail"),
+            "records": 0,
+            "reported": 0,
+        }
+    sha = hashlib.sha256(body).hexdigest()
+    egress = settings.egress if settings.egress in _EGRESS else "other"
+    parsed["body"] = body
+    parsed["url"] = source_url
+    parsed["http_status"] = None
+    parsed["sha256"] = sha
+    parsed["content_type"] = parsed.get("content_type") or _header_type({}, body)
+    capture = {"url": source_url, "sha256": sha, "obtained_via": obtained_via, "egress": egress}
+    detail = ingest_tabular(session, settings, platform, spec, run_id, prepared=parsed, capture=capture)
+    detail["sha256"] = sha
+    detail["obtained_via"] = obtained_via
+    detail["egress"] = egress
+    detail["url"] = source_url
+    return detail
+
+
 def ingest_tabular(
     session: Session,
     settings: Settings,
@@ -182,13 +236,15 @@ def ingest_tabular(
     *,
     limit: int | None = None,
     transport=None,
+    prepared: dict | None = None,
+    capture: dict | None = None,
 ) -> dict:
     """Store the spec's table and map each row onto the shared concepts."""
     source_key = spec["source"]["key"]
     scope_key = spec["scope"]["key"]
     source_id = platform.sources[source_key]
     params = {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
-    loaded = load_table(spec, settings, transport=transport)
+    loaded = prepared if prepared is not None else load_table(spec, settings, transport=transport)
     version_id = platform.versions[scope_key]
     ingest_id = _ingest_run(session, version_id, run_id)
     gaps: list[dict] = []
@@ -205,23 +261,37 @@ def ingest_tabular(
         )
         _record_run(session, settings, run_id, source_id, scope_key, loaded, 0, gaps)
         _finish_ingest(session, ingest_id, {"records": 0, "reason": loaded.get("reason")})
-        return {"ok": False, "records": 0, "reported": 0, "reason": loaded.get("reason"), "gaps": gaps}
+        return {
+            "ok": False,
+            "records": 0,
+            "created": 0,
+            "skipped": 0,
+            "reported": 0,
+            "reason": loaded.get("reason"),
+            "url": loaded.get("url"),
+            "http_status": loaded.get("http_status"),
+            "content_type": loaded.get("content_type"),
+            "gaps": gaps,
+        }
 
     body = loaded["body"]
     digest, uri = store_for(settings).put(body, loaded.get("content_type") or "text/csv")
     ensure_raw_object(session, digest, uri, len(body), loaded.get("content_type") or "text/csv")
-    log_fetch(
-        session,
-        source_id=source_id,
-        url=loaded["url"],
-        method="GET",
-        fetch_mode="http",
-        fetched_at=datetime.now(UTC),
-        sha=digest,
-        from_cache=not settings.live_http,
-        http_status=int(loaded.get("http_status") or 200),
-        byte_size=len(body),
-    )
+    if capture is not None:
+        capture = {**capture, "sha256": digest}
+    else:
+        log_fetch(
+            session,
+            source_id=source_id,
+            url=loaded["url"],
+            method="GET",
+            fetch_mode="http",
+            fetched_at=datetime.now(UTC),
+            sha=digest,
+            from_cache=not settings.live_http,
+            http_status=int(loaded.get("http_status") or 200),
+            byte_size=len(body),
+        )
     cap = _cap(spec, settings, limit)
     mapping = spec.get("mapping") or {}
     natural = mapping.get("natural_key") or "{row}"
@@ -229,6 +299,8 @@ def ingest_tabular(
     home = _home_authority(session, source_id)
     file_ids: dict[str, UUID] = {}
     walked = 0
+    created_n = 0
+    skipped_n = 0
     planned = 0
     for index, row in enumerate(loaded["rows"]):
         if cap is not None and walked >= cap:
@@ -236,18 +308,29 @@ def ingest_tabular(
         walked += 1
         raw = json.dumps(row, sort_keys=True, ensure_ascii=False)
         key = _fill(str(natural), row, params) or f"row:{index + 1}"
+        locator = {"url": loaded["url"], "row": index + 1, "member": loaded.get("member")}
+        if capture:
+            locator.update(
+                {
+                    "sha256": capture["sha256"],
+                    "obtained_via": capture["obtained_via"],
+                    "egress": capture["egress"],
+                }
+            )
         record_id, created = insert_source_record_ex(
             session,
             source_id=source_id,
             ingest_run_id=ingest_id,
             raw_sha=digest,
-            locator={"url": loaded["url"], "row": index + 1, "member": loaded.get("member")},
+            locator=locator,
             record_type=record_type,
             natural_key=key,
             raw=raw,
         )
         if not created:
+            skipped_n += 1
             continue
+        created_n += 1
         provenance_id = insert_provenance(
             session,
             source_id=source_id,
@@ -255,6 +338,7 @@ def ingest_tabular(
             method="template_tabular",
             source_identifier=key,
             integration_version_id=version_id,
+            capture=capture,
         )
         row_ids = _write_entities(
             session,
@@ -280,14 +364,38 @@ def ingest_tabular(
         gaps,
         capped=cap is not None and walked < loaded["reported"],
     )
+    if capture is not None:
+        _observe(
+            session,
+            source_id,
+            str(capture["egress"]),
+            {**loaded, "ok": True},
+            obtained_via=str(capture["obtained_via"]),
+            sha=str(capture["sha256"]),
+        )
+        _supersede_gaps(
+            session,
+            source_id,
+            scope_key,
+            str(capture["url"]),
+            str(capture["sha256"]),
+            str(capture["obtained_via"]),
+        )
     _finish_ingest(
         session,
         ingest_id,
-        {"records": walked, "reported": loaded["reported"], "attachments_planned": planned},
+        {
+            "records": walked,
+            "reported": loaded["reported"],
+            "attachments_planned": planned,
+            "created": created_n,
+        },
     )
     return {
         "ok": True,
         "records": walked,
+        "created": created_n,
+        "skipped": skipped_n,
         "reported": loaded["reported"],
         "attachments_planned": planned,
         "capped": cap is not None and walked < int(loaded["reported"]),
@@ -329,6 +437,7 @@ def _load_live(spec: dict, transport) -> dict:
         return {"ok": False, "rows": [], "reason": "missing_file_url", "reported": 0, "body": b"", "url": ""}
     url = str(files[0]["url"])
     response = _get(url, transport)
+    media = _header_type(response.headers, response.body or b"")
     if response.status == 429:
         return {
             "ok": False,
@@ -338,6 +447,7 @@ def _load_live(spec: dict, transport) -> dict:
             "body": response.body or b"",
             "url": url,
             "http_status": 429,
+            "content_type": media,
             "retry_after": (response.headers or {}).get("Retry-After")
             or (response.headers or {}).get("retry-after"),
         }
@@ -353,13 +463,8 @@ def _load_live(spec: dict, transport) -> dict:
             "body": response.body or b"",
             "url": url,
             "http_status": response.status,
+            "content_type": media,
         }
-    media = ""
-    headers = response.headers or {}
-    for key, value in headers.items():
-        if str(key).lower() == "content-type":
-            media = str(value)
-            break
     parsed = table_from_bytes(response.body or b"", spec, content_type=media)
     parsed["body"] = response.body or b""
     parsed["url"] = url
@@ -806,26 +911,67 @@ def _home_authority(session: Session, source_id: UUID) -> dict:
     return dict(row)
 
 
-def _observe(session: Session, source_id: UUID, egress: str, loaded: dict) -> None:
+def _observe(
+    session: Session,
+    source_id: UUID,
+    egress: str,
+    loaded: dict,
+    *,
+    obtained_via: str | None = None,
+    sha: str | None = None,
+) -> None:
     url = str(loaded.get("url") or "")
-    reason = str(loaded.get("reason") or "")
-    outcome = "captcha" if reason == "captcha" else "http_block"
+    outcome = _outcome_of(loaded)
+    via = obtained_via or ("http" if outcome != "ok" else None)
+    digest = sha or loaded.get("sha256")
+    if not digest and loaded.get("body"):
+        digest = hashlib.sha256(loaded["body"]).hexdigest()
+    network = egress if egress in _EGRESS else "other"
+    existing = first(
+        session,
+        """
+        SELECT access_observation_id
+          FROM registry.access_observation
+         WHERE source_id = :source AND url = :url AND outcome = :outcome AND egress = :egress
+           AND obtained_via IS NOT DISTINCT FROM :via
+           AND content_sha256 IS NOT DISTINCT FROM :sha
+         LIMIT 1
+        """,
+        source=source_id,
+        url=url,
+        outcome=outcome,
+        egress=network,
+        via=via,
+        sha=digest,
+    )
+    if existing:
+        return
+    if outcome == "ok" and via == "browser_download":
+        note = "ok via browser"
+    elif outcome == "captcha":
+        note = "Cloudflare challenge"
+    elif outcome == "ok":
+        note = "ok"
+    else:
+        note = f"HTTP {loaded.get('http_status')}"
     exec_(
         session,
         """
         INSERT INTO registry.access_observation (
-            source_id, host, url, egress, http_status, outcome, note
+            source_id, host, url, egress, http_status, outcome, note, obtained_via, content_sha256
         ) VALUES (
-            :source, :host, :url, :egress, :status, :outcome, :note
+            :source, :host, :url, :egress, :status, :outcome, :note, :via, :sha
         )
         """,
         source=source_id,
         host=_host(url),
         url=url,
-        egress=egress if egress in _EGRESS else "other",
+        egress=network,
         status=loaded.get("http_status"),
         outcome=outcome,
-        note="Cloudflare challenge" if outcome == "captcha" else f"HTTP {loaded.get('http_status')}",
+        note=note,
+        via=via,
+        sha=digest,
     )
 
 
@@ -892,10 +1038,101 @@ def _params_on(spec: dict) -> dict[str, str]:
     return {str(key): str(value) for key, value in (spec.get("_params") or {}).items()}
 
 
-def probe_table(spec: dict, settings: Settings, *, live: bool) -> dict:
-    """One sample of a tabular spec: fixture rows, or one GET of the declared file."""
+def _header_type(headers, body: bytes = b"") -> str:
+    for key, value in (headers or {}).items():
+        if str(key).lower() == "content-type":
+            return str(value)
+    if body.startswith(b"%PDF"):
+        return "application/pdf"
+    if body[:2] == b"PK":
+        return "application/zip"
+    if body and (_looks_like_html(body) or _challenge(body)):
+        return "text/html"
+    return ""
+
+
+def _outcome_of(loaded: dict) -> str:
+    if loaded.get("ok"):
+        return "ok"
+    reason = str(loaded.get("reason") or "")
+    if reason == "captcha":
+        return "captcha"
+    if reason == "rate_limited":
+        return "rate_limited"
+    return "http_block"
+
+
+def _supersede_gaps(session, source_id: UUID, scope_key: str, url: str, sha: str, obtained_via: str) -> None:
+    """Mark an earlier captcha or HTTP gap for this URL as superseded by the file."""
+    rows = all_(
+        session,
+        """
+        SELECT coverage_report_id, gaps
+          FROM quality.coverage_report
+         WHERE source_id = :source AND scope_key = :scope
+        """,
+        source=source_id,
+        scope=scope_key,
+    )
+    stamp = datetime.now(UTC).isoformat()
+    for row in rows:
+        gaps = row["gaps"]
+        if isinstance(gaps, str):
+            gaps = json.loads(gaps)
+        if not isinstance(gaps, list):
+            continue
+        changed = False
+        for gap in gaps:
+            if not isinstance(gap, dict) or gap.get("superseded_at"):
+                continue
+            target = str(gap.get("what") or gap.get("url") or "")
+            why = str(gap.get("why") or gap.get("reason") or "")
+            if target == url and why in {"captcha", "http_status", "http_block"}:
+                gap["superseded_at"] = stamp
+                gap["superseded_by"] = sha
+                gap["obtained_via"] = obtained_via
+                changed = True
+        if changed:
+            exec_(
+                session,
+                """
+                UPDATE quality.coverage_report
+                   SET gaps = CAST(:gaps AS jsonb)
+                 WHERE coverage_report_id = :id
+                """,
+                id=row["coverage_report_id"],
+                gaps=json.dumps(gaps),
+            )
+
+
+def _record_probe_observation(spec: dict, settings: Settings, loaded: dict, session: Session | None) -> None:
+    def write(db: Session) -> None:
+        from regintel.connectors.spec_loader import load_specs
+        from regintel.runtime.platform import ensure_scope, seed_platform
+
+        platform = ensure_scope(db, seed_platform(db, load_specs(settings.specs_dir)), spec)
+        source_id = platform.sources[spec["source"]["key"]]
+        _observe(db, source_id, settings.egress, loaded, obtained_via="http")
+
+    if session is not None:
+        write(session)
+        return
+    from regintel.db import session_scope, settings_engine
+
+    with session_scope(settings_engine(settings)) as db:
+        write(db)
+
+
+def probe_table(spec: dict, settings: Settings, *, live: bool, session: Session | None = None) -> dict:
+    """One sample of a tabular spec: fixture rows, or one GET of the declared file.
+
+    A live GET writes registry.access_observation for that egress, including a
+    challenge or an HTTP block.
+    """
+    bound = substitute(spec, _params_on(spec))
     if live:
-        loaded = _load_live(substitute(spec, _params_on(spec)), None)
+        loaded = _load_live(bound, None)
+        _record_probe_observation(bound, settings, loaded, session)
     else:
         loaded = _load_fixture(spec, settings)
     fields: list[str] = []

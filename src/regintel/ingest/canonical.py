@@ -64,16 +64,24 @@ def insert_provenance(
     source_identifier: str,
     integration_version_id: UUID | None = None,
     confidence: float = 1.0,
+    capture: dict | None = None,
 ) -> UUID:
+    """Record how a row was read.
+
+    capture holds the file facts when the bytes were not fetched by this process:
+    url, sha256, obtained_via, and egress. An empty object is a normal fetch.
+    """
     pid = uuid4()
     exec_(
         session,
         """
         INSERT INTO evidence.provenance (
             provenance_id, source_id, source_record_id, integration_version_id,
-            extraction_method, source_identifier, extracted_at, confidence, validation_status
+            extraction_method, source_identifier, extracted_at, confidence, validation_status,
+            capture
         ) VALUES (
-            :id, :source, :record, :integration, :method, :ident, now(), :confidence, 'validated'
+            :id, :source, :record, :integration, :method, :ident, now(), :confidence, 'validated',
+            CAST(:capture AS jsonb)
         )
         """,
         id=pid,
@@ -83,6 +91,7 @@ def insert_provenance(
         method=method,
         ident=source_identifier,
         confidence=confidence,
+        capture=json.dumps(capture or {}),
     )
     return pid
 

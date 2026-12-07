@@ -1,0 +1,18 @@
+title: Provenance capture for a browser-saved file
+target: evidence.provenance.capture
+kind: column
+change_size: small
+why: >
+  A tabular file saved outside this process still uses the spec parser and
+  mapping. The original URL, sha256, obtained_via, and egress have to stay
+  on the provenance row. access_observation gains the same obtained_via and
+  sha so an ok browser save and a captcha GET are both observations.
+  No new concept. Party, Authorization, and SpectrumAssignment stay as they are.
+alternatives:
+  - New table evidence.obtained_file (duplicates provenance and the object store)
+  - Put the URL only in the coverage gap (loses it once the gap is superseded)
+  - Add outcome ok_via_browser (the outcome enum already has ok; the note and obtained_via say how)
+columns:
+  - capture
+  - obtained_via
+  - content_sha256

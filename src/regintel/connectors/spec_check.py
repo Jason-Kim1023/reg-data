@@ -56,11 +56,11 @@ def _unbound_for_target(target: str) -> dict[str, Any]:
     raise KeyError(f"no spec for {target!r}")
 
 
-def probe_target(target: str, settings: Settings) -> dict[str, Any]:
+def probe_target(target: str, settings: Settings, session=None) -> dict[str, Any]:
     """One sample. Fixtures when live HTTP is off. One GET when it is on."""
     spec = find_spec(target, load_specs())
     if settings.live_http:
-        return _probe_live(spec, settings)
+        return _probe_live(spec, settings, session)
     return _probe_fixture(spec, settings)
 
 
@@ -107,11 +107,11 @@ def _probe_fixture(spec: dict, settings: Settings) -> dict[str, Any]:
     }
 
 
-def _probe_live(spec: dict, settings: Settings) -> dict[str, Any]:
+def _probe_live(spec: dict, settings: Settings, session=None) -> dict[str, Any]:
     if spec["fetch"]["template"] == "tabular_file":
         from regintel.ingest.tabular import probe_table
 
-        result = probe_table(spec, settings, live=True)
+        result = probe_table(spec, settings, live=True, session=session)
         result["attachment_patterns"] = []
         return result
     if spec["fetch"]["template"] != "rest_paged":

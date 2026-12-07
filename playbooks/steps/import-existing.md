@@ -2,7 +2,7 @@
 
 When to use it: the database or a directory already holds a source that was loaded before the current model. ECFS 23-320 on the bench is filings plus document text and no `harvest_item` rows. ICFS SAT captures are files on disk, and an application with an empty capture must be a gap rather than a failed run.
 
-The command reads the spec's `import` block. It does not have a path per source in code.
+The command reads the spec's `import` block for a directory or for rows already in Postgres. A single `tabular_file` that a person already saved is `--file`, `--source-url`, and `--obtained-via browser_download`. That path does not use the `import` block. See `steps/access-blocks.md`.
 
 ## Bench
 
@@ -42,6 +42,16 @@ regintel harvest plan --scope ecfs.docket.26-302
 regintel harvest plan --scope ecfs.docket.26-310
 regintel harvest plan --scope ecfs.docket.26-280
 regintel coverage
+```
+
+Load one tabular file a person already saved in a browser. The URL is the address of the file. `REGINTEL_EGRESS` is the network that browser was on. `0008_obtained_file` adds the provenance capture and the observation columns.
+
+```bash
+export REGINTEL_EGRESS=box
+regintel import 'ofcom.spectrum_auction:auction=700mhz-2021' \
+  --file /home/box/Downloads/notice-reg-121.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352' \
+  --obtained-via browser_download
 ```
 
 ## Check
