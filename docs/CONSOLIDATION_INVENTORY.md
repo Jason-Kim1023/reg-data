@@ -1,8 +1,8 @@
 # Consolidation inventory
 
-Status: **in progress.** PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. PR 2 landed locators, Tesseract OCR, and office extraction. PR 3 records each attachment URL in `workflow.harvest_item` when the bytes are saved. PR 4 adds `audit attachments`, `audit apply-moves`, `coverage`, and `report`. Later rows are still open.
+Status: **complete** through consolidation PR 10. PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. PR 2 landed locators, Tesseract OCR, and office extraction. PR 3 records each attachment URL in `workflow.harvest_item` when the bytes are saved. PR 4 adds `audit attachments`, `audit apply-moves`, `coverage`, and `report`. PR 5 moved ICFS onto `portal_crawl`. PRs 6–8 split ingest, added full-text search, the command allow-list, and spec-driven affiliates. PR 9 wrote the playbooks and named MB Docket 26-302. PR 10 confirmed `live/` and `main-src/` were never tracked and ignored them.
 Surveyed 2026-12-06: `pr5-src` (PR #5 tree), `main-src` (older hand-synced copy), `live/` (scratch scripts that actually loaded the data).
-This file is a working document for the consolidation PRs. Delete it when the last PR (see `ARCHITECTURE.md` §9) merges.
+This file is the survey of the trees that existed on 2026-12-06. It stays as history. The end state is `docs/ARCHITECTURE.md`.
 
 Fates: **KEEP** as is · **MERGE INTO** `<module>` (logic survives, file goes) · **MOVE TO** `<path>` · **DELETE** (git history or an archive keeps it).
 
@@ -78,15 +78,15 @@ The repo's design is sound. The failure is that every time a planned path was bl
 
 A strict older copy of PR #5: no worker, queue, browser, OCR or locator code, and an older policy and specs. Its only unique value is that it was the tree the live scripts ran against.
 
-**DELETE after PR #4 and #5 merge.** Work from one clone of the real repo. A hand-synced copy is how this started.
+**Never tracked.** `.gitignore` lists `main-src/`. Do not recreate the copy. Work from one clone of the real repo.
 
 ## 6. Where the repo is still weaker than `live/`
 
-1. OCR (`try_ocr` needs a binary that isn't there).
-2. Non-PDF attachments (docx, rtf, txt, doc).
-3. Whole-portal enumeration and crawl for ICFS.
+1. OCR. **DONE.** `extract/ocr.py` uses Tesseract. `try_ocr` is gone.
+2. Non-PDF attachments. **DONE.** `extract/office.py`.
+3. Whole-portal enumeration and crawl for ICFS. **DONE.** `connectors/templates/portal_crawl.py`.
 4. Content-vs-filing audit. **DONE.** `regintel audit attachments` scores ok, weak, and suspicious. `regintel audit apply-moves` quarantines suspicious files and does not delete them.
-5. Bulk locator backfill and OCR word boxes.
+5. Bulk locator backfill and OCR word boxes. **DONE.** `regintel extract backfill-locators` and `extract ocr`.
 6. Download-time URL→file mapping in a harvest ledger. **DONE.** `workflow.harvest_item` (migration `0004_harvest_item`) is written when GET or Playwright saves the bytes, and `regintel ingest document` uses the URL already on that row. The after-the-fact matcher is not ported. The 23-320 desktop harvest stays history only. The egress=`vm` re-test of a few attachment URLs is still a manual step on the production VM.
 
-Items 1, 2, 5, and 6 are done in the repo. Items 3 and 4 are still open.
+Items 1–6 are done in the repo. The remaining manual step is that VM re-test. Do not invent `registry.access_observation` rows for it.

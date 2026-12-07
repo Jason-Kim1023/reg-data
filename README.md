@@ -169,7 +169,7 @@ cd /workspace
 - ELS applicant strings reach the review queue from the saved RSS file during cross-source resolution. `onboard(fcc.els)` does not read that file and makes no requests.
 - Hard-rule `when` clauses are implemented by rule id. An unknown rule id fails closed. They are not `eval`'d.
 - The Grok CLI argv is the contract in `src/regintel/agents/runtime.py`. `--prompt-file`, `--max-turns`, `--disallowed-tools`, the JSON `text` / `usage` fields, and exit code 0 are assumptions taken from the published headless guide and were not executed against a binary in CI. `--always-approve` and `--yolo` are not used. CI uses `AGENT_RUNTIME=fixture`.
-- The worker image installs Tesseract and ocrmypdf. None of the five fixtures needed OCR.
+- OCR is Tesseract (`pdftoppm` and `tesseract`). `ocrmypdf` is not the extractor. The spec field is still named `ocrmypdf_tesseract`. None of the five fixtures needed OCR.
 
 ## Open items
 
@@ -179,4 +179,4 @@ cd /workspace
 - Run the full-history ULS (`l_micro.zip` + `a_micro.zip`) and full ECFS paging loads. The policy already starts them without a prompt.
 - ICFS history the rendered home lists do not show (no bulk archive, no Advanced Search crawl, stale 2017 IBFS open data) is a coverage gap. Only SAT file numbers from those lists are stored under `icfs.sat`.
 - Embedding model bake-off (`vector(1024)` is a placeholder).
-- Run the live capped onboard once a registered `FCC_API_DATA_GOV_KEY` is in the environment: `regintel enqueue ecfs.docket.23-320 --max-filings 200 --max-documents 20`, kill the worker after the first checkpoint, start it again, and read `regintel status`. A browser block stays a gap.
+- Run the live capped onboard once a registered `FCC_API_DATA_GOV_KEY` is in the environment. The acceptance docket is MB Docket 26-302 (confirm the source total with the ECFS API first; a public tracker listed 2 formal filings). `regintel enqueue ecfs.docket.26-302 --max-filings 20 --max-documents 20`, then `regintel worker`, then `regintel status`. A browser block stays a gap. The older 23-320 resume drill (`--max-filings 200 --max-documents 20`) is still the command for that large docket.
