@@ -1,0 +1,15 @@
+title: Numeric auction price and a once-per-fee total
+target: canonical.spectrum_auction_award
+kind: view
+change_size: small
+why: >
+  price_amount was text, and a bidder-scoped fee repeats on every range.
+  Summing it counts that fee once per range. price_amount becomes numeric.
+  price_for_total counts a bidder fee once and a per-licence price on every
+  row. No new concept.
+alternatives:
+  - Cast and sum only in the playbook query
+  - A new amount concept (large; waits for a person)
+columns:
+  - price_amount
+  - price_for_total

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from sqlalchemy import text
 
 from regintel.config import load_settings
@@ -120,8 +122,8 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
     rows = db.execute(
         text(
             """
-            SELECT jurisdiction_code, auction_id, winner_name, price_amount, price_currency,
-                   price_scope, gross_license_price, net_license_price, freq_low_hz
+            SELECT jurisdiction_code, auction_id, winner_name, price_amount, price_for_total,
+                   price_currency, price_scope, gross_license_price, net_license_price, freq_low_hz
               FROM canonical.spectrum_auction_award
             """
         )
@@ -131,13 +133,19 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
 
     ee = [row for row in rows if row.winner_name == "EE Limited"]
     assert len(ee) == 4
-    assert {row.price_amount for row in ee} == {"475000000"}
+    assert {row.price_amount for row in ee} == {Decimal("475000000")}
     assert {row.price_currency for row in ee} == {"GBP"}
     assert {row.price_scope for row in ee} == {"bidder"}
+    assert sum(row.price_for_total or 0 for row in ee) == Decimal("475000000")
     assert 723_000_000 in {int(row.freq_low_hz) for row in ee}
 
     fcc = [row for row in rows if row.auction_id == "105"]
     assert len(fcc) == 3
-    assert {row.price_amount for row in fcc} == {"11000", "14450"}
+    assert {row.price_amount for row in fcc} == {Decimal("11000"), Decimal("14450")}
     assert {row.net_license_price for row in fcc} == {"11000", "14450"}
     assert {row.freq_low_hz for row in fcc} == {None}
+    assert sum(row.price_for_total or 0 for row in fcc) == sum(row.price_amount for row in fcc)
+
+    ofcom_rows = [row for row in rows if row.auction_id == "700mhz-2021"]
+    assert sum(row.price_amount for row in ofcom_rows) > sum(row.price_for_total or 0 for row in ofcom_rows)
+    assert sum(row.price_for_total or 0 for row in ofcom_rows) == Decimal("1379400000")
