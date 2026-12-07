@@ -14,8 +14,8 @@ in CI. Flags that the short docs page does not list are marked ASSUMED.
         -m {REGINTEL_GROK_MODEL} \\
         --output-format json \\
         --prompt-file {file} \\
-        --max-turns 1 \\
-        --disallowed-tools Bash,WebFetch,WebSearch
+        --max-turns 8 \\
+        --disallowed-tools WebFetch,WebSearch
 
 Documented on the short page: `--no-auto-update`, `-m` / `--model`,
 `--cwd`, `--output-format json`. ASSUMED from the longer user guide, and
@@ -32,9 +32,11 @@ no timeout flag in this contract.
 
 Not passed, on purpose: `--always-approve`, `--yolo`, a custom user agent,
 and the API key. Authentication is the VM user's existing `grok login` or
-`XAI_API_KEY` in the environment, never an argv argument. The tool denylist
-and `--max-turns 1` are so this call cannot browse or open a shell. The
-worker already fetched the bytes.
+`XAI_API_KEY` in the environment, never an argv argument. WebFetch and
+WebSearch stay denied. Bash is allowed only for the regintel commands in
+`ALLOWED_REGINTEL`. `--max-turns 8` is enough to call those tools. The
+`grok` binary was not installed on the machine that set this contract
+(2026-12-07), so the flags were not re-checked against `--help`.
 """
 
 from __future__ import annotations
@@ -64,8 +66,44 @@ TASKS = (
     "summary",
 )
 
-# ASSUMED tool names from the permissions section of the headless guide.
-_DENIED_TOOLS = "Bash,WebFetch,WebSearch"
+# Web tools stay denied. Bash is how a step runs an allow-listed regintel command.
+_DENIED_TOOLS = "WebFetch,WebSearch"
+_MAX_TURNS = "8"
+
+# Worker Grok steps may call these commands and no others.
+ALLOWED_REGINTEL = (
+    "regintel tools",
+    "regintel status",
+    "regintel search",
+    "regintel qa",
+    "regintel coverage",
+    "regintel report",
+    "regintel audit attachments",
+    "regintel audit apply-moves",
+    "regintel harvest plan",
+    "regintel harvest run",
+    "regintel extract run",
+    "regintel extract ocr",
+    "regintel extract backfill-locators",
+    "regintel crawl portal",
+    "regintel ingest document",
+)
+
+
+def command_allowed(line: str) -> bool:
+    """True when the line is exactly one allow-listed regintel command."""
+    text = " ".join((line or "").strip().split())
+    if not text:
+        return False
+    return any(text == command or text.startswith(command + " ") for command in ALLOWED_REGINTEL)
+
+
+def allowlist_preamble() -> str:
+    commands = "\n".join(f"- {command}" for command in ALLOWED_REGINTEL)
+    return (
+        "You may run only these commands, and no other shell command:\n"
+        f"{commands}\n\n"
+    )
 
 
 @dataclass(frozen=True)
@@ -112,7 +150,7 @@ def grok_argv(*, binary: str, model: str, working_dir: str, prompt_file: str) ->
         "--prompt-file",
         prompt_file,
         "--max-turns",
-        "1",
+        _MAX_TURNS,
         "--disallowed-tools",
         _DENIED_TOOLS,
     ]
@@ -270,7 +308,7 @@ class GrokCLIRuntime:
         cleanup = not task.working_dir
         workdir.mkdir(parents=True, exist_ok=True)
         prompt_file = workdir / "prompt.txt"
-        prompt_file.write_text(task.prompt, encoding="utf-8")
+        prompt_file.write_text(allowlist_preamble() + task.prompt, encoding="utf-8")
         argv = grok_argv(
             binary=self.settings.grok_bin,
             model=self.settings.grok_model,

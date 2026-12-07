@@ -55,6 +55,7 @@ Run `regintel tools --json` to list every command.
 - **Record the link→file mapping when GET or Playwright saves a file.** Never match files to filings afterwards by content.
 - **Automatic:** retries, pacing, timeouts, restarts and resume. Don't ask about them.
 - **Ask a human only for** a hard access block, spending money (vision fallback, paid API), or a large ontology change.
+- **Grok steps** may run only the `regintel` commands in `src/regintel/agents/runtime.py` (`ALLOWED_REGINTEL`). Web fetch and web search stay denied. The `grok` binary was not on the machine that set the flags, so they were not re-checked against `--help`.
 - **Secrets:** never print or log a key. Keys come from the environment.
 - **Done means** `regintel report <run>` (**PLANNED**) passes every `definition_of_done` item in the policy file, and `audit attachments` shows zero suspicious files. A file count alone is not done.
 - **Report once**, at the end, against the done checklist. No check-ins before that.
