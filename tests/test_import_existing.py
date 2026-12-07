@@ -199,6 +199,151 @@ def test_issued_document_parent_comes_from_the_filing_that_cites_it(db):
     assert again["skipped"] == 1
 
 
+def test_legacy_file_number_display_value_and_file_field():
+    from regintel.connectors.icfs_page import parse_icfs_capture
+
+    parsed = parse_icfs_capture(
+        {
+            "file_number": "SAT-T/C-20010315-00001",
+            "url": "https://fccprod.servicenowservices.com/icfs?id=ibfs_application_summary",
+            "xhr": [
+                {
+                    "body": json.dumps(
+                        {"applicant_name": {"display_value": "Example Carrier, LLC", "value": "abc"}}
+                    )
+                }
+            ],
+            "files": {
+                "slot": {
+                    "file": "narrative.pdf",
+                    "url": "https://api-prod.fcc.gov/icfs-attachment/exp/api/v1/abc123",
+                }
+            },
+        }
+    )
+    assert parsed["file_number"] == "SAT-T/C-20010315-00001"
+    assert parsed["applicant_name"] == "Example Carrier, LLC"
+    assert parsed["exhibits"][0]["filename"] == "narrative.pdf"
+    assert parsed["exhibits"][0]["url"].endswith("abc123")
+
+
+def test_skipped_record_still_attaches_exhibits(db, tmp_path):
+    apps = tmp_path / "apps"
+    files = tmp_path / "files"
+    apps.mkdir()
+    files.mkdir()
+    (apps / "1.json").write_text(json.dumps(_capture(_FILE, "Example Carrier")), encoding="utf-8")
+    first = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert first["records"] == 1
+    assert first["stored"] == 0
+    (files / "narrative.txt").write_text("arrived on the second pass\n", encoding="utf-8")
+    second = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert second["records"] == 0
+    assert second["skipped"] >= 1
+    assert second["stored"] == 1
+    parent = db.execute(
+        text("SELECT parent_record_id FROM workflow.harvest_item WHERE source_url = :url"),
+        {"url": _URL},
+    ).scalar_one()
+    assert parent is not None
+
+
+def test_import_closes_its_run_so_onboard_can_start(db, tmp_path):
+    from regintel.workflow.engine import create_request, create_run
+
+    apps = tmp_path / "apps"
+    apps.mkdir()
+    (apps / "1.json").write_text(json.dumps(_capture(_FILE, "Example Carrier")), encoding="utf-8")
+    scope = "icfs.sat"
+    source_id = None
+    # A leftover import run from before this fix used the onboard workflow type.
+    seeded = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    source_id = db.execute(text("SELECT source_id FROM registry.source WHERE source_key = 'fcc.icfs'")).scalar_one()
+    db.execute(
+        text(
+            """
+            INSERT INTO workflow.workflow_run (
+                run_id, workflow_type, workflow_version, source_id, scope_key,
+                state, status, idempotency_key
+            ) VALUES (
+                gen_random_uuid(), 'onboard_source', '4.0.0', :source, :scope,
+                'ACCEPTED', 'running', :key
+            )
+            """
+        ),
+        {"source": source_id, "scope": scope, "key": f"import-run:{scope}:stale"},
+    )
+    db.commit()
+    again = import_existing(db, "fcc.icfs:service=sat", raw_dir=str(tmp_path))
+    assert again["ok"] is True
+    running = db.execute(
+        text(
+            """
+            SELECT count(*) FROM workflow.workflow_run
+             WHERE scope_key = :scope AND status IN ('running', 'waiting')
+               AND idempotency_key LIKE 'import-run:%'
+            """
+        ),
+        {"scope": scope},
+    ).scalar_one()
+    assert running == 0
+    create_run(
+        db,
+        request_id=create_request(
+            db,
+            target_ref=f"fcc.icfs/{scope}",
+            idempotency_key="onboard-after-import",
+            history_mode="full_history",
+            requested_by="test",
+        ),
+        source_id=source_id,
+        scope_key=scope,
+        idempotency_key="run-after-import",
+    )
+    assert seeded["run_id"]
+
+
+def test_one_stored_page_links_every_filing_in_it(db, tmp_path):
+    """Two source rows can share one raw object. Parsing it once still links both filings."""
+    from regintel.config import load_settings
+    from regintel.fetch.store import store_for
+    from regintel.ingest.canonical import ensure_raw_object
+
+    da_a = "https://docs.fcc.gov/public/attachments/DA-A.pdf"
+    da_b = "https://docs.fcc.gov/public/attachments/DA-B.pdf"
+    import_existing(db, "fcc.ecfs:docket=23-320", raw_dir=_filing_dir(db, "23-320", "501", da_a))
+    import_existing(db, "fcc.ecfs:docket=23-320", raw_dir=_filing_dir(db, "23-320", "503", da_b))
+    combined = {
+        "filing": [
+            {
+                "id_submission": "501",
+                "proceedings": [{"name": "23-320"}],
+                "documents": [{"src": da_a}],
+            },
+            {
+                "id_submission": "503",
+                "proceedings": [{"name": "23-320"}],
+                "documents": [{"src": da_b}],
+            },
+        ]
+    }
+    body = json.dumps(combined).encode()
+    digest, uri = store_for(load_settings()).put(body, "application/json")
+    ensure_raw_object(db, digest, uri, len(body), "application/json")
+    db.execute(
+        text("UPDATE raw.source_record SET raw_sha256 = :sha WHERE natural_key IN ('ecfs:501', 'ecfs:503')"),
+        {"sha": digest},
+    )
+    db.execute(text("DELETE FROM workflow.harvest_item"))
+    source_id = db.execute(text("SELECT source_id FROM registry.source WHERE source_key = 'fcc.ecfs'")).scalar_one()
+    _insert_version(db, source_id, da_a)
+    _insert_version(db, source_id, da_b)
+    linked = import_existing(db, "fcc.ecfs:docket=23-320", from_database=True)
+    assert linked["linked"] == 2
+    urls = set(db.execute(text("SELECT source_url FROM workflow.harvest_item")).scalars().all())
+    assert urls == {da_a, da_b}
+
+
 def _filing_dir(db, docket: str, submission: str, document_url: str) -> str:
     del db
     import tempfile

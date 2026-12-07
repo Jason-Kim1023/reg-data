@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib
 import json
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -29,7 +30,7 @@ from regintel.fetch.store import read_storage_uri, store_for
 from regintel.ingest.canonical import record_by_natural_key
 from regintel.runtime.ingest_shared import _ingest_run
 from regintel.runtime.platform import ensure_scope, seed_platform
-from regintel.workflow.engine import audit, create_request, create_run
+from regintel.workflow.engine import audit, create_request, create_run, set_run
 
 _TOKEN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _HTTP = re.compile(r"https?://[^\s\"'<>]+")
@@ -74,38 +75,43 @@ def import_existing(
     source_id = platform.sources[spec["source"]["key"]]
     scope_key = spec["scope"]["key"]
     version_id = platform.versions[scope_key]
+    # A previous import left `running` blocks the one-live-onboard index for this scope.
+    _release_import_runs(session, scope_key)
     run_id = _import_run(session, spec, source_id, scope_key, settings)
     ingest_id = _import_ingest(session, version_id, run_id)
     counts = {"records": 0, "gaps": 0, "linked": 0, "stored": 0, "skipped": 0, "parents_filled": 0}
-    if from_database:
-        _link_documents(
-            session, spec, source_id, scope_key, counts, dry_run=dry_run, store=store_for(settings)
-        )
-    if raw_dir:
-        _import_dir(
-            session,
-            spec,
-            Path(raw_dir),
-            source_id,
-            scope_key,
-            ingest_id,
-            run_id,
-            counts,
-            settings=settings,
-            platform=platform,
-            dry_run=dry_run,
-        )
-    counts.pop("_pending", None)
-    if not dry_run:
-        audit(session, "connector:import", "import.completed", scope_key, counts)
-    return {
-        "ok": True,
-        "dry_run": dry_run,
-        "source": spec["source"]["key"],
-        "scope": scope_key,
-        "run_id": str(run_id),
-        **counts,
-    }
+    try:
+        if from_database:
+            _link_documents(
+                session, spec, source_id, scope_key, counts, dry_run=dry_run, store=store_for(settings)
+            )
+        if raw_dir:
+            _import_dir(
+                session,
+                spec,
+                Path(raw_dir),
+                source_id,
+                scope_key,
+                ingest_id,
+                run_id,
+                counts,
+                settings=settings,
+                platform=platform,
+                dry_run=dry_run,
+            )
+        counts.pop("_pending", None)
+        if not dry_run:
+            audit(session, "connector:import", "import.completed", scope_key, counts)
+        return {
+            "ok": True,
+            "dry_run": dry_run,
+            "source": spec["source"]["key"],
+            "scope": scope_key,
+            "run_id": str(run_id),
+            **counts,
+        }
+    finally:
+        _close_import_run(session, run_id, ingest_id, dry_run=dry_run)
 
 
 def _import_obtained_file(
@@ -244,20 +250,54 @@ def _close_access_block(session: Session, run_id: UUID) -> None:
     )
 
 
+def _release_import_runs(session: Session, scope_key: str) -> None:
+    """Close import runs that were left running. They share the onboard lock."""
+    rows = all_(
+        session,
+        """
+        SELECT run_id FROM workflow.workflow_run
+         WHERE scope_key = :scope
+           AND status IN ('running', 'waiting')
+           AND idempotency_key LIKE 'import-run:%'
+        """,
+        scope=scope_key,
+    )
+    for row in rows:
+        set_run(session, row["run_id"], state="COMPLETED", status="completed")
+
+
+def _close_import_run(session: Session, run_id: UUID, ingest_id: UUID, *, dry_run: bool) -> None:
+    """An import is not an onboard. Leaving it running blocks the next crawl of this scope."""
+    status = "cancelled" if dry_run else "completed"
+    exec_(
+        session,
+        """
+        UPDATE raw.ingest_run
+           SET status = 'completed', finished_at = COALESCE(finished_at, now())
+         WHERE ingest_run_id = :id AND status = 'running'
+        """,
+        id=ingest_id,
+    )
+    set_run(session, run_id, state="COMPLETED", status=status)
+
+
 def _import_run(session: Session, spec: dict, source_id: UUID, scope_key: str, settings: Settings) -> UUID:
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
     request_id = create_request(
         session,
         target_ref=f"{spec['source']['key']}/{scope_key}",
-        idempotency_key=f"import:{scope_key}",
+        idempotency_key=f"import:{scope_key}:{stamp}",
         history_mode="full_history",
         requested_by=settings.operator,
     )
+    # workflow_type ingest is outside the one-live-onboard index.
     return create_run(
         session,
         request_id=request_id,
         source_id=source_id,
         scope_key=scope_key,
-        idempotency_key=f"import-run:{scope_key}",
+        idempotency_key=f"import-run:{scope_key}:{stamp}",
+        workflow_type="ingest",
     )
 
 
@@ -449,6 +489,9 @@ def _import_record_file(
         record_id = result.get("record_id")
         if result.get("skipped"):
             counts["skipped"] += 1
+            if record_id:
+                # Already loaded: its exhibits still need their URL and parent on a re-run.
+                _remember_exhibits(exhibit_index, parsed.get("exhibits"), record_id)
         elif result.get("mapped"):
             counts["records"] += 1
             _remember_exhibits(exhibit_index, parsed.get("exhibits"), record_id)
@@ -897,7 +940,8 @@ def _parents_for_scope(session, spec, source_id, store) -> tuple[dict[str, int],
         record_id = int(row["source_record_id"])
         if prefix and not _in_scope(key, prefix):
             continue
-        if digest in seen and not resolution:
+        if digest in seen:
+            # One stored page holds many records. Parsing the same bytes again finds nothing new.
             continue
         data = read_storage_uri(str(row["storage_uri"]))
         if not data:
