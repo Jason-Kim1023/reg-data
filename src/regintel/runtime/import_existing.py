@@ -782,7 +782,8 @@ def _store_bytes_at(
     settings,
     dry_run: bool,
 ) -> None:
-    if _harvest_status(session, scope_key, url) == "stored":
+    status, gap_reason = _harvest_status(session, scope_key, url)
+    if status == "stored" or gap_reason == "unsupported_format":
         counts["skipped"] += 1
         _batch(session, counts, spec, dry_run)
         return
@@ -811,17 +812,19 @@ def _store_bytes_at(
     _batch(session, counts, spec, dry_run)
 
 
-def _harvest_status(session, scope_key: str, url: str) -> str | None:
+def _harvest_status(session, scope_key: str, url: str) -> tuple[str | None, str | None]:
     row = first(
         session,
         """
-        SELECT status FROM workflow.harvest_item
+        SELECT status, gap_reason FROM workflow.harvest_item
          WHERE scope_key = :scope AND source_url = :url
         """,
         scope=scope_key,
         url=url,
     )
-    return str(row["status"]) if row else None
+    if row is None:
+        return None, None
+    return str(row["status"]), (str(row["gap_reason"]) if row["gap_reason"] else None)
 
 
 def _link_documents(session, spec, source_id, scope_key, counts, *, dry_run: bool, store) -> None:

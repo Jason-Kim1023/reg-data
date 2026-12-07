@@ -29,19 +29,35 @@ MEDIA = {
 }
 
 
-def suffix_for(url: str, body: bytes) -> str:
-    path = url.split("?", 1)[0].lower()
-    for ext in (".docx", ".doc", ".rtf", ".txt", ".pdf"):
-        if path.endswith(ext):
-            return ext
+UNSUPPORTED_SUFFIXES = frozenset({".zip", ".mdb", ".bin"})
+
+
+def sniff_suffix(body: bytes) -> str | None:
+    """The type the bytes actually are. A file extension is not evidence."""
     if body.startswith(b"%PDF"):
         return ".pdf"
     if body.startswith(b"{\\rtf"):
         return ".rtf"
-    if body.startswith(b"PK") and b"word/" in body[:4096]:
-        return ".docx"
+    if body.startswith(b"PK"):
+        if b"word/" in body[:8192]:
+            return ".docx"
+        return ".zip"
     if body.startswith(b"\xd0\xcf\x11\xe0"):
+        head = body[:8192]
+        if b"Standard Jet" in head or b"Standard ACE" in head:
+            return ".mdb"
         return ".doc"
+    return None
+
+
+def suffix_for(url: str, body: bytes) -> str:
+    sniffed = sniff_suffix(body)
+    if sniffed:
+        return sniffed
+    path = url.split("?", 1)[0].lower()
+    for ext in (".docx", ".doc", ".rtf", ".txt", ".pdf"):
+        if path.endswith(ext):
+            return ext
     sample = body[:512]
     if sample and sum(1 for b in sample if b in b"\t\r\n" or 32 <= b < 127) / len(sample) > 0.9:
         return ".txt"

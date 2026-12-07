@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from regintel.config import Settings
-from regintel.extract.office import extract_office, suffix_for
+from regintel.extract.office import UNSUPPORTED_SUFFIXES, extract_office, suffix_for
 from regintel.extract.persist import store_extracted, store_pdf
 from regintel.fetch.ledger import bind_download, item_by_id, sha256_bytes
 from regintel.fetch.store import store_for
@@ -47,13 +47,32 @@ def save_downloaded_body(
             parent_record_id=parent_record_id,
         )
         return {"ok": False, "reason": "empty_body", "url": url}
-    suffix = ".pdf" if body.startswith(b"%PDF") else suffix_for(url, body)
+    suffix = suffix_for(url, body)
+    if suffix in UNSUPPORTED_SUFFIXES:
+        bind_download(
+            session,
+            scope_key=scope_key,
+            url=url,
+            status="gap",
+            method=method,
+            gap_reason="unsupported_format",
+            filing_ref=filing_ref,
+            parent_record_id=parent_record_id,
+        )
+        audit(
+            session,
+            "regintel",
+            "document.unsupported_format",
+            url,
+            {"suffix": suffix, "scope": scope_key},
+        )
+        return {"ok": False, "reason": "unsupported_format", "url": url}
     path = Path(tempfile_name(suffix))
     path.write_bytes(body)
     try:
         store = store_for(settings)
         label = title or filing_ref or path.name
-        if body.startswith(b"%PDF"):
+        if suffix == ".pdf":
             version_id = store_pdf(
                 session,
                 store,

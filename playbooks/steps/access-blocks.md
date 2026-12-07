@@ -9,7 +9,7 @@ The URL, the HTTP status, and the egress name (`box` or `vm`).
 ## Steps
 
 1. Stop. Do not retry with a different client, a spoofed user agent, a borrowed cookie, or another IP.
-2. The run stays `waiting` with state `BLOCKED_NEEDS_HUMAN`. `gate:access_block` is `waiting_approval`. The same egress does not GET the URL again. A different egress may.
+2. The run stays `waiting` with state `BLOCKED_NEEDS_HUMAN`. `gate:access_block` is `waiting_approval`. Records already stored stay stored. The same egress does not GET the URL again. A different egress may. The run is not `failed` and not `completed`.
 3. The worker records `registry.access_observation`. A browser 403 on the FCC VM path also opens `gate:fcc_access_request`.
 4. `regintel status` shows the waiting gate.
 

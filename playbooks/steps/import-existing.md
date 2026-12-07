@@ -28,7 +28,7 @@ regintel import 'fcc.icfs:service=sat' --raw-dir /workspace/regintel-data/raw/ic
 
 A directory that still has `applications/<file-number>/page.html` is read too. A page that is only a wrapper around the JSON, with no applicant in the HTML, does not map the applicant. Re-import from `apps/*.json`.
 
-Run either command again. Mapped natural keys and harvest URLs already stored are `skipped`, not `linked` a second time. A skipped record still contributes its exhibit URLs, so files that arrived after the record was mapped are stored on that re-run.
+Run either command again. Mapped natural keys and harvest URLs already stored are `skipped`, not `linked` a second time. A skipped record still contributes its exhibit URLs, so files that arrived after the record was mapped are stored on that re-run. A zip, an Access database, or other binary the platform cannot read is `unsupported_format`. The type is sniffed from the bytes, so a zip saved as `.pdf` is not retried. A legacy `.doc` stays `no_extractor` until LibreOffice can read it.
 
 The import closes its workflow run. A run left `running` holds `one_live_onboarding_per_scope` and the next crawl or onboard of that scope cannot start. `workflow_type` for the import is `ingest`, which is outside that index. Starting an import also closes any earlier `import-run:%` row for the scope that is still `running` or `waiting`. That is how a stale import run is released:
 
