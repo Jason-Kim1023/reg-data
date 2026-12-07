@@ -96,7 +96,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | `fetch browser-download <url>` | Public-UI download via Playwright `expect_download`; the file is bound to the URL when saved | url → file + ledger row, or a gap with reason | `fetch/browser.py`, `crawl_ecfs_docs*.py` (exists as library) |
 | `harvest plan <scope>` | Enumerate every attachment link from stored records into the ledger | scope → `harvest_item` rows, expected total | `enumerate_attachments.py`, `browser_queue*.json` (exists) |
 | `harvest run <scope>` | Walk the ledger through the access ladder, paced | scope → items stored or gap-with-reason | `document_harvest.py`, `worker.handle_document`, `next_batch.sh` (exists) |
-| `crawl portal <spec>` | Enumerate and crawl a JavaScript portal through its public UI; resumable | spec → records, exhibits, state | `crawl_icfs.py`, `enumerate_icfs_sat.py` (planned) |
+| `crawl portal <spec>` | Enumerate and crawl a JavaScript portal through its public UI; resumable | spec → records, exhibits, state | `connectors/templates/portal_crawl.py`; ICFS uses `icfs_page.py` (exists) |
 
 ### Understand
 

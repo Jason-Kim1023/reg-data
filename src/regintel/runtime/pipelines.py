@@ -24,10 +24,8 @@ from regintel.connectors.ecfs import (
 )
 from regintel.connectors.icfs_page import (
     file_number_service,
-    looks_like_js_shell,
     parse_icfs_page,
     received_from_file_number,
-    select_file_numbers,
 )
 from regintel.connectors.parties import classify_party
 from regintel.connectors.templates.bulk_file import field_count_for, parse_member, read_text
@@ -1398,214 +1396,27 @@ def _ecfs_party(session, platform, name: str, prov: UUID, valid_from: datetime) 
 
 
 def ingest_icfs_live(session, settings, platform, store, run_id, policy, transport) -> dict:
-    """Render the public ICFS UI, then download exhibits with paced plain GETs.
+    """Render the public ICFS UI through the portal_crawl template.
 
-    A plain GET of the home page is a JavaScript shell with no file numbers.
-    Playwright (or an injected renderer in tests) renders the lists the UI shows.
-    No ServiceNow table query is constructed. CAPTCHA, login, and 403 stop the crawl.
+    icfs_page.py stays the parser. The template opens public pages only,
+    paces at 6/min and 10s, and skips a file number already stored.
     """
-    from regintel.fetch.browser import (
-        BrowserBlocked,
-        PublicUiBrowser,
-        WallClock,
-        icfs_limiter,
-        playwright_render,
+    from regintel.connectors.templates.portal_crawl import crawl_portal, icfs_profile
+
+    def persist(ingest_id, parsed, raw):
+        return _persist_icfs(session, platform, ingest_id, parsed, raw)
+
+    return crawl_portal(
+        session,
+        settings,
+        platform,
+        store,
+        run_id,
+        policy,
+        transport,
+        profile=icfs_profile(),
+        persist=persist,
     )
-    from regintel.fetch.guard import VirtualClock
-    from regintel.fetch.http import httpx_transport, payload_byte_count
-    from regintel.workflow.engine import audit
-
-    http = transport or httpx_transport
-    base = "https://fccprod.servicenowservices.com/icfs"
-    home_url = base + "?id=ibfs_home"
-    source_id = platform.sources["fcc.icfs"]
-    version_id = platform.versions["icfs.sat"]
-    ingest_id = _ingest_run(session, version_id, run_id)
-    clock = VirtualClock() if transport is not None else WallClock()
-    limiter = icfs_limiter(clock)
-
-    def _log(req: dict) -> None:
-        url = req["url"]
-        mode = "http" if "icfs-attachment" in url else "browser"
-        size = req.get("byte_size")
-        log_fetch(
-            session,
-            source_id=source_id,
-            url=url,
-            method=req.get("method") or "GET",
-            fetch_mode=mode,
-            fetched_at=datetime.now(UTC),
-            http_status=int(req.get("status") or 0),
-            from_cache=False,
-            byte_size=None if size is None else int(size),
-        )
-        audit(
-            session,
-            "connector:icfs",
-            "fetch.logged",
-            url,
-            {"status": req.get("status"), "bytes": size, "method": req.get("method") or "GET"},
-        )
-
-    if transport is None:
-        renderer = playwright_render
-    else:
-
-        def renderer(url: str):
-            response = http(url)
-            return response.status, response.body, []
-
-    browser = PublicUiBrowser(render=renderer, limiter=limiter, log=_log)
-    gaps = [
-        {
-            "what": "SAT history the rendered home lists do not show",
-            "why": (
-                "icfs.sat opens SAT file numbers on the rendered public home lists "
-                "(Recent Filings, Recent Actions, Recent Public Notices) and downloads "
-                "their exhibits. It does not run an Advanced Search history crawl and "
-                "does not ingest SES, ITC, or SCL numbers shown beside them."
-            ),
-            "host": "fccprod.servicenowservices.com",
-        }
-    ]
-    written: list[str] = []
-    blocked = None
-
-    def _finish(shell: bool = False) -> dict:
-        _finish_ingest(
-            session,
-            ingest_id,
-            {"applications": written, "live": True, "blocked": blocked, "shell": shell},
-        )
-        write_coverage(
-            session,
-            run_id=run_id,
-            source_id=source_id,
-            scope_key="icfs.sat",
-            history_mode="sample" if settings.history_mode == "sample" else "full_history",
-            summary={"applications": len(written), "blocked": blocked, "shell": shell},
-            gaps=gaps,
-        )
-        session.commit()
-        return {
-            "applications": written,
-            "live": True,
-            "file_number": written[0] if written else "",
-            "blocked": blocked,
-            "shell": shell,
-        }
-
-    try:
-        check_request(policy, "GET", home_url)
-        home = browser.open(home_url)
-    except BrowserBlocked as denied:
-        blocked = denied.reason
-        gaps.append(
-            {
-                "what": f"ICFS page blocked ({denied.reason})",
-                "why": "Stopped. CAPTCHA, login, and HTTP 403 are not evaded.",
-                "host": "fccprod.servicenowservices.com",
-                "http_status": 403 if denied.reason == "403" else None,
-            }
-        )
-        return _finish()
-
-    home_text = home.body.decode("utf-8", "replace")
-    if looks_like_js_shell(home_text):
-        gaps.append(
-            {
-                "what": "ICFS home was an unrendered JavaScript shell",
-                "why": "The rendered page contained no SAT file numbers. No ServiceNow table or widget query was issued.",
-                "host": "fccprod.servicenowservices.com",
-            }
-        )
-        return _finish(shell=True)
-
-    numbers = parse_icfs_page(home_text, home_url)["file_numbers"]
-    sat_numbers, service_counts = select_file_numbers(numbers, "SAT")
-    others = {service: count for service, count in service_counts.items() if service != "SAT"}
-    if others:
-        gaps.append(
-            {
-                "what": "non-SAT file numbers on the ICFS home lists",
-                "why": (
-                    "icfs.sat stores SAT filings only. Left on the page: "
-                    + ", ".join(f"{service} {count}" for service, count in sorted(others.items()))
-                ),
-                "host": "fccprod.servicenowservices.com",
-            }
-        )
-    cap = 20 if settings.history_mode != "full_history" else 500
-    try:
-        for number in sat_numbers[:cap]:
-            url = f"{base}?id=ibfs_application_summary&number={number}"
-            check_request(policy, "GET", url)
-            page = browser.open(url)
-            text = page.body.decode("utf-8", "replace")
-            parsed = parse_icfs_page(text, url)
-            parsed["file_number"] = number
-            missing = _persist_icfs(session, platform, ingest_id, parsed, page.body)
-            if missing:
-                gaps.append(
-                    {
-                        "what": f"applicant name missing for {number}",
-                        "why": "The rendered summary had no applicant. No placeholder name was stored.",
-                        "host": "fccprod.servicenowservices.com",
-                    }
-                )
-            for exhibit in parsed["exhibits"]:
-                check_request(policy, "GET", exhibit)
-                limiter.acquire()
-                blob = http(exhibit)
-                nbytes = payload_byte_count(blob.body, blob.headers)
-                _log(
-                    {
-                        "url": exhibit,
-                        "method": "GET",
-                        "status": blob.status,
-                        "byte_size": nbytes,
-                    }
-                )
-                if blob.status == 403:
-                    raise BrowserBlocked("403")
-                if blob.status >= 400:
-                    gaps.append(
-                        {
-                            "what": f"exhibit download failed {exhibit}",
-                            "why": f"HTTP {blob.status}",
-                            "host": "api-prod.fcc.gov",
-                            "http_status": blob.status,
-                        }
-                    )
-                    continue
-                name = exhibit.rsplit("/", 1)[-1] + ".bin"
-                path = repo_root() / ".data" / "tmp" / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(blob.body)
-                store_pdf(
-                    session,
-                    store,
-                    source_id=source_id,
-                    path=path,
-                    source_url=exhibit,
-                    title=name,
-                    doc_kind="exhibit",
-                    scope_key="icfs.sat",
-                    run_id=run_id,
-                )
-            written.append(parsed["file_number"])
-            session.commit()
-    except BrowserBlocked as denied:
-        blocked = denied.reason
-        gaps.append(
-            {
-                "what": f"ICFS page blocked ({denied.reason})",
-                "why": "Stopped. CAPTCHA, login, and HTTP 403 are not evaded.",
-                "host": "fccprod.servicenowservices.com",
-                "http_status": 403 if denied.reason == "403" else None,
-            }
-        )
-    return _finish()
 
 
 def _persist_icfs(session, platform, ingest_id, parsed: dict, raw: bytes) -> str | None:

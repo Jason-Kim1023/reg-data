@@ -1,0 +1,25 @@
+# Filing portal
+
+When to use it: a JavaScript site whose public pages list applications and exhibits. ICFS is this type.
+
+## Inputs
+
+A spec whose access kind is `browser_portal`. For ICFS SAT the scope key is `icfs.sat`.
+
+## Steps
+
+1. `regintel crawl portal --spec icfs.sat --dry-run` prints the home URL and the pace. It does not fetch. Check: `pace.max_requests_per_min` is 6 and `min_delay_ms` is 10000, and `crafted_queries` is false.
+2. `regintel crawl portal --spec icfs.sat` renders the public home, then each SAT file number's public summary, then downloads exhibit URLs with plain GET. With `REGINTEL_LIVE_HTTP=0` it stops with `live_http_disabled`. Check: `raw.source_record` has `icfs:<file number>`, and `raw.fetch` has a row per page.
+3. Run it again after a restart. File numbers already stored are `skipped` and their summary pages are not opened again. A new file number on the home list is still opened.
+
+## Done
+
+Every SAT file number on the rendered lists is stored or skipped, exhibits are stored or gap-with-reason, and the coverage report names any history the lists do not show.
+
+## Stop conditions
+
+A CAPTCHA, login wall, or HTTP 403 stops the crawl. Do not open `/api/now/table`, `list.do`, or a URL with `sysparm_query`. Do not set a user agent or hide automation. Leave SES, ITC, and SCL numbers on the page; this spec stores SAT only.
+
+## Lessons
+
+- **2026-12-05.** The ICFS home GET is a ServiceNow shell with no file numbers. File numbers appear only after the public UI renders. A missing render is a gap, not a reason to query the table API.
