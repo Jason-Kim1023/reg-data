@@ -94,8 +94,8 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 |---|---|---|---|
 | `fetch get <url>` | Guarded GET: allow-list, robots, pacing, 429 `Retry-After`; stores bytes with sha256 and provenance | url → `raw.fetch` row, object | `fetch/guard.py`, `http.py`, `live/common.py` (exists as library; CLI planned) |
 | `fetch browser-download <url>` | Public-UI download via Playwright `expect_download`; the file is bound to the URL when saved | url → file + ledger row, or a gap with reason | `fetch/browser.py`, `crawl_ecfs_docs*.py` (exists as library) |
-| `harvest plan <scope>` | Enumerate every attachment link from stored records into the ledger | scope → `harvest_item` rows, expected total | `enumerate_attachments.py`, `browser_queue*.json` (planned) |
-| `harvest run <scope>` | Walk the ledger through the access ladder, paced | scope → items stored or gap-with-reason | `document_harvest.py`, `worker.handle_document`, `next_batch.sh` (partly exists) |
+| `harvest plan <scope>` | Enumerate every attachment link from stored records into the ledger | scope → `harvest_item` rows, expected total | `enumerate_attachments.py`, `browser_queue*.json` (exists) |
+| `harvest run <scope>` | Walk the ledger through the access ladder, paced | scope → items stored or gap-with-reason | `document_harvest.py`, `worker.handle_document`, `next_batch.sh` (exists) |
 | `crawl portal <spec>` | Enumerate and crawl a JavaScript portal through its public UI; resumable | spec → records, exhibits, state | `crawl_icfs.py`, `enumerate_icfs_sat.py` (planned) |
 
 ### Understand
@@ -103,7 +103,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | Tool | Purpose | In → Out | Absorbs |
 |---|---|---|---|
 | `ingest records <scope>` | Fetch and write records as bitemporal versions | scope → counts vs reported total | `pipelines.py` (ULS/ECFS/ICFS), `main_ecfs.py` (exists, will split by template) |
-| `ingest document <file> --item <id>` | Store a file against a ledger item; version and link it | file, item → `doc.*` rows | `worker._store_attachment`, `ingest_ecfs_docs.py` (planned) |
+| `ingest document <file> --item <id>` | Store a file against a ledger item; version and link it | file, item → `doc.*` rows | `worker._store_attachment`, `ingest_ecfs_docs.py` (exists) |
 | `extract run <document>` | Re-extract one stored document (native PDF or office) | document id → text version, chunks, locators | `extract/pdf.py`, `extract/office.py`, `persist.py` (exists) |
 | `extract ocr`, `extract backfill-locators` | OCR empty PDF text with Tesseract word boxes; fill missing locators | scope → updated text versions, locator rows | `extract/ocr.py`, `extract/service.py` (exists) |
 | `resolve entities <scope>` | Exact-ID merges; name-only to a review queue | scope → merges, queue | `resolution/entities.py` (exists, hard-coded; make generic) |
@@ -192,7 +192,7 @@ Putting the repo on the VM means cloning it, setting env (`DATABASE_URL`, `OBJEC
 
 Postgres stays the only stateful service besides object storage. Schemas unchanged: `raw`, `canonical`, `ontology`, `doc`, `graph`, `evidence`, `workflow`, `audit`, `quality`, `registry`, `search`.
 
-One addition (migration `0003`): **`workflow.harvest_item`**, the link ledger. One row per expected attachment: scope, URL, expected filing, status, method, stored sha256, observed time, and gap reason. A file is bound to its URL when GET or Playwright saves it, and it reaches a filing only through this row. This replaces the JSON files in `live/docs/` (`batch*_urls.json`, `requeue*.json`, `solo_map*.tsv`) and the after-the-fact matcher.
+One addition (migration `0004_harvest_item`; `0003` was already the capped-checkpoint revision): **`workflow.harvest_item`**, the link ledger. One row per expected attachment: scope, URL, expected filing, status, method, stored sha256, observed time, and gap reason. A file is bound to its URL when GET or Playwright saves it, and it reaches a filing only through this row. This replaces the JSON files in `live/docs/` (`batch*_urls.json`, `requeue*.json`, `solo_map*.tsv`) and the after-the-fact matcher.
 
 ## 8. Consolidation map (summary)
 
@@ -220,7 +220,7 @@ Small PRs, each leaves tests green and deletes what it replaces. Docs PR (#7) an
 | 0 | This docs PR: `ARCHITECTURE.md`, `ENGINEERING.md`, `AGENTS.md`, inventory | You approve the shape |
 | 1 | Hygiene and guardrails | Delete `design/` (tag first), dedupe samples, move planning docs, drop `extract_probe.py`; add the repo-hygiene test (no `.bak`, versioned names, duplicate config files) |
 | 2 | Extraction | Commit locator patch; `extract/ocr.py`, `extract/office.py`; backfill command; delete worker `try_ocr` |
-| 3 | Harvest ledger | Migration `0003`; `harvest plan/run`; download-time URL→file mapping (GET and Playwright); `ingest document`. After the worker is on the VM: re-test a few 23-320 attachment URLs and record `registry.access_observation` for egress=`vm` |
+| 3 | Harvest ledger | Migration `0004_harvest_item` (`0003` already shipped); `harvest plan/run`; download-time URL→file mapping (GET and Playwright); `ingest document`. The egress=`vm` re-test of a few 23-320 URLs stays a manual step on the production VM |
 | 4 | Audit and completion | `audit attachments`, `apply-moves`, `coverage`, `report` |
 | 5 | Portal crawl | `crawl portal`; ICFS onto it |
 | 6 | Structure | Split `pipelines.py`; shrink `worker.py` to dispatch; `cli/` package, tool registry, `regintel tools --json`; `search` as Postgres full-text (embeddings later) |
@@ -262,3 +262,4 @@ Jason decided:
 5. **`design/` removed after tag `design-approved-v1`.** The tag points at the commit that still contains the byte-identical `design/` tree. Runtime copies are the source of truth.
 6. **FCC research stays as history.** `fcc_source_research.md` moved to `docs/history/` unchanged. `playbooks/sources/fcc.md` is the facts page a session reads. One long file rewritten in place would have dropped the dated observations.
 7. **Hygiene test location.** New guardrail tests live under `tests/unit/`. Existing tests stay where they are until the structure PR. The check forbids `.bak` / `.orig` / `.diff`, versioned `*2.py` and `*_v2*` names outside `migrations/`, byte-identical config files under `policy/`, `specs/`, `migrations/`, and `contracts/`, and a return of `design/`, `live/`, or `main-src/`.
+8. **Harvest ledger is migration `0004_harvest_item`.** `0003_checkpoint_capped` already landed with the worker. The table is the one §7 describes. The egress=`vm` document re-test is not run from this environment; it still has to be recorded on the production VM.

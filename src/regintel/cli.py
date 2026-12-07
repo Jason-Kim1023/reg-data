@@ -88,6 +88,25 @@ def main(argv: list[str] | None = None) -> int:
     extract_backfill.add_argument("--scope", default=None, help="registry.source source_key")
     extract_backfill.add_argument("--dry-run", action="store_true")
 
+    harvest = sub.add_parser("harvest", help="plan and download attachments through the ledger")
+    harvest_sub = harvest.add_subparsers(dest="harvest_cmd", required=True)
+    harvest_plan = harvest_sub.add_parser("plan", help="record expected attachment URLs")
+    harvest_plan.add_argument("--scope", required=True)
+    harvest_plan.add_argument("--url", action="append", default=None, help="URL to plan; repeatable")
+    harvest_run = harvest_sub.add_parser("run", help="download planned URLs and bind each file to its URL")
+    harvest_run.add_argument("--scope", required=True)
+    harvest_run.add_argument("--source", required=True, help="registry.source source_key, for example fcc.ecfs")
+    harvest_run.add_argument("--limit", type=int, default=None)
+    harvest_run.add_argument("--dry-run", action="store_true")
+
+    ingest = sub.add_parser("ingest", help="write records or one downloaded file")
+    ingest_sub = ingest.add_subparsers(dest="ingest_cmd", required=True)
+    ingest_doc = ingest_sub.add_parser("document", help="store a file against a harvest_item")
+    ingest_doc.add_argument("--file", required=True)
+    ingest_doc.add_argument("--item", required=True, help="workflow.harvest_item id")
+    ingest_doc.add_argument("--source", required=True, help="registry.source source_key")
+    ingest_doc.add_argument("--dry-run", action="store_true")
+
     args = parser.parse_args(argv)
     settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
     if args.cmd == "worker":
@@ -190,6 +209,65 @@ def main(argv: list[str] | None = None) -> int:
                 payload = backfill_locators(session, scope=args.scope, dry_run=args.dry_run)
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok", True) else 1
+        if args.cmd == "harvest":
+            from regintel.fetch.ledger import plan_scope
+            from regintel.runtime.platform import seed_platform
+
+            if args.harvest_cmd == "plan":
+                payload = plan_scope(session, args.scope, args.url)
+                print(json.dumps(payload, indent=2))
+                return 0
+            if not args.dry_run and not settings.live_http:
+                print(json.dumps({"ok": False, "reason": "live_http_disabled"}))
+                return 1
+            from regintel.connectors.spec_loader import load_specs
+            from regintel.fetch.harvest import run_harvest
+            from regintel.fetch.http import httpx_transport
+
+            platform = seed_platform(session, load_specs(settings.specs_dir))
+            if args.source not in platform.sources:
+                print(json.dumps({"ok": False, "reason": "unknown_source", "source": args.source}))
+                return 1
+
+            def _browser(url: str):
+                from regintel.fetch.browser import download_attempts
+
+                status, body, challenge, notes = download_attempts(url, settings.browser_mode)
+                return status, body, challenge, notes
+
+            payload = run_harvest(
+                session,
+                settings,
+                args.scope,
+                source_id=platform.sources[args.source],
+                get=httpx_transport,
+                browser=_browser,
+                dry_run=args.dry_run,
+                limit=args.limit,
+            )
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok", True) else 1
+        if args.cmd == "ingest":
+            from pathlib import Path
+
+            from regintel.connectors.spec_loader import load_specs
+            from regintel.ingest.documents import ingest_document_file
+            from regintel.runtime.platform import seed_platform
+
+            platform = seed_platform(session, load_specs(settings.specs_dir))
+            if args.source not in platform.sources:
+                print(json.dumps({"ok": False, "reason": "unknown_source"}))
+                return 1
+            payload = ingest_document_file(
+                session,
+                settings,
+                item_id=args.item,
+                path=Path(args.file),
+                source_id=platform.sources[args.source],
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok") else 1
         from regintel.agents.runner import FixtureRunner
 
         _result, answer = FixtureRunner().answer_dockets(session, args.question)

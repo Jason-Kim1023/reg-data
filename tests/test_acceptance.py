@@ -545,8 +545,9 @@ def test_schema_table_count(engine):
                 """
             )
         ).scalar_one()
-    # 67 in the Phase 4 baseline, plus workflow.host_slot and workflow.completion.
-    assert int(count) == 69
+    # 67 in the Phase 4 baseline, plus workflow.host_slot, workflow.completion,
+    # and workflow.harvest_item (migration 0004).
+    assert int(count) == 70
 
 
 def _within(observed: int, expected: int, pct: float = 2.0) -> bool:
