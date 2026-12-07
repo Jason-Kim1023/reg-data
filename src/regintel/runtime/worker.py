@@ -248,24 +248,26 @@ class Worker:
         return outcome.kind
 
     def dispatch(self, session: Session, job: dict) -> Outcome:
+        """Route a step name to the one handler that owns it."""
         name = str(job["step_name"])
-        if name == "onboard":
-            return self.handle_onboard(session, job)
-        if name == "records":
-            return self.handle_records(session, job)
-        if name.startswith("page:"):
-            return self.handle_page(session, job)
-        if name.startswith("document:"):
-            return self.handle_document(session, job)
-        if name == "settle":
-            return self.handle_settle(session, job)
-        if name == "complete":
-            return self.handle_complete(session, job)
-        if name == "gate:schema_change":
-            return self.handle_schema_gate(session, job)
-        if name == "gate:fcc_access_request":
-            return self.handle_fcc_access_request(session, job)
-        raise RuntimeError(f"no handler for {name}")
+        exact = {
+            "onboard": self.handle_onboard,
+            "records": self.handle_records,
+            "settle": self.handle_settle,
+            "complete": self.handle_complete,
+            "gate:schema_change": self.handle_schema_gate,
+            "gate:fcc_access_request": self.handle_fcc_access_request,
+        }
+        prefixes = (
+            ("page:", self.handle_page),
+            ("document:", self.handle_document),
+        )
+        handler = exact.get(name)
+        if handler is None:
+            handler = next((method for prefix, method in prefixes if name.startswith(prefix)), None)
+        if handler is None:
+            raise RuntimeError(f"no handler for {name}")
+        return handler(session, job)
 
     def _apply(self, session: Session, job: dict, outcome: Outcome) -> None:
         if outcome.kind == "defer":

@@ -117,7 +117,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | `coverage <scope>` | Expected vs stored vs extracted vs OCR'd vs gaps with reasons | run → coverage rows | `validation/report.py`, `pipelines.write_coverage` (exists) |
 | `report <run>` | Check every `definition_of_done` item and write the one completion record | run → pass/fail per item, `workflow.completion` | `validation/report.py`, `worker.handle_complete` (exists) |
 | `drift check <source>` | Detect format drift; open a repair run | source → drift level | `validation/drift.py` (exists) |
-| `search <query>` | Search chunks and return cited passages (page and box) | query, scope → passages with locators | replaces `search/qa.py` (a fixture today); planned. **Postgres full-text** in this consolidation; embeddings deferred to a later PR |
+| `search <query>` | Search chunks and return cited passages (page and box) | query, scope → passages with locators | `search/fts.py` Postgres full-text. `regintel qa` is the same command. Embeddings deferred |
 
 A tool absorbs code: it does not wrap it. When a tool lands, the script it replaces is deleted in the same PR.
 
@@ -263,3 +263,5 @@ Jason decided:
 6. **FCC research stays as history.** `fcc_source_research.md` moved to `docs/history/` unchanged. `playbooks/sources/fcc.md` is the facts page a session reads. One long file rewritten in place would have dropped the dated observations.
 7. **Hygiene test location.** New guardrail tests live under `tests/unit/`. Existing tests stay where they are until the structure PR. The check forbids `.bak` / `.orig` / `.diff`, versioned `*2.py` and `*_v2*` names outside `migrations/`, byte-identical config files under `policy/`, `specs/`, `migrations/`, and `contracts/`, and a return of `design/`, `live/`, or `main-src/`.
 8. **Harvest ledger is migration `0004_harvest_item`.** `0003_checkpoint_capped` already landed with the worker. The table is the one §7 describes. The egress=`vm` document re-test is not run from this environment; it still has to be recorded on the production VM.
+9. **`pipelines.py` is the import path, not the implementation.** ULS, ECFS, ICFS, and the shared fetch/coverage helpers live in `uls_ingest.py`, `ecfs_ingest.py`, `icfs_ingest.py`, and `ingest_shared.py`. Callers keep `from regintel.runtime.pipelines import ...`.
+10. **Worker dispatch is a handler table.** `Worker.dispatch` maps a step name to one method. The methods stay on `Worker` because they close over that process's transport and browser.

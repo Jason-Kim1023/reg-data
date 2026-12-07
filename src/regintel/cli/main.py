@@ -29,7 +29,7 @@ def _settings(fixtures: bool):
     return settings
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="regintel")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -50,8 +50,15 @@ def main(argv: list[str] | None = None) -> int:
         help="optional audit note approver=reason; full_history starts without it",
     )
 
-    qa = sub.add_parser("qa", help="answer from document_text_chunk via FixtureRunner")
+    qa = sub.add_parser("qa", help="alias of search: cited passages from stored chunks")
     qa.add_argument("question")
+
+    search = sub.add_parser("search", help="Postgres full-text search over stored chunks")
+    search.add_argument("query")
+    search.add_argument("--scope", default=None, help="workflow.harvest_item scope_key")
+    search.add_argument("--limit", type=int, default=10)
+
+    sub.add_parser("tools", help="list every command as JSON")
 
     enqueue = sub.add_parser("enqueue", help="queue an onboard for regintel worker")
     enqueue.add_argument("target", help="scope key, for example ecfs.docket.23-320")
@@ -132,8 +139,18 @@ def main(argv: list[str] | None = None) -> int:
     crawl_portal.add_argument("--limit", type=int, default=None)
     crawl_portal.add_argument("--dry-run", action="store_true")
 
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
-    settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
+    if args.cmd == "tools":
+        from regintel.cli.registry import tool_catalog
+
+        print(json.dumps(tool_catalog(parser), indent=2))
+        return 0
+    settings = _settings(getattr(args, "fixtures", False))
     if args.cmd == "worker":
         from pathlib import Path
 
@@ -351,11 +368,17 @@ def main(argv: list[str] | None = None) -> int:
             payload = {"ok": result.status == "completed", "status": result.status, "detail": result.detail}
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload["ok"] else 1
-        from regintel.agents.runner import FixtureRunner
+        from regintel.search.fts import search_chunks
 
-        _result, answer = FixtureRunner().answer_dockets(session, args.question)
-        print(json.dumps(answer, indent=2))
-        return 0 if answer.get("ok") else 1
+        question = args.question if args.cmd == "qa" else args.query
+        payload = search_chunks(
+            session,
+            question,
+            scope=getattr(args, "scope", None),
+            limit=getattr(args, "limit", 10) or 10,
+        )
+        print(json.dumps(payload, indent=2, default=str))
+        return 0 if payload.get("ok") else 1
 
 
 if __name__ == "__main__":
