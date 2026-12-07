@@ -57,13 +57,13 @@ reg-data/
     ├── ingest/                  # canonical (bitemporal), documents
     ├── extract/                 # pdf, ocr, office, locators, persist
     ├── resolution/              # entity matching
-    ├── validation/              # coverage, attachment_audit, drift, completion
+    ├── validation/              # audit.py, report.py, drift.py
     ├── search/                  # chunk search + cited answers
-    ├── runtime/                 # worker (dispatch only), onboard, platform
+    ├── runtime/                 # worker (handler table), onboard, pipelines facade, platform
     └── api/
 ```
 
-What disappears: `design/`, `extract_probe.py`, `runtime/supervise.py`, the 2,000-line `pipelines.py`, and everything under `live/` and `main-src/`.
+What is gone: `design/` (tag `design-approved-v1`), `extract_probe.py`, and the scratch trees `live/` and `main-src/` (never tracked; listed in `.gitignore`). `runtime/supervise.py` stays; the worker CLI uses it. `runtime/pipelines.py` stays as the import path. The implementations are the per-source modules named in §11.
 
 `tests/` mirrors `src/`. Each tool has a unit test and at least one fixture-based integration test.
 
