@@ -2,6 +2,7 @@
 
 Newest first. Each line is a rule that already has a home in a playbook.
 
+- **2026-12-07.** A filing with no FRN must not create a new party when that normalized name already exists and the FRNs do not conflict. `regintel resolve parties` merges the duplicates already stored. See `sources/fcc.md`.
 - **2026-12-07.** Ofcom notice page text puts a fee above the rest of that winner's ranges. Those ranges stay with the winner, and the document title is not a winner. `fetch.parse.version` 2 rewrites a stored row whose `parser_version` is older, even when the file sha matches. See `sources/ofcom.md`.
 - **2026-12-07.** A file saved in a normal browser, with no challenge interaction, is `regintel import --file --source-url --obtained-via browser_download`. The scripted stop waits on `gate:access_block`. See `steps/access-blocks.md`.
 - **2026-12-07.** `canonical.spectrum_auction_award.price_amount` is numeric. `SUM(price_amount)` counts a bidder fee once per range. `SUM(price_for_total)` counts that fee once and a per-licence price on every row. Group by `price_currency`. See `sources/ofcom.md`.

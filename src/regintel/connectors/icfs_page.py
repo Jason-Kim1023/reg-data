@@ -12,6 +12,7 @@ FILE_NUMBER_RE = re.compile(
     r"\b([A-Z]{3}-[A-Z0-9]{2,4}-(?:[A-Z]{2,8}\d{4}|\d{8})-\d{5})\b"
 )
 FRN_RE = re.compile(r"ibfs_frn_summary&(?:amp;)?number=(\d{10})")
+_FRN_DIGITS = re.compile(r"^\d{10}$")
 CALL_RE = re.compile(r"ibfs_callsign_summary&(?:amp;)?number=([A-Za-z0-9]+)")
 SYS_RE = re.compile(r"sys_id=([0-9a-f]{32})")
 EXHIBIT_RE = re.compile(r"https://api-prod\.fcc\.gov/icfs-attachment/exp/api/v1/[0-9a-f]+")
@@ -138,7 +139,7 @@ def parse_icfs_capture(payload: dict, url: str = "") -> dict:
     for found in FILE_NUMBER_RE.findall(f"{page_url}\n{blob}"):
         if found not in numbers:
             numbers.append(found)
-    frn = ""
+    frn = _applicant_frn(payload)
     calls: list[str] = []
     for label, href in _link_pairs(payload):
         if not frn:
@@ -173,6 +174,47 @@ def _link_pairs(payload: dict) -> list[tuple[str, str]]:
             href = str(item.get("href") or item.get("url") or "")
             pairs.append((label, href))
     return pairs
+
+
+def _frn_digits(value) -> str:
+    if isinstance(value, dict):
+        return _frn_digits(value.get("display_value"))
+    text = str(value or "").strip()
+    return text if _FRN_DIGITS.match(text) else ""
+
+
+def _applicant_frn(payload: dict) -> str:
+    """The FRN on the same object as the applicant, not the first FRN in the page."""
+    found: list[str] = []
+
+    def walk(value) -> None:
+        if isinstance(value, dict):
+            applicant = ""
+            for key in ("applicant_name", "applicant"):
+                child = value.get(key)
+                if isinstance(child, str):
+                    applicant = child
+                elif isinstance(child, dict) and isinstance(child.get("display_value"), str):
+                    applicant = child["display_value"]
+            cleaned = _clean(applicant) if applicant else ""
+            if cleaned and cleaned.casefold() not in _SKIP_APPLICANT_LINES:
+                for key in ("frn", "applicant_frn"):
+                    digits = _frn_digits(value.get(key))
+                    if digits:
+                        found.append(digits)
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+        elif isinstance(value, str) and (value.startswith("{") or value.startswith("[")):
+            try:
+                walk(json.loads(value))
+            except json.JSONDecodeError:
+                return
+
+    walk(payload)
+    return found[0] if found else ""
 
 
 def _applicant_from_capture(payload: dict) -> str:

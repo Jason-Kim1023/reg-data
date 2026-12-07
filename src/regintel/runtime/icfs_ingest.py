@@ -40,6 +40,7 @@ from regintel.ingest.canonical import (
     write_filing,
     write_party,
 )
+from regintel.resolution.entities import find_or_create_party
 from regintel.runtime.ingest_shared import (
     _finish_ingest,
     _ingest_run,
@@ -166,9 +167,9 @@ def map_icfs_capture(session, *, platform, spec, ingest_id, parsed, raw, store=N
     if not applicant:
         return {"record_id": record_id, "mapped": True, "skipped": False, "gap": "applicant_missing"}
     frn = parsed.get("frn") or ""
-    party = find_by_identifier(session, "fcc.frn", frn) if frn else None
-    if party is None:
-        party = ensure_entity(session, "Party", authority_id=platform.authority_id)
+    party = find_or_create_party(
+        session, name=applicant, frn=frn, scheme="fcc.frn", authority_id=platform.authority_id
+    )
     if frn:
         add_identifier(session, party, "fcc.frn", frn, prov, received)
     kind, is_pii = classify_party(applicant)
@@ -296,9 +297,9 @@ def ingest_icfs(
             "extra": {"sys_id": sys_id},
         },
     )
-    party = find_by_identifier(session, "fcc.frn", frn) if frn else None
-    if party is None:
-        party = ensure_entity(session, "Party", authority_id=platform.authority_id)
+    party = find_or_create_party(
+        session, name=applicant, frn=frn, scheme="fcc.frn", authority_id=platform.authority_id
+    )
     if frn:
         add_identifier(session, party, "fcc.frn", frn, prov, received)
     write_party(
