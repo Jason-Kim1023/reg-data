@@ -1,7 +1,7 @@
 # Ofcom spectrum awards. Each completed award with a published winner/fee/range
 # file is parameters.auction.cases.<id>. A new award in that notice layout is
 # another case: title, date, service, and the results file. The parser is shared.
-# Bid and round files are not loaded. They are not a licence grant.
+# A bid file on a case is AuctionBid. It is not a licence grant.
 # 2026-12-07: GET from this cloud agent received a Cloudflare challenge.
 spec_format_version: "1.0"
 status: active
@@ -25,12 +25,28 @@ parameters:
         award_title: "Ofcom 700 MHz and 3.6-3.8 GHz award"
         granted_on: "2021-04-27"
         service: mobile
+        aliases:
+          bidder:
+            EE: "EE Limited"
+            H3G: "Hutchison 3G UK Limited"
+            Telefonica: "Telefónica UK Limited"
+            Vodafone: "Vodafone Limited"
         files:
           - role: full
             url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352"
             archive: none
             record: licence_block
             fixture: "ofcom/700mhz-2021/notice-reg-121.md"
+          - role: full
+            url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059"
+            archive: none
+            record: principal_bid
+            fixture: "ofcom/700mhz-2021/principal-stage-bid-data.csv"
+          - role: full
+            url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058"
+            archive: none
+            record: assignment_bid
+            fixture: "ofcom/700mhz-2021/assignment-stage-bid-data.csv"
       800mhz-2.6ghz-2013:
         award_title: "Ofcom 800 MHz and 2.6 GHz award"
         granted_on: "2013-03-01"
@@ -45,12 +61,32 @@ parameters:
         award_title: "Ofcom mmWave 26 GHz and 40 GHz award"
         granted_on: "2025-10-24"
         service: mobile
+        aliases:
+          bidder:
+            BT: "British Telecommunications Public Limited Company"
+            Telefonica: "Telefonica UK Limited"
+            Vodafone: "Vodafone Limited"
         files:
           - role: full
             url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750"
             archive: none
             record: licence_block
             fixture: "ofcom/mmwave-2025/regulation-120-results.md"
+          - role: full
+            url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---principal-stage-bids-and-results.pdf?v=407419"
+            archive: none
+            record: principal_bid
+            fixture: "ofcom/mmwave-2025/principal-stage-bids.md"
+          - role: full
+            url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---assignment-stage-bids-and-results.pdf?v=407420"
+            archive: none
+            record: assignment_bid
+            fixture: "ofcom/mmwave-2025/assignment-stage-bids.md"
+          - role: full
+            url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120---auction-bidding-data.pdf?v=407417"
+            archive: none
+            record: bidding_notice
+            fixture: "ofcom/mmwave-2025/bidding-data-notice.md"
   award_title:
     description: "Filled from the auction case. Proceeding title and event description."
     required: false
@@ -73,8 +109,8 @@ documentation:
   - {title: "Award of 700 MHz and 3.6-3.8 GHz spectrum by auction", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards/700-mhz-and-3.6-3.8-ghz-auction", kind: help_page}
   - {title: "Final auction results announced", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards/final-spectrum-auction-results", kind: notice}
   - {title: "Notice under regulation 121", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352", kind: notice}
-  - {title: "Principal stage bid data (not loaded by this spec)", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059", kind: data_dictionary}
-  - {title: "Assignment stage bid data (not loaded by this spec)", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058", kind: data_dictionary}
+  - {title: "Principal stage bid data", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059", kind: data_dictionary}
+  - {title: "Assignment stage bid data", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058", kind: data_dictionary}
   - {title: "Spectrum awards index", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards", kind: help_page}
   - {title: "800 MHz and 2.6 GHz final results, regulation 111", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392", kind: notice}
   - {title: "mmWave auction", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards/award-of-26-ghz-and-40-ghz-mmwave-spectrum-by-auction", kind: help_page}
@@ -101,7 +137,8 @@ fetch:
     parser: ofcom_auction
     # 2: ranges that follow a fee stay with that winner. The title is not a winner.
     version: 2
-  limits: {sample: 40, full: null}
+  # 700 MHz is 10 grant rows, 44 principal bids, and 19 assignment bids.
+  limits: {sample: 200, full: null}
   politeness:
     max_requests_per_min: 600
     max_concurrency: 1
@@ -127,6 +164,26 @@ records:
       - {name: freq_low_hz, path: freq_low_hz, type: integer, nullable: false, basis: observed}
       - {name: freq_high_hz, path: freq_high_hz, type: integer, nullable: false, basis: observed}
       - {name: label, path: label, type: string, basis: observed}
+  - name: principal_bid
+    grain: "one bidder in one principal-stage round"
+    key: [bid_key]
+    fields:
+      - {name: bid_key, path: bid_key, type: string, nullable: false, basis: observed}
+      - {name: bidder, path: bidder, type: string, nullable: false, basis: observed}
+      - {name: round, path: round, type: string, basis: observed}
+      - {name: amount, path: amount, type: decimal, nullable: true, basis: observed, note: "Empty when the amount cell is the token REDACTED. Zero is a real bid."}
+      - {name: redacted, path: redacted, type: boolean, basis: observed}
+      - {name: source_columns, path: source_columns, type: json, basis: observed}
+  - name: assignment_bid
+    grain: "one assignment-stage option from one bidder"
+    key: [bid_key]
+    fields:
+      - {name: bid_key, path: bid_key, type: string, nullable: false, basis: observed}
+      - {name: bidder, path: bidder, type: string, nullable: false, basis: observed}
+      - {name: band_or_lot, path: band_or_lot, type: string, basis: observed}
+      - {name: amount, path: amount, type: decimal, nullable: true, basis: observed, note: "Empty when the amount cell is the token REDACTED. Zero is a real bid."}
+      - {name: redacted, path: redacted, type: boolean, basis: observed}
+      - {name: source_columns, path: source_columns, type: json, basis: observed}
 mapping:
   ontology_version: "1.0.0"
   natural_key: "{block_key}"
@@ -177,6 +234,44 @@ mapping:
     - {type: holds, from: Party, to: Authorization}
     - {type: assigned_spectrum, from: Authorization, to: SpectrumAssignment}
     - {type: resulted_in, from: Event, to: Authorization}
+  by_record:
+    principal_bid: &auction_bid
+      natural_key: "{bid_key}"
+      record_type: principal_bid
+      entities:
+        - from: file
+          concept: Event
+          identifiers:
+            - {value: "{auction}|spectrum_auction", scheme: event.natural_key}
+          rules:
+            event_kind: "'spectrum_auction'"
+            occurred_at: granted_on
+            description: "{award_title}"
+            auction_id: "{auction}"
+        - from: row
+          concept: Party
+          identifiers: [{column: bidder, scheme: ofcom.licensee_name}]
+          rules: {display_name: bidder, party_kind: "'organization'"}
+        - from: row
+          concept: AuctionBid
+          identifiers: [{column: bid_key, scheme: auction.bid}]
+          rules:
+            auction_id: "{auction}"
+            stage: stage
+            round: round
+            bidder_name: bidder
+            amount: amount
+            currency: "'GBP'"
+            band_or_lot: band_or_lot
+            redacted: redacted
+            source_columns: source_columns
+            valid_from: "{granted_on}"
+      relationships:
+        - {type: placed, from: Party, to: AuctionBid}
+        - {type: bid_in, from: AuctionBid, to: Event}
+    assignment_bid:
+      <<: *auction_bid
+      record_type: assignment_bid
 provenance:
   locator: {url: "fetch.files URL for this award", block_key: "{block_key}"}
   timestamps: {source_published_at: "{granted_on}", legal_effective_at: "{granted_on}"}
@@ -188,5 +283,6 @@ pii:
 uncertainties:
   - {statement: "The licence fee is one total per winner. price_scope bidder means that total is repeated on each frequency range. FCC Auction 105 stores a per-licence net price and leaves price_scope empty.", basis: observed, confidence: 0.95}
   - {statement: "The fixture is the text of the notice fetched on 2026-12-07, not the PDF bytes. A live GET that receives the PDF is read with the same parser after the page text is extracted.", basis: observed, confidence: 0.9}
-  - {statement: "CSV short names (EE, H3G, Telefonica, Vodafone) are not joined to the legal names in the notice. Parties are the legal names.", basis: observed, confidence: 0.9}
-  - {statement: "Bid and round files are not fetch.files. The 2021 assignment-stage CSV prints REDACTED for 3.6 GHz. The mmWave bid files are PDFs. None of those amounts is the licence fee.", basis: observed, confidence: 0.99}
+  - {statement: "CSV and PDF short names are rewritten to the notice's legal name by the case aliases, so the bid uses the same Party as the grant. Telefónica in the 2021 notice keeps the accent. The mmWave notice spells Telefonica without one.", basis: observed, confidence: 0.95}
+  - {statement: "The 2021 assignment-stage CSV prints REDACTED for 3.6 GHz amounts. That is a null amount and redacted true. A zero in the same column is a real bid. Eligibility REDACTED on the principal CSV is not the amount.", basis: observed, confidence: 0.99}
+  - {statement: "The mmWave principal-stage fixture is the round, bidder, eligibility, and total end-of-round commitment transcribed from the published PDF on 2026-12-07. The assignment-stage fixture is the bid-price table from that PDF. The bidding-data notice names those files and has no bid rows. The results table in the assignment PDF is the grant already loaded from the regulation 120 results notice.", basis: observed, confidence: 0.9}

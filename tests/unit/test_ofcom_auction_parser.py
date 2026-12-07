@@ -21,15 +21,23 @@ def test_principal_and_assignment_counts_match_the_captured_files():
     )
     assert len(principal) == 44
     assert len(assignment) == 19
-    closing = {row["bidder"]: row["financial_exposure_gbp"] for row in principal if row["round"] == "11"}
+    closing = {row["bidder"]: row["amount"] for row in principal if row["round"] == "11"}
     assert closing == {
         "EE": "452000000",
         "H3G": "280000000",
         "Telefonica": "448000000",
         "Vodafone": "176400000",
     }
-    redacted = [row for row in assignment if row["amount"] == "REDACTED"]
+    opening = next(row for row in principal if row["round"] == "1" and row["bidder"] == "Telefonica")
+    assert opening["amount"] == "0"
+    assert opening["redacted"] == "false"
+    assert "REDACTED" in opening["source_columns"]
+    redacted = [row for row in assignment if row["redacted"] == "true"]
     assert len(redacted) == 9
+    assert {row["amount"] for row in redacted} == {""}
+    zeros = [row for row in assignment if row["amount"] == "0"]
+    assert zeros
+    assert {row["redacted"] for row in zeros} == {"false"}
 
 
 def test_each_award_case_names_its_results_file():
@@ -163,6 +171,50 @@ def test_plaintext_notice_uses_the_same_ranges():
     assert [row["winner"] for row in rows] == ["EE Limited", "Vodafone Limited"]
     assert len(rows[0]["blocks"]) == 2
     assert rows[1]["blocks"][0]["freq_low_hz"] == "3720000000"
+
+
+def test_mmwave_bid_fixtures_keep_redacted_eligibility_off_the_amount():
+    mmwave = ROOT / "samples" / "ofcom" / "mmwave-2025"
+    context = {"auction_id": "mmwave-2025", "granted_on": "2025-10-24"}
+    principal = parse("principal_bid", (mmwave / "principal-stage-bids.md").read_text(encoding="utf-8"), context)
+    assignment = parse("assignment_bid", (mmwave / "assignment-stage-bids.md").read_text(encoding="utf-8"), context)
+    notice = parse("bidding_notice", (mmwave / "bidding-data-notice.md").read_text(encoding="utf-8"), context)
+    assert len(principal) == 6
+    assert len(assignment) == 9
+    assert notice == []
+    opening = next(row for row in principal if row["round"] == "1" and row["bidder"] == "BT")
+    assert opening["amount"] == "16000000"
+    assert opening["redacted"] == "false"
+    assert "Redacted" in opening["source_columns"]
+    closing = [row for row in principal if row["round"] == "2"]
+    assert {row["amount"] for row in closing} == {"13000000"}
+    bt = next(row for row in assignment if row["bidder"] == "BT" and row["band_or_lot"] == "41.5-42.5")
+    assert bt["amount"] == "5000"
+    assert any(row["amount"] == "0" and row["redacted"] == "false" for row in assignment)
+
+
+def test_a_split_principal_sheet_uses_the_end_of_round_commitment():
+    text = """
+| Round Bidder | Eligibility | 26L requested change in demand |
+| --- | --- | --- |
+| 1 BT | Redacted | 3 |
+| 1 Telefonica | Redacted | 4 |
+
+| Total target commitment | 26L bid result |
+| --- | --- |
+| 16000000 | Fully Applied |
+| 13000000 | Fully Applied |
+
+| Total end of round commitment |
+| --- |
+| 16000000 |
+| 13000000 |
+"""
+    rows = parse("principal_bid", text, {"auction_id": "mmwave-2025"})
+    assert [(row["round"], row["bidder"], row["amount"], row["redacted"]) for row in rows] == [
+        ("1", "BT", "16000000", "false"),
+        ("1", "Telefonica", "13000000", "false"),
+    ]
 
 
 def test_cloudflare_challenge_is_a_stop_and_a_csv_is_not():

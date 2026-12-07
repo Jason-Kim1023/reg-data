@@ -23,6 +23,7 @@ CONCEPTS = [
     ("Asset", "A station, link, or other regulated asset", "canonical.asset_v"),
     ("SpectrumAssignment", "An assigned frequency", "canonical.spectrum_assignment_v"),
     ("Event", "An action, grant, or public notice", "canonical.event_v"),
+    ("AuctionBid", "A bid in one round or stage of an auction", "canonical.auction_bid_v"),
 ]
 
 RELS = [
@@ -45,6 +46,8 @@ RELS = [
     ),
     ("child_of", "Asset", "Asset", "A child asset"),
     ("resulted_in", "Event", "Authorization", "An action resulted in an authorization"),
+    ("placed", "Party", "AuctionBid", "A party placed a bid"),
+    ("bid_in", "AuctionBid", "Event", "A bid was placed in an auction"),
 ]
 
 
