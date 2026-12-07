@@ -22,10 +22,10 @@ The repo's design is sound. The failure is that every time a planned path was bl
 |---|---|---|
 | Approved design files | `design/*` was byte-identical to the runtime copies (10 files, `cmp`) | **DONE.** Deleted. Tag `design-approved-v1` keeps the snapshot |
 | ULS samples | zips and top-level `samples/l_mw_fri/` and `samples/l_mi_fri/` duplicated `samples/uls/` | **DONE.** Only `samples/uls/<name>/` remains |
-| OCR | `runtime/worker.py::try_ocr` (needs `ocrmypdf`, usually absent, so silently skipped) vs `live/docs/ocr_db.py` (Tesseract directly, works, writes word boxes) | **MERGE INTO** `extract/ocr.py` (live version wins) |
-| Non-PDF attachments | `worker.handle_document` records "attachment was not a PDF" as a gap vs `live/docs/ingest_ecfs_docs.py` (docx/rtf/txt/doc via LibreOffice) | **MERGE INTO** `extract/` (live version wins) |
+| OCR | `runtime/worker.py::try_ocr` needed `ocrmypdf` and skipped when it was absent | **DONE.** `extract/ocr.py` uses Tesseract TSV word boxes. `try_ocr` is gone |
+| Non-PDF attachments | `worker.handle_document` recorded "attachment was not a PDF" | **DONE.** `extract/office.py` reads docx, rtf, txt, and doc when LibreOffice is installed |
 | Attachment storage | `worker._store_attachment` vs `live/docs/ingest_ecfs_docs.py::store_other/link` | **MERGE INTO** `ingest/documents.py` (one function) |
-| Locators | `extract/locators.py` + `tests/test_locators.py` (uncommitted) vs `live/docs/backfill_chunk_loc.py` (re-implements the same mapping to run in bulk) | **KEEP** `locators.py`. **MERGE** the backfill loop into `regintel extract backfill-locators`. Delete the script |
+| Locators | page boxes for native PDFs; word boxes for OCR; a whole-document box for office files | **DONE.** `extract/locators.py`, `regintel extract backfill-locators`. Chunks with no locator still get `loc_ordinal=1` |
 | Probe | `extract_probe.py` + `samples/extract_probe_results.json` | **DONE.** Deleted. Acceptance totals are constants in `tests/test_acceptance.py` |
 
 ## 3. Repo code (`src/regintel/`)

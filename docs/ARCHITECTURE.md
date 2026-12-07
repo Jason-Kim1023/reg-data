@@ -104,8 +104,8 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 |---|---|---|---|
 | `ingest records <scope>` | Fetch and write records as bitemporal versions | scope → counts vs reported total | `pipelines.py` (ULS/ECFS/ICFS), `main_ecfs.py` (exists, will split by template) |
 | `ingest document <file> --item <id>` | Store a file against a ledger item; version and link it | file, item → `doc.*` rows | `worker._store_attachment`, `ingest_ecfs_docs.py` (planned) |
-| `extract run <document>` | Native text, then OCR, then (gated) vision; chunks with page and bbox | document → text version, chunks, locators | `extract/pdf.py`, `persist.py` (exists) |
-| `extract ocr`, `extract backfill-locators` | OCR scanned pages; fill locators for chunks that lack them | scope → updated text versions, locator rows | `ocr_db.py`, `backfill_chunk_loc.py`, `try_ocr` (planned) |
+| `extract run <document>` | Re-extract one stored document (native PDF or office) | document id → text version, chunks, locators | `extract/pdf.py`, `extract/office.py`, `persist.py` (exists) |
+| `extract ocr`, `extract backfill-locators` | OCR empty PDF text with Tesseract word boxes; fill missing locators | scope → updated text versions, locator rows | `extract/ocr.py`, `extract/service.py` (exists) |
 | `resolve entities <scope>` | Exact-ID merges; name-only to a review queue | scope → merges, queue | `resolution/entities.py` (exists, hard-coded; make generic) |
 
 ### Check and use

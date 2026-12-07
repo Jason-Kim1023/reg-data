@@ -74,6 +74,20 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("status", help="queue depth, running jobs, progress, and gaps")
 
+    extract = sub.add_parser("extract", help="native text, OCR, and locator backfill")
+    extract_sub = extract.add_subparsers(dest="extract_cmd", required=True)
+    extract_run = extract_sub.add_parser("run", help="re-extract one stored document")
+    extract_run.add_argument("--document", required=True, help="doc.document id")
+    extract_run.add_argument("--dry-run", action="store_true")
+    extract_ocr = extract_sub.add_parser("ocr", help="OCR stored PDFs whose active text is empty")
+    extract_ocr.add_argument("--scope", default=None, help="registry.source source_key; default is every source")
+    extract_ocr.add_argument("--dry-run", action="store_true")
+    extract_backfill = extract_sub.add_parser(
+        "backfill-locators", help="write loc_ordinal=1 for chunks that have none"
+    )
+    extract_backfill.add_argument("--scope", default=None, help="registry.source source_key")
+    extract_backfill.add_argument("--dry-run", action="store_true")
+
     args = parser.parse_args(argv)
     settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
     if args.cmd == "worker":
@@ -165,6 +179,17 @@ def main(argv: list[str] | None = None) -> int:
 
             print(json.dumps(status_report(session), indent=2, default=str))
             return 0
+        if args.cmd == "extract":
+            from regintel.extract.service import backfill_locators, extract_document, ocr_documents
+
+            if args.extract_cmd == "run":
+                payload = extract_document(session, settings, args.document, dry_run=args.dry_run)
+            elif args.extract_cmd == "ocr":
+                payload = ocr_documents(session, settings, scope=args.scope, dry_run=args.dry_run)
+            else:
+                payload = backfill_locators(session, scope=args.scope, dry_run=args.dry_run)
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok", True) else 1
         from regintel.agents.runner import FixtureRunner
 
         _result, answer = FixtureRunner().answer_dockets(session, args.question)
