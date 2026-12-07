@@ -141,6 +141,8 @@ mapping:
         status: "'closed'"
     - from: file
       concept: Event
+      identifiers:
+        - {value: "{auction}|spectrum_auction", scheme: event.natural_key}
       rules:
         event_kind: "'spectrum_auction'"
         occurred_at: granted_on

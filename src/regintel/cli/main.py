@@ -283,10 +283,23 @@ def build_parser() -> argparse.ArgumentParser:
     import_cmd.add_argument(
         "--obtained-via",
         default=None,
-        choices=["browser_download"],
+        choices=["http_get", "browser_download", "manual"],
         help="how --file was obtained. browser_download is a real browser save, not a second client",
     )
     import_cmd.add_argument("--dry-run", action="store_true")
+
+    backfill = sub.add_parser(
+        "backfill",
+        help="fill values the spec now declares onto rows already stored",
+        description="Fill values the spec now declares onto rows already stored. No file is read.",
+    )
+    backfill_sub = backfill.add_subparsers(dest="backfill_cmd", required=True)
+    backfill_currency = backfill_sub.add_parser(
+        "currency",
+        help="set price_currency from the spec on authorizations that have none",
+        description="Set price_currency from the spec on current authorizations that have none.",
+    )
+    backfill_currency.add_argument("--scope", required=True, help="scope key or source:name=value")
 
     resolve = sub.add_parser(
         "resolve",
@@ -410,6 +423,12 @@ def main(argv: list[str] | None = None) -> int:
                 source_url=args.source_url,
                 obtained_via=args.obtained_via,
             )
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok") else 1
+        if args.cmd == "backfill":
+            from regintel.ingest.tabular import backfill_declared_currency
+
+            payload = backfill_declared_currency(session, args.scope, settings)
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
         if args.cmd == "resolve":

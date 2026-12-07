@@ -92,6 +92,7 @@ ALLOWED_REGINTEL = (
     "regintel spec validate",
     "regintel spec probe",
     "regintel import",
+    "regintel backfill currency",
 )
 
 

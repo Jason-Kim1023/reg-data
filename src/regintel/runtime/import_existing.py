@@ -129,8 +129,10 @@ def _import_obtained_file(
     """One tabular file saved outside this process. The spec's parser and mapping do the load."""
     if not file or not source_url or not obtained_via:
         return {"ok": False, "reason": "pass --file, --source-url, and --obtained-via together"}
-    if obtained_via != "browser_download":
-        return {"ok": False, "reason": "obtained_via must be browser_download"}
+    from regintel.ingest.tabular import OBTAINED_VIA
+
+    if obtained_via not in OBTAINED_VIA:
+        return {"ok": False, "reason": "obtained_via must be http_get, browser_download, or manual"}
     specs = load_specs(settings.specs_dir)
     spec = find_spec(target, specs)
     if spec.get("fetch", {}).get("template") != "tabular_file":

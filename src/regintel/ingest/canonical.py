@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from regintel.db import exec_, first, scalar
+from regintel.db import all_, exec_, first, scalar
 
 
 def _now() -> datetime:
@@ -742,6 +742,35 @@ def write_event(
     description: str | None = None,
     attrs: dict | None = None,
 ) -> UUID:
+    """One current event per entity. An unchanged payload is not written again."""
+    payload = attrs or {}
+    current = all_(
+        session,
+        """
+        SELECT version_id, event_kind, description, attrs
+          FROM canonical.event_v
+         WHERE entity_id = :entity AND superseded_at IS NULL
+         ORDER BY recorded_at
+        """,
+        entity=entity_id,
+    )
+    if (
+        len(current) == 1
+        and current[0]["event_kind"] == event_kind
+        and current[0]["description"] == description
+        and _same_payload(current[0].get("attrs"), payload)
+    ):
+        return current[0]["version_id"]
+    if current:
+        exec_(
+            session,
+            """
+            UPDATE canonical.event_v
+               SET superseded_at = now()
+             WHERE entity_id = :entity AND superseded_at IS NULL
+            """,
+            entity=entity_id,
+        )
     version_id = uuid4()
     exec_(
         session,
@@ -759,7 +788,7 @@ def write_event(
         kind=event_kind,
         occurred=occurred_at,
         description=description,
-        attrs=json.dumps(attrs or {}),
+        attrs=json.dumps(payload),
         valid_from=occurred_at,
         recorded=_now(),
         prov=provenance_id,

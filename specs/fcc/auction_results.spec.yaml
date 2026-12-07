@@ -101,6 +101,8 @@ mapping:
         band: "{band}"
     - from: file
       concept: Event
+      identifiers:
+        - {value: "{auction}|notice", scheme: event.natural_key}
       rules:
         event_kind: "'notice'"
         occurred_at: "{closed_on}"

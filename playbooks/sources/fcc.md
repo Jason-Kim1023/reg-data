@@ -47,7 +47,11 @@ regintel import 'fcc.auction:auction=105' \
   --obtained-via browser_download
 ```
 
-`currency_filled` in the result is how many rows gained the currency.
+`currency_filled` in the result is how many rows gained the currency. The same fill, without reading the file again:
+
+```bash
+regintel backfill currency --scope 'fcc.auction:auction=105'
+```
 
 ```
 regintel spec probe 'fcc.auction:auction=105'

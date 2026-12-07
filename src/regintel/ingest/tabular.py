@@ -177,6 +177,9 @@ def table_from_bytes(
     }
 
 
+OBTAINED_VIA = frozenset({"http_get", "browser_download", "manual"})
+
+
 def ingest_obtained_file(
     session: Session,
     settings: Settings,
@@ -194,8 +197,8 @@ def ingest_obtained_file(
     """
     if spec.get("fetch", {}).get("template") != "tabular_file":
         return {"ok": False, "reason": "obtained file import is for tabular_file specs", "records": 0}
-    if obtained_via != "browser_download":
-        return {"ok": False, "reason": "obtained_via must be browser_download", "records": 0}
+    if obtained_via not in OBTAINED_VIA:
+        return {"ok": False, "reason": "obtained_via must be http_get, browser_download, or manual", "records": 0}
     if not str(source_url).startswith("http"):
         return {"ok": False, "reason": "source_url must be the original http(s) URL", "records": 0}
     file_path = Path(path)
@@ -633,6 +636,9 @@ def _write_entities(
         elif entity.get("when") and not _resolve(str(entity["when"]), row, params):
             continue
         rules = _rules(entity, row, params)
+        event_key = _event_natural_key(entity, row, params)
+        if concept == "Event" and event_key:
+            rules["attrs"] = {**rules["attrs"], "event_key": event_key}
         entity_id = _entity_for(
             session,
             entity,
@@ -776,6 +782,12 @@ def _entity_for(
     authority_id: UUID | None = None,
 ) -> UUID | None:
     valid_from = rules.get("valid_from") or _DEFAULT_FROM
+    event_key = _event_natural_key(entity, row, params)
+    if str(entity.get("concept")) == "Event":
+        reused = _reuse_event(session, provenance_id, rules, event_key)
+        if reused is not None:
+            _attach_event_key(session, reused, event_key, provenance_id, valid_from)
+            return reused
     for item in entity.get("identifiers") or []:
         value = _identifier_value(item, row, params)
         scheme = item.get("scheme")
@@ -797,6 +809,101 @@ def _entity_for(
     if any(_identifier_value(item, row, params) for item in entity.get("identifiers") or []):
         return created
     return None
+
+
+def _event_natural_key(entity: dict, row: dict, params: dict) -> str:
+    """source-agnostic key declared on the Event mapping, usually ``{auction}|kind``."""
+    for item in entity.get("identifiers") or []:
+        if str(item.get("scheme") or "") != "event.natural_key":
+            continue
+        return _identifier_value(item, row, params)
+    return ""
+
+
+def _reuse_event(session: Session, provenance_id: UUID, rules: dict, event_key: str) -> UUID | None:
+    """The current event for this source, kind, and key. Extra copies are closed.
+
+    A load that does not skip the row used to call ensure_entity again, because
+    an event had no identifier. The key is the spec's event.natural_key. Rows
+    written before that key existed match on the description.
+    """
+    source = first(
+        session,
+        "SELECT source_id FROM evidence.provenance WHERE provenance_id = :id",
+        id=provenance_id,
+    )
+    if source is None:
+        return None
+    rows = all_(
+        session,
+        """
+        SELECT e.entity_id
+          FROM canonical.event_v e
+          JOIN evidence.provenance p ON p.provenance_id = e.provenance_id
+         WHERE e.superseded_at IS NULL
+           AND p.source_id = :source
+           AND e.event_kind = :kind
+           AND (
+                (:key <> '' AND e.attrs->>'event_key' = :key)
+                OR (:key <> '' AND EXISTS (
+                        SELECT 1 FROM canonical.identifier i
+                         WHERE i.entity_id = e.entity_id
+                           AND i.scheme = 'event.natural_key'
+                           AND i.value = :key
+                           AND i.superseded_at IS NULL
+                   ))
+                OR (
+                    e.description IS NOT DISTINCT FROM :description
+                    AND NOT EXISTS (
+                        SELECT 1 FROM canonical.identifier i
+                         WHERE i.entity_id = e.entity_id
+                           AND i.scheme = 'event.natural_key'
+                           AND i.superseded_at IS NULL
+                           AND i.value <> :key
+                    )
+                )
+           )
+         ORDER BY e.recorded_at, e.entity_id
+        """,
+        source=source["source_id"],
+        kind=rules.get("event_kind") or "notice",
+        key=event_key,
+        description=rules.get("description"),
+    )
+    if not rows:
+        return None
+    keep = rows[0]["entity_id"]
+    for row in rows[1:]:
+        extra = row["entity_id"]
+        if extra == keep:
+            continue
+        exec_(
+            session,
+            """
+            UPDATE canonical.event_v
+               SET superseded_at = now()
+             WHERE entity_id = :entity AND superseded_at IS NULL
+            """,
+            entity=extra,
+        )
+        exec_(
+            session,
+            """
+            UPDATE graph.relationship_v
+               SET superseded_at = now()
+             WHERE from_entity_id = :entity AND superseded_at IS NULL
+            """,
+            entity=extra,
+        )
+    return keep
+
+
+def _attach_event_key(session, entity_id: UUID, event_key: str, provenance_id: UUID, valid_from) -> None:
+    if not event_key:
+        return
+    from regintel.ingest.canonical import add_identifier
+
+    add_identifier(session, entity_id, "event.natural_key", event_key, provenance_id, valid_from)
 
 
 def _identifier_value(item: dict, row: dict, params: dict) -> str:
@@ -1110,6 +1217,24 @@ def fill_declared_price_currency(session: Session, spec: dict, source_id: UUID) 
         source=source_id,
     )
     return int(result.rowcount or 0)
+
+
+def backfill_declared_currency(session: Session, target: str, settings: Settings) -> dict:
+    """Fill the spec's price_currency on rows that have none. No file is read."""
+    from regintel.connectors.spec_loader import find_spec, load_specs
+    from regintel.runtime.platform import ensure_scope, seed_platform
+
+    spec = find_spec(target, load_specs(settings.specs_dir))
+    platform = ensure_scope(session, seed_platform(session, load_specs(settings.specs_dir)), spec)
+    source_id = platform.sources[spec["source"]["key"]]
+    filled = fill_declared_price_currency(session, spec, source_id)
+    return {
+        "ok": True,
+        "scope": spec["scope"]["key"],
+        "source": spec["source"]["key"],
+        "currency": declared_price_currency(spec),
+        "currency_filled": filled,
+    }
 
 
 def _parser_name(spec: dict) -> str:
