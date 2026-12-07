@@ -23,7 +23,8 @@ _LONG_DATE = re.compile(
     re.IGNORECASE,
 )
 _HEADER = re.compile(
-    r"winning bidder|licence fee|frequencies|regulation|notification|ofcom website",
+    r"winning bidder|licence fee|frequencies|regulation|notification|ofcom website|"
+    r"award of|notice under|spectrum band|wireless telegraphy|this is a notification",
     re.IGNORECASE,
 )
 _MONTHS = {
@@ -132,23 +133,49 @@ def _markdown_licences(text: str, auction_id: str, granted_on: str) -> list[dict
 
 
 def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
+    """One winner keeps every range until the next winner.
+
+    A PDF table puts the fee on the first row of a winner and the rest of that
+    winner's ranges after the fee. Splitting the text at each fee gives those
+    ranges to the next bidder, and the document title becomes a winner.
+    """
+    granted = granted_on or _date(text)
+    open_winner = ""
+    by_winner: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip(" |")
+        if not line or _HEADER.search(line):
+            continue
+        ranges = _ranges(line)
+        fee = _FEE.search(line)
+        name = _name_on_line(line)
+        if name:
+            open_winner = name
+            if name not in by_winner:
+                by_winner[name] = {"ranges": [], "fee": "", "frequencies": []}
+                order.append(name)
+        if not open_winner:
+            continue
+        bucket = by_winner[open_winner]
+        if ranges:
+            bucket["ranges"].extend(ranges)
+            bucket["frequencies"].append(line)
+        if fee and not bucket["fee"]:
+            bucket["fee"] = fee.group(1).replace(",", "")
     found: list[dict[str, Any]] = []
-    start = 0
-    for match in _FEE.finditer(text):
-        chunk = text[start : match.start()]
-        start = match.end()
-        winner = _winner_line(chunk)
-        ranges = _ranges(chunk)
-        if not winner or not ranges:
+    for winner in order:
+        bucket = by_winner[winner]
+        if not bucket["fee"] or not bucket["ranges"]:
             continue
         found.append(
             _licence(
                 winner,
-                ranges,
-                match.group(1).replace(",", ""),
-                chunk,
+                bucket["ranges"],
+                bucket["fee"],
+                " ".join(bucket["frequencies"]),
                 auction_id,
-                granted_on or _date(text),
+                granted,
             )
         )
     return found
@@ -212,22 +239,21 @@ def _ranges(text: str) -> list[tuple[int, int]]:
     return found
 
 
-def _winner_line(chunk: str) -> str:
-    for line in chunk.splitlines():
-        line = line.strip(" |")
-        if not line or _HEADER.search(line):
-            continue
-        if _ranges(line) and not re.sub(r"[^A-Za-z]", "", _RANGE.sub("", line)).strip("andAND"):
-            # A line that is only ranges and the word "and".
-            letters = re.sub(r"[^A-Za-z]", "", _RANGE.sub("", line))
-            if letters.lower() in {"", "and"}:
-                continue
-        name = _RANGE.sub(" ", line)
-        name = re.sub(r"\band\b", " ", name, flags=re.IGNORECASE)
-        name = re.sub(r"\s+", " ", name).strip(" -–|,")
-        if name and re.search(r"[A-Za-z]", name) and not _HEADER.search(name):
-            return name
-    return ""
+def _name_on_line(line: str) -> str:
+    """A bidder name. A line that is only ranges, a fee, or a title is not one."""
+    if _HEADER.search(line):
+        return ""
+    name = _RANGE.sub(" ", line)
+    name = _FEE.sub(" ", name)
+    name = re.sub(r"\band\b", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\bMHz\b", " ", name, flags=re.IGNORECASE)
+    name = re.sub(r"\s+", " ", name).strip(" -–|,")
+    if not name or not re.search(r"[A-Za-z]", name):
+        return ""
+    letters = re.sub(r"[^A-Za-z]", "", name)
+    if letters.lower() in {"and", "mhz"}:
+        return ""
+    return name
 
 
 def _date(text: str) -> str:

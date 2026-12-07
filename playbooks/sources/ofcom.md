@@ -29,6 +29,19 @@ The principal-stage CSV (44 data rows) and the assignment-stage CSV (19 data row
 
 The fixture is the text of that notice, not the PDF bytes. A live response whose body starts with `%PDF` is turned into page text and then the same parser.
 
+Page text from the PDF puts the fee on the first row of a winner and that winner's later ranges after the fee. Those ranges stay with the winner who paid. The document title is not a winner. `fetch.parse.version` is 2. A stored row whose `locator.parser_version` is missing or lower is mapped again, even when the file sha is unchanged. A key the new parse does not emit is superseded.
+
+Correct a notice that was loaded by the old split:
+
+```bash
+regintel import 'ofcom.spectrum_auction:auction=700mhz-2021' \
+  --file /path/to/notice-reg-121.pdf \
+  --source-url 'https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352' \
+  --obtained-via browser_download
+```
+
+A live onboard that can GET the PDF does the same rewrite. Set `REGINTEL_EGRESS` to the network the file was read on.
+
 ## Access, checked 2026-12-07
 
 The award page states no rate limit. The client copies the ULS politeness: 600 per minute, no minimum delay. The tabular GET does not set a user agent. The playbook for this template says not to.

@@ -60,6 +60,34 @@ def test_notice_is_four_winners_and_ten_ranges():
     assert "3680000000" in lows
 
 
+def test_pdf_reading_order_keeps_ranges_with_the_bidder_who_paid():
+    """The notice text in PDF reading order: the fee sits above later ranges."""
+    text = (FIXTURE / "notice-reg-121.txt").read_text(encoding="utf-8")
+    licences = parse("licence", text, CONTEXT)
+    fees = {row["winner"]: row["fee_gbp"] for row in licences}
+    assert fees == {
+        "EE Limited": "475000000",
+        "Hutchison 3G UK Limited": "280000000",
+        "Telefónica UK Limited": "448000000",
+        "Vodafone Limited": "176400000",
+    }
+    assert "Award of the 700 MHz" not in fees
+    rows = parse("licence_block", text, CONTEXT)
+    assert len(rows) == 10
+    by_winner: dict[str, set[str]] = {}
+    for row in rows:
+        by_winner.setdefault(row["winner"], set()).add(row["label"])
+    assert by_winner["EE Limited"] == {
+        "723-733 MHz",
+        "778-788 MHz",
+        "738-758 MHz",
+        "3680-3720 MHz",
+    }
+    assert "3760-3800 MHz" in by_winner["Telefónica UK Limited"]
+    assert by_winner["Vodafone Limited"] == {"3720-3760 MHz"}
+    assert "738-758 MHz" not in by_winner["Hutchison 3G UK Limited"]
+
+
 def test_plaintext_notice_uses_the_same_ranges():
     text = """
     EE Limited

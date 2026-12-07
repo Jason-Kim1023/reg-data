@@ -296,19 +296,33 @@ def ingest_tabular(
     mapping = spec.get("mapping") or {}
     natural = mapping.get("natural_key") or "{row}"
     record_type = mapping.get("record_type") or ((spec.get("records") or [{}])[0].get("name") or "row")
+    parser_version = _parser_version(spec)
     home = _home_authority(session, source_id)
     file_ids: dict[str, UUID] = {}
     walked = 0
     created_n = 0
     skipped_n = 0
     planned = 0
+    kept_rows = list(loaded["rows"])
+    if cap is not None:
+        kept_rows = kept_rows[:cap]
+    new_keys = {
+        _fill(str(natural), row, params) or f"row:{index + 1}" for index, row in enumerate(kept_rows)
+    }
+    _retire_stale_parses(session, source_id, record_type, parser_version, new_keys)
     for index, row in enumerate(loaded["rows"]):
         if cap is not None and walked >= cap:
             break
         walked += 1
         raw = json.dumps(row, sort_keys=True, ensure_ascii=False)
         key = _fill(str(natural), row, params) or f"row:{index + 1}"
-        locator = {"url": loaded["url"], "row": index + 1, "member": loaded.get("member")}
+        stored_version = _stored_parser_version(session, source_id, record_type, key)
+        locator = {
+            "url": loaded["url"],
+            "row": index + 1,
+            "member": loaded.get("member"),
+            "parser_version": parser_version,
+        }
         if capture:
             locator.update(
                 {
@@ -327,9 +341,11 @@ def ingest_tabular(
             natural_key=key,
             raw=raw,
         )
-        if not created:
+        if not created and stored_version >= parser_version:
             skipped_n += 1
             continue
+        if not created:
+            _stamp_parser_version(session, record_id, parser_version)
         created_n += 1
         provenance_id = insert_provenance(
             session,
@@ -849,6 +865,99 @@ def _csv_rows(body: bytes, spec: dict) -> list[dict]:
 
 _PARSER_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _EGRESS = {"box", "webfetch", "vm", "browser", "other"}
+
+
+_FACT_TABLES = (
+    "canonical.authorization_v",
+    "canonical.party_v",
+    "canonical.spectrum_assignment_v",
+    "canonical.event_v",
+    "canonical.proceeding_v",
+    "canonical.filing_v",
+    "graph.relationship_v",
+)
+
+
+def _parser_version(spec: dict) -> int:
+    raw = ((spec.get("fetch") or {}).get("parse") or {}).get("version") or 1
+    try:
+        return max(1, int(raw))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _stored_parser_version(session: Session, source_id: UUID, record_type: str, natural_key: str) -> int:
+    row = first(
+        session,
+        """
+        SELECT COALESCE((locator->>'parser_version')::int, 0) AS version
+          FROM raw.source_record
+         WHERE source_id = :source AND record_type = :rtype AND natural_key = :key
+         ORDER BY source_record_id DESC
+         LIMIT 1
+        """,
+        source=source_id,
+        rtype=record_type,
+        key=natural_key,
+    )
+    return int(row["version"]) if row else 0
+
+
+def _stamp_parser_version(session: Session, record_id: int, version: int) -> None:
+    exec_(
+        session,
+        """
+        UPDATE raw.source_record
+           SET locator = COALESCE(locator, '{}'::jsonb) || CAST(:extra AS jsonb)
+         WHERE source_record_id = :id
+        """,
+        id=record_id,
+        extra=json.dumps({"parser_version": version}),
+    )
+
+
+def _retire_stale_parses(
+    session: Session, source_id: UUID, record_type: str, version: int, keep: set[str]
+) -> None:
+    """Supersede facts from an older parser whose keys the new parse does not emit."""
+    rows = all_(
+        session,
+        """
+        SELECT source_record_id, natural_key,
+               COALESCE((locator->>'parser_version')::int, 0) AS version
+          FROM raw.source_record
+         WHERE source_id = :source AND record_type = :rtype
+        """,
+        source=source_id,
+        rtype=record_type,
+    )
+    for row in rows:
+        if int(row["version"]) >= version or str(row["natural_key"]) in keep:
+            continue
+        _supersede_record_facts(session, int(row["source_record_id"]))
+        _stamp_parser_version(session, int(row["source_record_id"]), version)
+
+
+def _supersede_record_facts(session: Session, record_id: int) -> None:
+    facts = all_(
+        session,
+        """
+        SELECT fe.fact_table, fe.fact_version_id
+          FROM evidence.fact_evidence fe
+          JOIN evidence.provenance p ON p.provenance_id = fe.provenance_id
+         WHERE p.source_record_id = :id
+        """,
+        id=record_id,
+    )
+    for fact in facts:
+        table = str(fact["fact_table"])
+        if table not in _FACT_TABLES:
+            continue
+        exec_(
+            session,
+            f"UPDATE {table} SET superseded_at = now() WHERE version_id = :id AND superseded_at IS NULL",
+            id=fact["fact_version_id"],
+        )
 
 
 def _parser_name(spec: dict) -> str:

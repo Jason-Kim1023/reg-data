@@ -236,6 +236,10 @@ properties:
             type: string
             pattern: "^[a-z][a-z0-9_]*$"
             description: "Module under connectors/parsers/ for a file the generic CSV reader cannot shape. The template calls parse(record, text, context)."
+          version:
+            type: integer
+            minimum: 1
+            description: "Parser revision. A higher version reprocesses stored rows instead of skipping them by sha."
       page_signature:
         type: object
         description: "HTML/browser only: selectors + structural hash watched for drift."
