@@ -23,6 +23,7 @@ The playbooks are written. Start at `playbooks/README.md`. FCC hosts, limits, an
 | A JavaScript filing portal (ICFS) | `playbooks/source-types/filing-portal.md` |
 | A bulk database (ULS) | `playbooks/source-types/bulk-database.md` |
 | A paged API | `playbooks/source-types/rest-api.md` |
+| A header-row file (FCC auction results) | `playbooks/source-types/tabular-file.md`, `playbooks/sources/fcc.md` |
 | Attachments, extraction, validation, blocks, repair | `playbooks/steps/*.md` |
 | FCC facts and past lessons | `playbooks/sources/fcc.md`, `playbooks/lessons-learned.md` |
 

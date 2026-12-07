@@ -1,6 +1,6 @@
 # Tabular file
 
-When to use it: a public file whose first row is column names. CSV, or a zip that contains one CSV. The spec is the whole source. The engine has no name for the file.
+When to use it: a public file whose first row is column names. CSV, or a zip that contains one CSV. The spec is the whole source. The engine has no name for the file. FCC Auction 105 is `specs/fcc/auction_results.spec.yaml`. The facts and the onboard command are in `playbooks/sources/fcc.md`.
 
 A pipe-delimited file whose columns are positions stays on `bulk_file`. This playbook does not replace that path.
 
