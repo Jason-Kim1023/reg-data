@@ -39,7 +39,7 @@ Run `regintel tools --json` (**PLANNED**) to list every tool with its schema. Un
 | `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |
 | `regintel ingest document` | exists. Pass the harvest item id; the URL on that row is the link |
-| `regintel crawl portal` | PLANNED |
+| `regintel crawl portal` | exists for `icfs.sat`. Public UI only, 6/min and 10s. See `playbooks/source-types/filing-portal.md` |
 | `regintel ingest records`, `ingest document` | PLANNED |
 | `regintel extract run`, `extract ocr`, `extract backfill-locators` | exists. See `playbooks/steps/extract.md` |
 | `regintel resolve entities` | PLANNED |

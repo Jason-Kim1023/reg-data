@@ -463,6 +463,28 @@ def test_icfs_sat_scope_legacy_numbers_and_rendered_applicant():
     assert parsed["frn"] == "0032990756"
 
 
+def test_portal_crawl_does_not_reopen_a_stored_file_number(db):
+    seen: list[str] = []
+    home = "SAT-STA-20260101-00001\nApplicant: Example Civic Group\n"
+
+    def transport(url: str) -> FetchResponse:
+        seen.append(url)
+        return FetchResponse(200, {"content-type": "text/html"}, home.encode(), url)
+
+    first = onboard_target(
+        db, "icfs.sat", settings=_live_settings(), confirm_sample_backfill=True, transport=transport
+    )
+    assert first.detail["applications"] == ["SAT-STA-20260101-00001"]
+    assert sum("ibfs_application_summary" in url for url in seen) == 1
+    second = onboard_target(
+        db, "icfs.sat", settings=_live_settings(), confirm_sample_backfill=True, transport=transport
+    )
+    assert second.detail["applications"] == []
+    assert second.detail["skipped"] == ["SAT-STA-20260101-00001"]
+    assert sum("ibfs_application_summary" in url for url in seen) == 1
+    assert all("/api/now/table" not in url and "list.do" not in url for url in seen)
+
+
 def test_live_icfs_stores_sat_only_and_leaves_a_blank_applicant_blank(db):
     home = " ".join(
         [

@@ -125,6 +125,13 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--run", required=True, help="workflow.workflow_run id")
     report.add_argument("--dry-run", action="store_true")
 
+    crawl = sub.add_parser("crawl", help="enumerate a JavaScript portal through its public UI")
+    crawl_sub = crawl.add_subparsers(dest="crawl_cmd", required=True)
+    crawl_portal = crawl_sub.add_parser("portal", help="render public pages and download exhibits")
+    crawl_portal.add_argument("--spec", required=True, help="spec scope key, for example icfs.sat")
+    crawl_portal.add_argument("--limit", type=int, default=None)
+    crawl_portal.add_argument("--dry-run", action="store_true")
+
     args = parser.parse_args(argv)
     settings = _settings(getattr(args, "fixtures", False) or args.cmd == "qa")
     if args.cmd == "worker":
@@ -327,6 +334,23 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
+        if args.cmd == "crawl":
+            from regintel.connectors.templates.portal_crawl import icfs_profile, portal_plan
+
+            if args.spec != "icfs.sat":
+                print(json.dumps({"ok": False, "reason": "unsupported_spec", "spec": args.spec}))
+                return 1
+            profile = icfs_profile()
+            if args.dry_run or not settings.live_http:
+                payload = portal_plan(profile, limit=args.limit)
+                if not args.dry_run and not settings.live_http:
+                    payload = {"ok": False, "reason": "live_http_disabled", "plan": payload}
+                print(json.dumps(payload, indent=2))
+                return 0 if payload.get("ok") else 1
+            result = onboard_target(session, args.spec, settings=settings, confirm_sample_backfill=True)
+            payload = {"ok": result.status == "completed", "status": result.status, "detail": result.detail}
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload["ok"] else 1
         from regintel.agents.runner import FixtureRunner
 
         _result, answer = FixtureRunner().answer_dockets(session, args.question)
