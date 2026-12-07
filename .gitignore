@@ -14,3 +14,7 @@ dist/
 build/
 .coverage
 htmlcov/
+
+# Scratch trees that used to sit beside this repo. They are not source.
+live/
+main-src/
