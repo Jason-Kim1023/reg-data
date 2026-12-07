@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+from datetime import UTC
+
 from sqlalchemy import text
 
 from regintel.config import load_settings
 from regintel.connectors.spec_check import probe_target, validate_target
 from regintel.runtime.onboard import onboard_target
 
-_TARGET = "fcc.auction:auction=105,closed_on=2020-08-25,docket=19-244,band=3550-3650MHz"
+_TARGET = (
+    "fcc.auction:auction=105,closed_on=2020-08-25,docket=19-244,"
+    "band=3550-3650MHz,service=priority_access"
+)
 
 
 def test_auction_spec_validates_and_the_fixture_probe_counts_rows():
-    assert validate_target(_TARGET)["ok"] is True
+    checked = validate_target(_TARGET)
+    assert checked["ok"] is True
+    assert checked["scope"] == "auction.105"
+    assert validate_target("fcc.auction:auction=105")["scope"] == "auction.105"
     probed = probe_target(_TARGET, load_settings())
     assert probed["ok"] is True
     assert probed["live"] is False
@@ -51,4 +59,6 @@ def test_auction_105_onboards_through_the_generic_path(db):
     ).scalars().all()
     assert frns == ["0001756469", "0025568932"]
     occurred = db.execute(text("SELECT occurred_at FROM canonical.event_v")).scalar_one()
-    assert occurred.date().isoformat() == "2020-08-25"
+    assert occurred.astimezone(UTC).date().isoformat() == "2020-08-25"
+    service = db.execute(text("SELECT service FROM canonical.authorization_v")).scalars().all()
+    assert service == ["priority_access", "priority_access", "priority_access"]

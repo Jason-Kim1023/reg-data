@@ -512,6 +512,8 @@ def ingest_ecfs_live(
 
     if record_planned_gap and filer_gaps:
         gaps.append(planned_browser_download_gap([gap["url"] for gap in filer_gaps]))
+    reported = sum(int(window.get("total") or 0) for window in (cursor.get("windows") or []))
+    cursor["source_reported"] = reported
     cursor["phase"] = "done"
     save_checkpoint(
         session,
@@ -532,9 +534,16 @@ def ingest_ecfs_live(
         source_id=source_id,
         scope_key=scope_key,
         history_mode=mode,
-        summary={"filings_loaded": records_done, "windows": len(windows), "frozen_end": cursor["frozen_end"]},
+        summary={
+            "filings_loaded": records_done,
+            "records_loaded": records_done,
+            "records_reported": reported,
+            "windows": len(windows),
+            "frozen_end": cursor["frozen_end"],
+        },
         gaps=gaps,
     )
+    _stamp_reported(session, run_id, reported)
     session.commit()
     return {
         "filings": records_done,
@@ -650,9 +659,15 @@ def ingest_ecfs(
         source_id=source_id,
         scope_key=spec["scope"]["key"],
         history_mode="sample",
-        summary={"filings_loaded": filing_count, "aggregation_nonexpress": reported},
+        summary={
+            "filings_loaded": filing_count,
+            "records_loaded": filing_count,
+            "records_reported": reported,
+            "aggregation_nonexpress": reported,
+        },
         gaps=gaps,
     )
+    _stamp_reported(session, run_id, reported)
     return {
         "filings": filing_count,
         "filer_upload_urls": len(filer_gaps),
@@ -663,6 +678,22 @@ def ingest_ecfs(
         "reported": reported,
         "reconcile": recon,
     }
+
+
+def _stamp_reported(session, run_id, reported) -> None:
+    """Keep the API total on the run so a later coverage query can see it."""
+    if reported is None:
+        return
+    exec_(
+        session,
+        """
+        UPDATE workflow.workflow_run
+           SET context = COALESCE(context, '{}'::jsonb) || CAST(:extra AS jsonb)
+         WHERE run_id = :run
+        """,
+        extra=json.dumps({"source_reported": int(reported)}),
+        run=run_id,
+    )
 
 
 def _proceeding(session, platform, proc: dict, raw_sha: str, ingest_id: UUID, spec: dict | None = None) -> UUID:

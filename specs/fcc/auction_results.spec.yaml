@@ -24,6 +24,9 @@ parameters:
   band:
     description: "Band label from the public notice, stored on the proceeding. Not a per-license frequency."
     required: false
+  service:
+    description: "Service label stored on each authorization. Auction 105 uses priority_access."
+    required: false
 fixtures:
   file: "auctions/auction105_results_by_license.zip"
 scope:
@@ -112,7 +115,7 @@ mapping:
       identifiers: [{column: license, scheme: fcc.license}]
       rules:
         status: "'granted'"
-        service: "'priority_access'"
+        service: "{service}"
         gross_license_price: gross_license_price
         net_license_price: net_license_price
         bidding_credit_type: bidding_credit_type

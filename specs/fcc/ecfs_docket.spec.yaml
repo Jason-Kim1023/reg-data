@@ -51,10 +51,13 @@ import:
     scope_field: proceedings.name
     scope_value: "{docket}"
     record_type: filing
+coverage:
+  relationship: filed_in
+  scope_identifier: {scheme: fcc.docket, value: "{docket}"}
 scope:
   key: "ecfs.docket.{docket}"
-  description: "Filings, proceeding metadata, and attachments for WC docket 23-320 (Safeguarding and Securing the Open Internet). Pilot set for document_extract, together with ICFS SAT exhibits."
-  filter: {proceedings.name: "23-320"}
+  description: "Filings, proceeding metadata, and attachments for one ECFS docket. The docket number is the scope parameter."
+  filter: {proceedings.name: "{docket}"}
 documentation:
   - {title: "ECFS public API", url: "https://www.fcc.gov/ecfs/public-api-docs.html", kind: api_docs}
   - {title: "api.data.gov keys", url: "https://api.data.gov/signup/", kind: help_page}

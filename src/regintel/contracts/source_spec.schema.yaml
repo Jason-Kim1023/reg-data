@@ -26,6 +26,19 @@ properties:
     type: object
     description: "How already-fetched files and existing rows map into raw.source_record and workflow.harvest_item."
     additionalProperties: true
+  coverage:
+    type: object
+    description: "How to count records for one scope when several scopes share a source."
+    additionalProperties: false
+    properties:
+      relationship: {type: string}
+      scope_identifier:
+        type: object
+        additionalProperties: false
+        required: [scheme, value]
+        properties:
+          scheme: {type: string}
+          value: {type: string}
   status:
     enum: [active, draft, parked]
     description: "parked = kept as a draft, excluded from the mock / current implementation slice (ELS as of 2026-12-05)."
