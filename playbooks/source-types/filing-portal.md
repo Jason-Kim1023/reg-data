@@ -23,6 +23,25 @@ regintel crawl portal --spec icfs.sat --recapture /tmp/icfs-recapture.txt
 
 The lines are the file numbers, not a source name. `REGINTEL_LIVE_HTTP=1` is required for the live crawl.
 
+Filings that already have a raw row and no applicant are the list. Write that result to the file, one number per line:
+
+```sql
+SELECT regexp_replace(sr.natural_key, '^icfs:', '')
+  FROM raw.source_record sr
+  JOIN evidence.provenance p ON p.source_record_id = sr.source_record_id
+  JOIN canonical.filing_v f
+    ON f.provenance_id = p.provenance_id AND f.superseded_at IS NULL
+ WHERE sr.record_type = 'application'
+   AND sr.natural_key LIKE 'icfs:%'
+   AND NOT EXISTS (
+        SELECT 1
+          FROM graph.relationship_v r
+         WHERE r.from_entity_id = f.entity_id
+           AND r.rel_type = 'applied_by'
+           AND r.superseded_at IS NULL
+   );
+```
+
 ## Done
 
 Every SAT file number on the rendered lists is stored or skipped, exhibits are stored or gap-with-reason, and the coverage report names any history the lists do not show.
