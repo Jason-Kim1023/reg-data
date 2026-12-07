@@ -1,0 +1,29 @@
+title: Auction bid
+target: canonical.auction_bid_v
+kind: concept
+change_size: large
+why: >
+  A completed Ofcom award publishes the licence grant (winner, ranges, fee)
+  and, for some awards, the round bids that did not become that grant.
+  The 2021 principal-stage file is a CSV with one row per bidder per round
+  and award-specific lot columns. The 2021 assignment-stage CSV is one row
+  per bidder option, and the 3.6 GHz amounts are the published token
+  REDACTED. The 2025 mmWave principal-stage and assignment-stage files are
+  PDFs with different columns. Those rows are in scope as full history.
+  They are not a licence, not the one auction event, and not a docket filing.
+  Loading them onto Authorization, Event, or Filing would make a bid look
+  like a grant and would change SUM(price_for_total).
+alternatives:
+  - "Store the bid on Authorization.attrs next to price_amount. Rejected: a round bid is not a grant, and the award view would count it."
+  - "Store the bid columns on the auction Event.attrs. Rejected: one event is the award, not one row per round."
+  - "Store the bid as a Filing. Rejected: a bid is not a docket submission."
+  - "Leave the files unloaded. That is the current onboard until this proposal is accepted."
+columns:
+  - auction_id
+  - stage
+  - round
+  - bidder_name
+  - amount
+  - currency
+  - band_or_lot
+  - source_columns
