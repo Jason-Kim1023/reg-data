@@ -39,6 +39,7 @@ from regintel.extract.persist import store_pdf, supersede_text
 from regintel.extract.service import store_office_bytes
 from regintel.fetch.guard import host_of
 from regintel.fetch.http import httpx_transport
+from regintel.fetch.ledger import bind_download, plan_item, sha256_bytes
 from regintel.fetch.store import store_for
 from regintel.policy.loader import load_policy
 from regintel.runtime.pipelines import (
@@ -463,6 +464,8 @@ class Worker:
         host = payload.get("host") or host_of(url)
         cooled = self._cooled_reason(session, job["run_id"], host)
         if cooled:
+            run = self._run(session, job["run_id"])
+            self._ledger(session, run, url, status="gap", reason=cooled)
             return Outcome(
                 "done",
                 detail={"url": url, "host": host, "outcome": "gap", "reason": cooled},
@@ -499,7 +502,12 @@ class Worker:
                 note.get("challenge"),
             )
         detail = {"url": url, "host": host, "reason": harvested.reason}
-        body_ready = harvested.action == "store" and (harvested.body or b"").startswith(b"%PDF")
+        body = harvested.body or b""
+        body_ready = harvested.action == "store" and bool(body)
+        download_method = "browser" if any(
+            str(note.get("mode")) == "browser" and 200 <= int(note.get("status") or 0) < 300
+            for note in harvested.notes
+        ) else "get"
         self._note_browser_streak(session, run, host, harvested.notes, stored=body_ready)
         if harvested.action == "retry":
             floor = max(interval_ms / 1000.0, float(harvested.retry_after or 0))
@@ -507,15 +515,16 @@ class Worker:
             return Outcome("retry", reason=harvested.reason, delay_s=max(delay, floor), detail=detail)
         if harvested.action == "park":
             detail["outcome"] = "parked"
+            self._ledger(session, run, url, status="gap", method=download_method, reason=harvested.reason)
             return Outcome(
                 "park",
                 reason=harvested.reason,
                 policy_key="hard_rules.no_access_bypass",
                 detail=detail,
             )
-        body = harvested.body or b""
         if harvested.action != "store" or not body:
             detail["outcome"] = "gap"
+            self._ledger(session, run, url, status="gap", method=download_method, reason=harvested.reason or "not_stored")
             if vm_needs_allowlist(self.settings.egress, harvested.notes, stored=False):
                 self._enqueue_fcc_access_request(session, job["run_id"])
             return Outcome("done", detail=detail)
@@ -526,6 +535,9 @@ class Worker:
         if version_id is None:
             detail["outcome"] = "gap"
             detail["reason"] = method if method not in {"", "gap"} else "attachment was not stored"
+            self._ledger(
+                session, run, url, status="gap", method=download_method, reason=detail["reason"]
+            )
             return Outcome("done", detail=detail)
         if method == "needs_vision":
             policy = load_policy(self.settings.policy_path)
@@ -534,6 +546,15 @@ class Worker:
                 detail["outcome"] = "parked"
                 detail["reason"] = "vision fallback spends money"
                 detail["agent_runtime"] = "not_called"
+                self._ledger(
+                    session,
+                    run,
+                    url,
+                    status="stored",
+                    method=download_method,
+                    body=body,
+                    version_id=version_id,
+                )
                 return Outcome("park", reason=gate.reason, policy_key=gate.policy_key, detail=detail)
             completion = self.agent.complete(
                 session,
@@ -548,6 +569,16 @@ class Worker:
             if not completion.ok or not completion.text.strip():
                 detail["outcome"] = "gap"
                 detail["reason"] = completion.error or "extraction fallback returned no text"
+                self._ledger(
+                    session,
+                    run,
+                    url,
+                    status="stored",
+                    method=download_method,
+                    body=body,
+                    version_id=version_id,
+                    reason=detail["reason"],
+                )
                 return Outcome("done", detail=detail)
             supersede_text(
                 session,
@@ -558,10 +589,39 @@ class Worker:
             )
             detail["outcome"] = "stored"
             detail["method"] = "vision"
+            self._ledger(
+                session, run, url, status="stored", method=download_method, body=body, version_id=version_id
+            )
             return Outcome("done", detail=detail)
         detail["outcome"] = "stored"
         detail["method"] = method
+        self._ledger(
+            session, run, url, status="stored", method=download_method, body=body, version_id=version_id
+        )
         return Outcome("done", detail=detail)
+
+    def _ledger(
+        self,
+        session,
+        run,
+        url: str,
+        *,
+        status: str,
+        method: str | None = None,
+        body: bytes | None = None,
+        version_id: UUID | None = None,
+        reason: str | None = None,
+    ) -> None:
+        bind_download(
+            session,
+            scope_key=run["scope_key"],
+            url=url,
+            status=status,
+            method=method,
+            sha256=sha256_bytes(body) if status == "stored" and body else None,
+            document_version_id=version_id,
+            gap_reason=reason,
+        )
 
     def _store_attachment(self, session, run, url: str, body: bytes) -> tuple[UUID | None, str]:
         handle = tempfile.NamedTemporaryFile(prefix="regintel-", suffix=".pdf", delete=False)
@@ -996,6 +1056,9 @@ class Worker:
                 priority=50,
                 idempotency_key=key,
             )
+            scope = payload.get("scope_key")
+            if scope:
+                plan_item(session, scope_key=str(scope), url=url)
             if before is None:
                 existing += 1
 

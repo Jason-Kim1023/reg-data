@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import zipfile
 from pathlib import Path
@@ -84,6 +85,18 @@ def test_worker_stores_txt_with_a_locator(db, monkeypatch):
     assert row["extractor"] == "office"
     assert row["loc_ordinal"] == 1
     assert row["page"] == 1
+    ledger = db.execute(
+        text(
+            """
+            SELECT source_url, status, method, raw_sha256
+              FROM workflow.harvest_item
+            """
+        )
+    ).mappings().one()
+    assert ledger["source_url"] == url
+    assert ledger["status"] == "stored"
+    assert ledger["method"] == "browser"
+    assert ledger["raw_sha256"] == hashlib.sha256(b"A plain text filing.\n").hexdigest()
 
 
 def test_backfill_restores_a_missing_locator(db, tmp_path: Path):

@@ -1,6 +1,6 @@
 # Consolidation inventory
 
-Status: **in progress.** PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. Later rows are still open.
+Status: **in progress.** PR 1 (hygiene) deleted `design/` (tag `design-approved-v1`), deduped ULS samples to `samples/uls/`, moved planning notes to `docs/history/`, and deleted `extract_probe.py`. PR 2 landed locators, Tesseract OCR, and office extraction. PR 3 records each attachment URL in `workflow.harvest_item` when the bytes are saved. Later rows are still open.
 Surveyed 2026-12-06: `pr5-src` (PR #5 tree), `main-src` (older hand-synced copy), `live/` (scratch scripts that actually loaded the data).
 This file is a working document for the consolidation PRs. Delete it when the last PR (see `ARCHITECTURE.md` §9) merges.
 
@@ -24,7 +24,7 @@ The repo's design is sound. The failure is that every time a planned path was bl
 | ULS samples | zips and top-level `samples/l_mw_fri/` and `samples/l_mi_fri/` duplicated `samples/uls/` | **DONE.** Only `samples/uls/<name>/` remains |
 | OCR | `runtime/worker.py::try_ocr` needed `ocrmypdf` and skipped when it was absent | **DONE.** `extract/ocr.py` uses Tesseract TSV word boxes. `try_ocr` is gone |
 | Non-PDF attachments | `worker.handle_document` recorded "attachment was not a PDF" | **DONE.** `extract/office.py` reads docx, rtf, txt, and doc when LibreOffice is installed |
-| Attachment storage | `worker._store_attachment` vs `live/docs/ingest_ecfs_docs.py::store_other/link` | **MERGE INTO** `ingest/documents.py` (one function) |
+| Attachment storage | `worker._store_attachment` vs `live/docs/ingest_ecfs_docs.py::store_other/link` | **DONE.** `ingest/documents.py` stores a file against a `harvest_item`; the worker binds the URL when it saves the bytes |
 | Locators | page boxes for native PDFs; word boxes for OCR; a whole-document box for office files | **DONE.** `extract/locators.py`, `regintel extract backfill-locators`. Chunks with no locator still get `loc_ordinal=1` |
 | Probe | `extract_probe.py` + `samples/extract_probe_results.json` | **DONE.** Deleted. Acceptance totals are constants in `tests/test_acceptance.py` |
 
@@ -87,6 +87,6 @@ A strict older copy of PR #5: no worker, queue, browser, OCR or locator code, an
 3. Whole-portal enumeration and crawl for ICFS.
 4. Content-vs-filing audit (the repo has none).
 5. Bulk locator backfill and OCR word boxes.
-6. Download-time URL→file mapping in a harvest ledger (the repo's Playwright path records bytes; `live/` matched files after the fact, which must not be ported as the mapper). There is no desktop-browser ingest path to keep: the 23-320 desktop harvest is history only.
+6. Download-time URL→file mapping in a harvest ledger. **DONE.** `workflow.harvest_item` (migration `0004_harvest_item`) is written when GET or Playwright saves the bytes, and `regintel ingest document` uses the URL already on that row. The after-the-fact matcher is not ported. The 23-320 desktop harvest stays history only. The egress=`vm` re-test of a few attachment URLs is still a manual step on the production VM.
 
-Items 1–5 are ported from `live/`. Item 6 is new: `workflow.harvest_item`, filled by GET and Playwright, see `ENGINEERING.md` §6.
+Items 1, 2, 5, and 6 are done in the repo. Items 3 and 4 are still open.
