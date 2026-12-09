@@ -22,9 +22,10 @@ def coverage_by_source(session: Session) -> dict:
     """One row per onboarded scope: records versus the source total, and attachment counts.
 
     This is the "is every source complete" query. A scope appears when it has a
-    workflow run. Records are the source total: a later run's checkpoint does
-    not hide rows already stored for the scope. The reported total is the
-    largest source total across that scope's runs.
+    workflow run. Where the scope has awards or bids, the count is the current
+    entities only: a superseded authorization or bid is not loaded. Awards and
+    bids are reported separately. The reported total is the largest source
+    total across that scope's runs.
     """
     rows = all_(
         session,
@@ -85,7 +86,11 @@ def coverage_by_source(session: Session) -> dict:
         context = _json(row["context"])
         summary = _json(row["reachable_summary"])
         reported = _reported_total(session, row["scope_key"], summary, context)
-        loaded = _loaded_count(session, row, summary, context)
+        entities = _current_entities(session, str(row["scope_key"]))
+        if entities["known"]:
+            loaded = entities["awards"] + entities["bids"]
+        else:
+            loaded = _loaded_count(session, row, summary, context)
         attachments = {
             "total": int(row["total"]),
             "downloaded": int(row["downloaded"]),
@@ -99,6 +104,8 @@ def coverage_by_source(session: Session) -> dict:
                 "scope": row["scope_key"],
                 "run_id": str(row["run_id"]),
                 "records_loaded": loaded,
+                "awards": entities["awards"],
+                "bids": entities["bids"],
                 "records_reported": None if reported is None else int(reported),
                 "records_match": reported is not None and loaded == int(reported),
                 "attachments": attachments,
@@ -107,6 +114,50 @@ def coverage_by_source(session: Session) -> dict:
     payload = {"ok": True, "sources": sources}
     audit(session, "regintel", "coverage.sources", "all", {"sources": len(sources)})
     return payload
+
+
+def _current_entities(session: Session, scope_key: str) -> dict:
+    """Current award blocks and bids ingested in this scope. Superseded versions do not count.
+
+    An award is one spectrum block. Several blocks can share one licence.
+    """
+    row = first(
+        session,
+        """
+        WITH linked AS (
+          SELECT fe.fact_table, fe.fact_version_id
+            FROM evidence.fact_evidence fe
+            JOIN evidence.provenance p ON p.provenance_id = fe.provenance_id
+            JOIN raw.source_record sr ON sr.source_record_id = p.source_record_id
+            JOIN raw.ingest_run ir ON ir.ingest_run_id = sr.ingest_run_id
+            JOIN workflow.workflow_run wr ON wr.run_id = ir.workflow_run_id
+           WHERE wr.scope_key = :scope
+             AND fe.fact_table IN (
+               'canonical.spectrum_assignment_v', 'canonical.auction_bid_v'
+             )
+        )
+        SELECT
+          (SELECT count(DISTINCT s.entity_id)
+             FROM canonical.spectrum_assignment_v s
+             JOIN linked l
+               ON l.fact_version_id = s.version_id
+              AND l.fact_table = 'canonical.spectrum_assignment_v'
+            WHERE s.superseded_at IS NULL) AS awards,
+          (SELECT count(DISTINCT b.entity_id)
+             FROM canonical.auction_bid_v b
+             JOIN linked l
+               ON l.fact_version_id = b.version_id
+              AND l.fact_table = 'canonical.auction_bid_v'
+            WHERE b.superseded_at IS NULL) AS bids,
+          (SELECT count(*) FROM linked) AS known
+        """,
+        scope=scope_key,
+    )
+    return {
+        "awards": int((row or {}).get("awards") or 0),
+        "bids": int((row or {}).get("bids") or 0),
+        "known": int((row or {}).get("known") or 0) > 0,
+    }
 
 
 def _loaded_count(session: Session, row, summary: dict, context: dict) -> int:

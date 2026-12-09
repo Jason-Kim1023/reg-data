@@ -134,7 +134,11 @@ L Band design pages, not the licence: <https://www.ofcom.org.uk/spectrum/spectru
 
 The fixture is the text of that notice, not the PDF bytes. A live response whose body starts with `%PDF` is turned into page text and then the same parser.
 
-Page text from the PDF puts the fee on the first row of a winner and that winner's later ranges after the fee. Those ranges stay with the winner who paid. The document title is not a winner. A company name wrapped onto the next line stays one winner, and the licence fee is the largest amount on that winner, so an additional price of £0 does not replace it. A PDF header that splits the last letter (`commitmen t`) is one word, and a tie between commitment columns uses the Total column. `fetch.parse.version` is 3. A stored row whose `locator.parser_version` is missing or lower is mapped again, even when the file sha is unchanged. A key the new parse does not emit is superseded.
+Page text from the PDF puts the fee on the first row of a winner and that winner's later ranges after the fee. Those ranges stay with the winner who paid. The document title is not a winner. A company name split around the frequency column stays one winner until it ends in Limited or Company, and the licence fee is the largest amount on that winner, so an additional price of £0 does not replace it. A PDF header that splits the last letter (`commitmen t`) is one word, and a tie between commitment columns uses the Total column. `fetch.parse.version` is 4. A stored row whose `locator.parser_version` is missing or lower is mapped again, even when the file sha is unchanged. A key the new parse does not emit is superseded only when it belongs to the file or auction being imported. The version on any other row is left alone.
+
+A spectrum access licence PDF, such as licence 309189, is not an award table. Importing it stores the PDF on the current award for that holder and does not add or retire rows. The fee stays the one from the award notice. A licence PDF with no matching award, and any other award PDF the parser cannot read, is `unsupported_format`.
+
+`regintel repair parses` puts back facts that an earlier version bump superseded without reading their file, and drops the version stamp on those rows. Run it once on a database that still has that damage. A second run changes nothing.
 
 A second load of the same auction used to open another event. The oldest event is kept and relationships move onto it. `alembic upgrade head` (through `0012_obtained_via_and_events`) does that for events already stored.
 

@@ -93,6 +93,7 @@ ALLOWED_REGINTEL = (
     "regintel spec probe",
     "regintel import",
     "regintel backfill currency",
+    "regintel repair parses",
 )
 
 

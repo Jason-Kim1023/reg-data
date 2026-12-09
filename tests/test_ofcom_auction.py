@@ -3,12 +3,63 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
+import pymupdf
 from sqlalchemy import text
 
 from regintel.config import load_settings
+from regintel.ingest.repair import restore_retired_parses
+from regintel.ingest.tabular import _stamp_parser_version, _supersede_record_facts
+from regintel.runtime.import_existing import import_existing
 from regintel.runtime.onboard import onboard_target
-from regintel.validation.report import report_run
+from regintel.validation.report import coverage_by_source, report_run
+
+_ROOT = Path(__file__).resolve().parents[1]
+_AWARD_FILES = (
+    (
+        "700mhz-2021",
+        "ofcom/700mhz-2021/notice-reg-121.md",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352",
+        "licence_block",
+    ),
+    (
+        "800mhz-2.6ghz-2013",
+        "ofcom/800mhz-2.6ghz-2013/final-results.md",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392",
+        "licence_block",
+    ),
+    (
+        "mmwave-2025",
+        "ofcom/mmwave-2025/regulation-120-results.md",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750",
+        "licence_block",
+    ),
+    (
+        "2.3-3.4ghz-2018",
+        "ofcom/2.3-3.4ghz-2018/regulation-111.pdf",
+        "https://web.archive.org/web/20180706190941/https://www.ofcom.org.uk/__data/assets/pdf_file/0018/112932/Regulation-111-Final-outcome-of-award.pdf",
+        "licence_block",
+    ),
+    (
+        "3g-2000",
+        "ofcom/3g-2000/winners.md",
+        "https://web.archive.org/web/20070930031550/http://www.ofcom.org.uk/static/archive/spectrumauctions/press/200427.htm",
+        "licence_block",
+    ),
+    (
+        "1452-1492mhz-2008",
+        "ofcom/1452-1492mhz-2008/licence-309189.md",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/7920-licence-variation-1.4ghz/statement/sa_1452_licence_qualcomm_0309189.pdf?v=334701",
+        "licence_block",
+    ),
+    (
+        "700mhz-2021",
+        "ofcom/700mhz-2021/assignment-stage-bid-data.csv",
+        "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058",
+        "assignment_bid",
+    ),
+)
 
 _OFCOM = "ofcom.spectrum_auction:auction=700mhz-2021"
 _AUCTION_105 = "fcc.auction:auction=105,closed_on=2020-08-25,docket=19-244,band=3550-3650MHz"
@@ -89,7 +140,18 @@ def test_a_new_parser_version_rewrites_a_stale_price(db):
             """
         )
     ).scalar_one()
-    assert stale == 3
+    assert stale == 0
+    rewritten = db.execute(
+        text(
+            """
+            SELECT max((locator->>'parser_version')::int)
+              FROM raw.source_record
+             WHERE record_type = 'licence_block'
+               AND natural_key <> '700mhz-2021:Award of the 700 MHz:1:2'
+            """
+        )
+    ).scalar_one()
+    assert rewritten == 4
 
 
 def test_ofcom_award_is_one_query_with_auction_105(db):
@@ -282,3 +344,207 @@ def test_archived_awards_keep_the_published_fees(db):
     assert all(value == "true" for key, value in archived.items() if key.startswith("2.3-3.4ghz-2018:"))
     assert all(value == "true" for key, value in archived.items() if key.startswith("3g-2000:"))
     assert all(value is None for key, value in archived.items() if key.startswith("1452-1492mhz-2008:"))
+
+
+def _counts(db) -> tuple[dict[str, int], dict[str, int]]:
+    awards = db.execute(
+        text("SELECT auction_id, count(*) AS n FROM canonical.spectrum_auction_award GROUP BY auction_id")
+    ).all()
+    bids = db.execute(
+        text(
+            """
+            SELECT auction_id, count(*) AS n
+              FROM canonical.auction_bid_v
+             WHERE superseded_at IS NULL
+             GROUP BY auction_id
+            """
+        )
+    ).all()
+    return (
+        {row.auction_id: int(row.n) for row in awards},
+        {row.auction_id: int(row.n) for row in bids},
+    )
+
+
+def _stored_version(db, auction: str, record_type: str) -> int | None:
+    return db.execute(
+        text(
+            """
+            SELECT max(COALESCE((locator->>'parser_version')::int, 0))
+              FROM raw.source_record
+             WHERE record_type = :rtype
+               AND natural_key LIKE :prefix
+            """
+        ),
+        {"rtype": record_type, "prefix": f"{auction}:%"},
+    ).scalar()
+
+
+def test_reimporting_one_auction_does_not_retire_the_others(db):
+    settings = load_settings()
+    for auction, _fixture, _url, _record in _AWARD_FILES:
+        if _record != "licence_block":
+            continue
+        loaded = onboard_target(
+            db,
+            f"ofcom.spectrum_auction:auction={auction}",
+            settings=settings,
+            confirm_sample_backfill=True,
+        )
+        assert loaded.status == "completed", loaded.detail
+    awards, bids = _counts(db)
+    assert awards == {
+        "700mhz-2021": 10,
+        "800mhz-2.6ghz-2013": 16,
+        "mmwave-2025": 6,
+        "2.3-3.4ghz-2018": 5,
+        "3g-2000": 14,
+        "1452-1492mhz-2008": 1,
+    }
+    assert bids == {"700mhz-2021": 63, "mmwave-2025": 15}
+    listed = {row["scope"]: row for row in coverage_by_source(db)["sources"]}
+    seven_hundred = listed["ofcom.auction.700mhz-2021"]
+    assert seven_hundred["awards"] == 10
+    assert seven_hundred["bids"] == 63
+    assert seven_hundred["records_loaded"] == 73
+    db.execute(
+        text(
+            """
+            UPDATE raw.source_record
+               SET locator = COALESCE(locator, '{}'::jsonb) || '{"parser_version": 0}'::jsonb
+            """
+        )
+    )
+    seen: set[tuple[str, str]] = set()
+    for auction, fixture, url, record in _AWARD_FILES:
+        again = import_existing(
+            db,
+            f"ofcom.spectrum_auction:auction={auction}",
+            settings=settings,
+            file=str(_ROOT / "samples" / fixture),
+            source_url=url,
+            obtained_via="browser_download",
+        )
+        assert again["ok"] is True, again
+        assert _counts(db) == (awards, bids)
+        assert _stored_version(db, auction, record) == 4
+        seen.add((auction, record))
+        for other, _fixture, _url, other_record in _AWARD_FILES:
+            if (other, other_record) in seen or other_record != record:
+                continue
+            assert _stored_version(db, other, other_record) == 0
+    assert _stored_version(db, "mmwave-2025", "assignment_bid") == 0
+    assert _stored_version(db, "mmwave-2025", "principal_bid") == 0
+
+
+def test_repair_parses_restores_a_wiped_auction_once(db):
+    settings = load_settings()
+    for auction in ("700mhz-2021", "800mhz-2.6ghz-2013"):
+        loaded = onboard_target(
+            db,
+            f"ofcom.spectrum_auction:auction={auction}",
+            settings=settings,
+            confirm_sample_backfill=True,
+        )
+        assert loaded.status == "completed", loaded.detail
+    before = _counts(db)
+    victims = db.execute(
+        text(
+            """
+            SELECT source_record_id
+              FROM raw.source_record
+             WHERE natural_key LIKE '800mhz-2.6ghz-2013:%'
+               AND record_type = 'licence_block'
+            """
+        )
+    ).scalars().all()
+    for record_id in victims:
+        _supersede_record_facts(db, int(record_id))
+        _stamp_parser_version(db, int(record_id), 4)
+    assert _counts(db)[0].get("800mhz-2.6ghz-2013", 0) == 0
+    preview = restore_retired_parses(db, dry_run=True)
+    assert preview["restored"] == len(victims)
+    assert _counts(db)[0].get("800mhz-2.6ghz-2013", 0) == 0
+    restored = restore_retired_parses(db)
+    assert restored["restored"] == len(victims)
+    assert _counts(db) == before
+    assert _stored_version(db, "800mhz-2.6ghz-2013", "licence_block") == 0
+    assert restore_retired_parses(db)["restored"] == 0
+
+
+def test_a_spectrum_access_licence_pdf_attaches_to_the_existing_award(db, tmp_path):
+    settings = load_settings()
+    loaded = onboard_target(
+        db,
+        "ofcom.spectrum_auction:auction=1452-1492mhz-2008",
+        settings=settings,
+        confirm_sample_backfill=True,
+    )
+    assert loaded.status == "completed", loaded.detail
+    document = pymupdf.open()
+    page = document.new_page()
+    for index, line in enumerate(
+        (
+            "SPECTRUM ACCESS LICENCE",
+            "Licence number 309189",
+            "Licensee: Qualcomm UK Spectrum Limited",
+            "Date of issue: 16 May 2008",
+            "1452-1492 MHz",
+        )
+    ):
+        page.insert_text((72, 72 + index * 18), line)
+    path = tmp_path / "sa_1452_licence_qualcomm_0309189.pdf"
+    document.save(path)
+    document.close()
+    url = (
+        "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/"
+        "7920-licence-variation-1.4ghz/statement/sa_1452_licence_qualcomm_0309189.pdf?v=334701"
+    )
+    attached = import_existing(
+        db,
+        "ofcom.spectrum_auction:auction=1452-1492mhz-2008",
+        settings=settings,
+        file=str(path),
+        source_url=url,
+        obtained_via="browser_download",
+    )
+    assert attached["ok"] is True, attached
+    assert attached["records"] == 0
+    awards, _bids = _counts(db)
+    assert awards == {"1452-1492mhz-2008": 1}
+    row = db.execute(
+        text(
+            """
+            SELECT attrs->>'price_amount' AS price_amount,
+                   attrs->>'licence_number' AS licence_number,
+                   attrs->>'source_document_version_id' AS document_version_id
+              FROM canonical.authorization_v
+             WHERE superseded_at IS NULL
+               AND attrs->>'auction_id' = '1452-1492mhz-2008'
+            """
+        )
+    ).one()
+    assert Decimal(row.price_amount) == Decimal("8334000")
+    assert row.licence_number == "309189"
+    assert row.document_version_id
+    stored = db.execute(
+        text("SELECT count(*) FROM doc.document_version WHERE document_version_id = CAST(:id AS uuid)"),
+        {"id": row.document_version_id},
+    ).scalar_one()
+    assert stored == 1
+    blank = pymupdf.open()
+    blank.new_page().insert_text((72, 72), "This page is not an award notice.")
+    blank_path = tmp_path / "blank.pdf"
+    blank.save(blank_path)
+    blank.close()
+    rejected = import_existing(
+        db,
+        "ofcom.spectrum_auction:auction=1452-1492mhz-2008",
+        settings=settings,
+        file=str(blank_path),
+        source_url="https://www.ofcom.org.uk/siteassets/resources/documents/not-an-award.pdf",
+        obtained_via="manual",
+    )
+    assert rejected["ok"] is False
+    assert rejected["reason"] == "unsupported_format"
+    assert _counts(db)[0] == {"1452-1492mhz-2008": 1}

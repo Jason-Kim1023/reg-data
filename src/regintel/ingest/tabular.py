@@ -322,11 +322,34 @@ def ingest_tabular(
         mapped = _apply_aliases(row, spec)
         key = _fill(str(natural), row, params) or f"row:{index + 1}"
         planned_rows.append((index, row, mapped, row_mapping, str(record_type), key))
+    if not planned_rows:
+        empty = _empty_tabular_file(
+            session,
+            settings,
+            source_id,
+            scope_key,
+            run_id,
+            ingest_id,
+            loaded,
+            params,
+            gaps,
+        )
+        if empty is not None:
+            return empty
     keys_by_type: dict[str, set[str]] = {}
     for _index, _row, _mapped, _row_mapping, record_type, key in planned_rows:
         keys_by_type.setdefault(record_type, set()).add(key)
+    file_urls = {str(part.get("url") or "") for part in parts if part.get("url")}
     for record_type, keys in keys_by_type.items():
-        _retire_stale_parses(session, source_id, record_type, parser_version, keys)
+        _retire_stale_parses(
+            session,
+            source_id,
+            record_type,
+            parser_version,
+            keys,
+            auction=str(params.get("auction") or ""),
+            urls=file_urls,
+        )
     for index, row, mapped, row_mapping, record_type, key in planned_rows:
         walked += 1
         raw = json.dumps(row, sort_keys=True, ensure_ascii=False)
@@ -1199,13 +1222,26 @@ def _stamp_parser_version(session: Session, record_id: int, version: int) -> Non
 
 
 def _retire_stale_parses(
-    session: Session, source_id: UUID, record_type: str, version: int, keep: set[str]
+    session: Session,
+    source_id: UUID,
+    record_type: str,
+    version: int,
+    keep: set[str],
+    *,
+    auction: str = "",
+    urls: set[str] | None = None,
 ) -> None:
-    """Supersede facts from an older parser whose keys the new parse does not emit."""
+    """Supersede older facts from this file or auction whose keys the new parse omits.
+
+    Another auction of the same source is left alone. The version on a record
+    that this parse did not read is left as it was, so importing that record's
+    own file still rewrites it.
+    """
+    file_urls = {url for url in (urls or set()) if url}
     rows = all_(
         session,
         """
-        SELECT source_record_id, natural_key,
+        SELECT source_record_id, natural_key, locator,
                COALESCE((locator->>'parser_version')::int, 0) AS version
           FROM raw.source_record
          WHERE source_id = :source AND record_type = :rtype
@@ -1216,8 +1252,196 @@ def _retire_stale_parses(
     for row in rows:
         if int(row["version"]) >= version or str(row["natural_key"]) in keep:
             continue
+        if not _same_parse_scope(row, auction, file_urls):
+            continue
         _supersede_record_facts(session, int(row["source_record_id"]))
-        _stamp_parser_version(session, int(row["source_record_id"]), version)
+
+
+def _same_parse_scope(row, auction: str, urls: set[str]) -> bool:
+    """True when this stored row came from the file or auction now being parsed."""
+    key = str(row.get("natural_key") or "")
+    if auction and (key == auction or key.startswith(auction + ":")):
+        return True
+    locator = row.get("locator") or {}
+    if isinstance(locator, str):
+        locator = json.loads(locator)
+    url = str((locator or {}).get("url") or "")
+    return bool(url and url in urls)
+
+
+def _empty_tabular_file(
+    session,
+    settings,
+    source_id: UUID,
+    scope_key: str,
+    run_id: UUID,
+    ingest_id: UUID,
+    loaded: dict,
+    params: dict,
+    gaps: list[dict],
+) -> dict | None:
+    """A results file with no rows. A spectrum access licence attaches to the award.
+
+    Any other PDF that the award parser does not read is unsupported_format.
+    A notice that is supposed to contribute no rows, such as a bidding notice,
+    stays a successful empty load.
+    """
+    body = loaded.get("body") or b""
+    record = str(loaded.get("record") or "")
+    text = _body_text(body) if body else ""
+    licence = None
+    if text:
+        from regintel.connectors.parsers.ofcom_auction import spectrum_access_licence
+
+        licence = spectrum_access_licence(text)
+    if licence:
+        attached = _attach_licence_pdf(
+            session,
+            settings,
+            source_id,
+            scope_key,
+            run_id,
+            body,
+            str(loaded.get("url") or ""),
+            str(params.get("auction") or ""),
+            licence,
+        )
+        if attached:
+            _record_run(session, settings, run_id, source_id, scope_key, loaded, 0, gaps)
+            _finish_ingest(session, ingest_id, {"records": 0, "attached": 1})
+            return {
+                "ok": True,
+                "records": 0,
+                "created": 0,
+                "skipped": 0,
+                "reported": 0,
+                "attached": 1,
+                "document_version_id": attached,
+                "url": loaded.get("url"),
+                "content_type": loaded.get("content_type"),
+                "gaps": gaps,
+            }
+        gaps.append(
+            {
+                "what": loaded.get("url") or "licence",
+                "why": "unsupported_format",
+                "host": _host(str(loaded.get("url") or "")),
+            }
+        )
+        loaded = {**loaded, "reason": "unsupported_format"}
+        _record_run(session, settings, run_id, source_id, scope_key, loaded, 0, gaps)
+        _finish_ingest(session, ingest_id, {"records": 0, "reason": "unsupported_format"})
+        return {
+            "ok": False,
+            "records": 0,
+            "created": 0,
+            "skipped": 0,
+            "reported": 0,
+            "reason": "unsupported_format",
+            "url": loaded.get("url"),
+            "content_type": loaded.get("content_type"),
+            "gaps": gaps,
+        }
+    if body.startswith(b"%PDF") and record in {"", "licence_block"}:
+        gaps.append(
+            {
+                "what": loaded.get("url") or "table",
+                "why": "unsupported_format",
+                "host": _host(str(loaded.get("url") or "")),
+            }
+        )
+        loaded = {**loaded, "reason": "unsupported_format"}
+        _record_run(session, settings, run_id, source_id, scope_key, loaded, 0, gaps)
+        _finish_ingest(session, ingest_id, {"records": 0, "reason": "unsupported_format"})
+        return {
+            "ok": False,
+            "records": 0,
+            "created": 0,
+            "skipped": 0,
+            "reported": 0,
+            "reason": "unsupported_format",
+            "url": loaded.get("url"),
+            "content_type": loaded.get("content_type"),
+            "gaps": gaps,
+        }
+    return None
+
+
+def _attach_licence_pdf(
+    session,
+    settings,
+    source_id: UUID,
+    scope_key: str,
+    run_id: UUID,
+    body: bytes,
+    url: str,
+    auction: str,
+    licence: dict,
+) -> str | None:
+    """Store the licence PDF on the current award it documents. None if that award is absent."""
+    if not body.startswith(b"%PDF") or not auction:
+        return None
+    rows = all_(
+        session,
+        """
+        SELECT a.entity_id, p.display_name
+          FROM canonical.authorization_v a
+          JOIN graph.relationship_v holds
+            ON holds.to_entity_id = a.entity_id
+           AND holds.rel_type = 'holds'
+           AND holds.superseded_at IS NULL
+          JOIN canonical.party_v p
+            ON p.entity_id = holds.from_entity_id
+           AND p.superseded_at IS NULL
+         WHERE a.superseded_at IS NULL
+           AND a.attrs->>'auction_id' = :auction
+        """,
+        auction=auction,
+    )
+    wanted = str(licence.get("licensee") or "").casefold()
+    matched = [row["entity_id"] for row in rows if str(row.get("display_name") or "").casefold() == wanted]
+    if not matched:
+        return None
+    from tempfile import NamedTemporaryFile
+
+    from regintel.extract.persist import store_pdf
+    from regintel.fetch.store import store_for
+
+    with NamedTemporaryFile(suffix=".pdf") as handle:
+        handle.write(body)
+        handle.flush()
+        version_id = store_pdf(
+            session,
+            store_for(settings),
+            source_id=source_id,
+            path=Path(handle.name),
+            source_url=url,
+            title=f"Spectrum access licence {licence.get('licence_number') or ''}".strip(),
+            doc_kind="licence",
+            scope_key=scope_key,
+            run_id=run_id,
+            source_document_ref=url or str(licence.get("licence_number") or ""),
+        )
+    if version_id is None:
+        return None
+    for entity_id in matched:
+        exec_(
+            session,
+            """
+            UPDATE canonical.authorization_v
+               SET attrs = attrs || CAST(:extra AS jsonb)
+             WHERE entity_id = :entity AND superseded_at IS NULL
+            """,
+            entity=entity_id,
+            extra=json.dumps(
+                {
+                    "source_document_version_id": str(version_id),
+                    "source_document_url": url,
+                    "licence_number": licence.get("licence_number") or "",
+                }
+            ),
+        )
+    return str(version_id)
 
 
 def _supersede_record_facts(session: Session, record_id: int) -> None:
@@ -1237,7 +1461,7 @@ def _supersede_record_facts(session: Session, record_id: int) -> None:
             continue
         exec_(
             session,
-            f"UPDATE {table} SET superseded_at = now() WHERE version_id = :id AND superseded_at IS NULL",
+            f"UPDATE {table} SET superseded_at = GREATEST(recorded_at, clock_timestamp()) WHERE version_id = :id AND superseded_at IS NULL",
             id=fact["fact_version_id"],
         )
 
