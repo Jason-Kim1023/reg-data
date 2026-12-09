@@ -22,10 +22,10 @@ def coverage_by_source(session: Session) -> dict:
     """One row per onboarded scope: records versus the source total, and attachment counts.
 
     This is the "is every source complete" query. A scope appears when it has a
-    workflow run. Where the scope has awards or bids, the count is the current
-    entities only: a superseded authorization or bid is not loaded. Awards and
-    bids are reported separately. The reported total is the largest source
-    total across that scope's runs.
+    workflow run. Where the scope has awards or bids, records_loaded is the
+    current award blocks. Bids are a separate column. A superseded block or
+    bid does not count. The reported total is the largest source total across
+    that scope's runs.
     """
     rows = all_(
         session,
@@ -88,7 +88,7 @@ def coverage_by_source(session: Session) -> dict:
         reported = _reported_total(session, row["scope_key"], summary, context)
         entities = _current_entities(session, str(row["scope_key"]))
         if entities["known"]:
-            loaded = entities["awards"] + entities["bids"]
+            loaded = entities["awards"]
         else:
             loaded = _loaded_count(session, row, summary, context)
         attachments = {

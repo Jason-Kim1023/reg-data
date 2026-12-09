@@ -151,7 +151,7 @@ def test_a_new_parser_version_rewrites_a_stale_price(db):
             """
         )
     ).scalar_one()
-    assert rewritten == 4
+    assert rewritten == 5
 
 
 def test_ofcom_award_is_one_query_with_auction_105(db):
@@ -406,7 +406,7 @@ def test_reimporting_one_auction_does_not_retire_the_others(db):
     seven_hundred = listed["ofcom.auction.700mhz-2021"]
     assert seven_hundred["awards"] == 10
     assert seven_hundred["bids"] == 63
-    assert seven_hundred["records_loaded"] == 73
+    assert seven_hundred["records_loaded"] == 10
     db.execute(
         text(
             """
@@ -427,7 +427,7 @@ def test_reimporting_one_auction_does_not_retire_the_others(db):
         )
         assert again["ok"] is True, again
         assert _counts(db) == (awards, bids)
-        assert _stored_version(db, auction, record) == 4
+        assert _stored_version(db, auction, record) == 5
         seen.add((auction, record))
         for other, _fixture, _url, other_record in _AWARD_FILES:
             if (other, other_record) in seen or other_record != record:
@@ -483,16 +483,11 @@ def test_a_spectrum_access_licence_pdf_attaches_to_the_existing_award(db, tmp_pa
     assert loaded.status == "completed", loaded.detail
     document = pymupdf.open()
     page = document.new_page()
-    for index, line in enumerate(
-        (
-            "SPECTRUM ACCESS LICENCE",
-            "Licence number 309189",
-            "Licensee: Qualcomm UK Spectrum Limited",
-            "Date of issue: 16 May 2008",
-            "1452-1492 MHz",
-        )
-    ):
-        page.insert_text((72, 72 + index * 18), line)
+    licence_text = (_ROOT / "samples" / "ofcom" / "1452-1492mhz-2008" / "licence-309189.layout.txt").read_text(
+        encoding="utf-8"
+    )
+    for index, line in enumerate(line for line in licence_text.splitlines() if line.strip()):
+        page.insert_text((72, 72 + index * 14), line[:110])
     path = tmp_path / "sa_1452_licence_qualcomm_0309189.pdf"
     document.save(path)
     document.close()
@@ -548,3 +543,75 @@ def test_a_spectrum_access_licence_pdf_attaches_to_the_existing_award(db, tmp_pa
     assert rejected["ok"] is False
     assert rejected["reason"] == "unsupported_format"
     assert _counts(db)[0] == {"1452-1492mhz-2008": 1}
+
+
+def test_layout_text_creates_only_the_named_winners(db):
+    settings = load_settings()
+    notices = (
+        (
+            "700mhz-2021",
+            "ofcom/700mhz-2021/notice-reg-121.layout.txt",
+            "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352",
+            {"EE Limited", "Hutchison 3G UK Limited", "Telefónica UK Limited", "Vodafone Limited"},
+            10,
+        ),
+        (
+            "800mhz-2.6ghz-2013",
+            "ofcom/800mhz-2.6ghz-2013/final-results.layout.txt",
+            "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392",
+            {
+                "Everything Everywhere Limited",
+                "Hutchison 3G UK Limited",
+                "Niche Spectrum Ventures Limited",
+                "Telefónica UK Limited",
+                "Vodafone Limited",
+            },
+            16,
+        ),
+        (
+            "mmwave-2025",
+            "ofcom/mmwave-2025/regulation-120-results.layout.txt",
+            "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750",
+            {
+                "British Telecommunications Public Limited Company",
+                "Telefonica UK Limited",
+                "Vodafone Limited",
+            },
+            6,
+        ),
+    )
+    for auction, fixture, url, names, blocks in notices:
+        loaded = import_existing(
+            db,
+            f"ofcom.spectrum_auction:auction={auction}",
+            settings=settings,
+            file=str(_ROOT / "samples" / fixture),
+            source_url=url,
+            obtained_via="browser_download",
+        )
+        assert loaded["ok"] is True, loaded
+        winners = db.execute(
+            text("SELECT DISTINCT winner_name FROM canonical.spectrum_auction_award WHERE auction_id = :auction"),
+            {"auction": auction},
+        ).scalars().all()
+        parties = db.execute(
+            text(
+                """
+                SELECT DISTINCT p.display_name
+                  FROM canonical.party_v p
+                  JOIN graph.relationship_v holds
+                    ON holds.from_entity_id = p.entity_id
+                   AND holds.rel_type = 'holds'
+                   AND holds.superseded_at IS NULL
+                  JOIN canonical.authorization_v a
+                    ON a.entity_id = holds.to_entity_id
+                   AND a.superseded_at IS NULL
+                 WHERE p.superseded_at IS NULL
+                   AND a.attrs->>'auction_id' = :auction
+                """
+            ),
+            {"auction": auction},
+        ).scalars().all()
+        assert set(winners) == names
+        assert set(parties) == names
+        assert _counts(db)[0][auction] == blocks
