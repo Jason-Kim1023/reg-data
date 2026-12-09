@@ -296,6 +296,24 @@ def test_l_band_licence_text_is_one_fee_and_one_range():
     assert rows[0]["freq_high_hz"] == "1492000000"
 
 
+def test_a_spectrum_access_licence_is_not_an_award_table():
+    from regintel.connectors.parsers.ofcom_auction import spectrum_access_licence
+
+    text = """
+    SPECTRUM ACCESS LICENCE
+    Licence number 309189
+    Licensee: Qualcomm UK Spectrum Limited
+    16 May 2008
+    1452-1492 MHz
+    """
+    found = spectrum_access_licence(text)
+    assert found is not None
+    assert found["licence_number"] == "309189"
+    assert found["licensee"] == "Qualcomm UK Spectrum Limited"
+    assert found["freq_low_hz"] == "1452000000"
+    assert parse("licence_block", text, {"auction_id": "1452-1492mhz-2008"}) == []
+
+
 def test_a_wrapped_2013_name_keeps_the_licence_fee_not_the_zero_additional_price():
     text = (ROOT / "samples" / "ofcom" / "800mhz-2.6ghz-2013" / "final-results.md").read_text(encoding="utf-8")
     rows = parse("licence_block", text, {"auction_id": "800mhz-2.6ghz-2013", "granted_on": "2013-03-01"})

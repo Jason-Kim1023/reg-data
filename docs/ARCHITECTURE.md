@@ -109,6 +109,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 | `extract run <document>` | Re-extract one stored document (native PDF or office) | document id → text version, chunks, locators | `extract/pdf.py`, `extract/office.py`, `persist.py` (exists) |
 | `extract ocr`, `extract backfill-locators` | OCR empty or low-text PDFs with Tesseract word boxes. Claim one document at a time (`SKIP LOCKED`, optional shard) and commit it. A later pass sees new low-text PDFs. Fill missing locators | scope → updated text versions, page locators | `extract/ocr.py`, `extract/service.py` (exists) |
 | `resolve parties` | Merge current parties that share a normalized name of at least three characters and at most one identifier. Commit in batches. Look the name up by index. Queue a resemblance that shares a token | parties → superseded duplicates, `same_as`, review queue | `resolution/entities.py` (exists) |
+| `repair parses` | Restore facts superseded by a parser version that did not read their file, and drop that version stamp. A second run changes nothing | — → restored count | `ingest/repair.py` (exists) |
 
 ### Check and use
 

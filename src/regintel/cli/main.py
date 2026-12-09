@@ -301,6 +301,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     backfill_currency.add_argument("--scope", required=True, help="scope key or source:name=value")
 
+    repair = sub.add_parser(
+        "repair",
+        help="restore rows a parse retired without reading them",
+        description=(
+            "Restore facts superseded by a parser version bump that did not read their file. "
+            "A second run changes nothing."
+        ),
+    )
+    repair_sub = repair.add_subparsers(dest="repair_cmd", required=True)
+    repair_parses = repair_sub.add_parser(
+        "parses",
+        help="un-retire records stamped by a parse of a different file",
+        description=(
+            "Put back current facts for a file whose rows were all superseded while another "
+            "file of the same source and record type is still current. Drop the parser version "
+            "stamp on those rows so their own file can be read again."
+        ),
+    )
+    repair_parses.add_argument("--dry-run", action="store_true")
+
     resolve = sub.add_parser(
         "resolve",
         help="merge parties that are the same organization",
@@ -429,6 +449,12 @@ def main(argv: list[str] | None = None) -> int:
             from regintel.ingest.tabular import backfill_declared_currency
 
             payload = backfill_declared_currency(session, args.scope, settings)
+            print(json.dumps(payload, indent=2, default=str))
+            return 0 if payload.get("ok") else 1
+        if args.cmd == "repair":
+            from regintel.ingest.repair import restore_retired_parses
+
+            payload = restore_retired_parses(session, dry_run=bool(args.dry_run))
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload.get("ok") else 1
         if args.cmd == "resolve":

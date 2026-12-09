@@ -10,10 +10,11 @@ Base price
 Additional prices
 Licence fee paid
 
-Everything Everywhere
-Limited
+Everything
 796-801 MHz
+Everywhere
 837-842 MHz
+Limited
 2535-2570 MHz
 2655-2690 MHz
 £588,876,000
@@ -21,33 +22,34 @@ Limited
 £588,876,000
 
 Hutchison 3G
-UK Limited
 791-796 MHz
+UK Limited
 832-837 MHz
 £225,000,000
 £0
 £225,000,000
 
-Niche Spectrum Ventures
-Limited
+Niche Spectrum
 2520-2535 MHz
+Ventures
 2640-2655 MHz
+Limited
 2595-2620 MHz
 £186,476,000
 £15,061,179
 £201,537,179
 
 Telefónica
-UK Limited
 811-821 MHz
+UK Limited
 852-862 MHz
 £550,000,000
 £0
 £550,000,000
 
 Vodafone
-Limited
 801-811 MHz
+Limited
 842-852 MHz
 2500-2520 MHz
 2620-2640 MHz

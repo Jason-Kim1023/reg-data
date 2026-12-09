@@ -43,6 +43,12 @@ _SUFFIX_LINE = re.compile(
     r"^(?:limited|ltd\.?|plc|inc\.?|incorporated|uk limited|public limited company|limited company)$",
     re.IGNORECASE,
 )
+_NAME_CLOSED = re.compile(
+    r"(?:limited|ltd\.?|plc|inc\.?|incorporated|company|corporation|llp)\.?$",
+    re.IGNORECASE,
+)
+_LICENCE_NUMBER = re.compile(r"licen[cs]e\s*(?:no\.?|number)?\s*[:.]?\s*(\d{4,})", re.IGNORECASE)
+_LICENSEE = re.compile(r"licensee\s*:\s*(.+)", re.IGNORECASE)
 _SPLIT_WORD = re.compile(r"([A-Za-z]{4,}) ([A-Za-z])\b")
 _MONTHS = {
     "january": 1,
@@ -73,6 +79,8 @@ def parse(record: str, text: str, context: dict[str, Any] | None = None) -> list
     if record in {"principal_bid", "assignment_bid"}:
         return _bid_rows(record, text, auction_id, str(ctx.get("tables") or ""))
     if record == "bidding_notice":
+        return []
+    if record in {"licence", "licence_block"} and spectrum_access_licence(text):
         return []
     if record == "licence":
         granted = str(ctx.get("granted_on") or "") or _date(text)
@@ -438,13 +446,47 @@ def _markdown_licences(text: str, auction_id: str, granted_on: str) -> list[dict
     return found
 
 
+def _name_closed(name: str) -> bool:
+    """A legal name is complete once it ends in Limited, Company, or the like."""
+    return bool(name and _NAME_CLOSED.search(name))
+
+
 def _continue_name(current: str, name: str) -> str:
-    """A wrapped legal suffix stays on the winner above it. Empty means a new name."""
-    if not current or not _SUFFIX_LINE.fullmatch(name):
+    """Append a wrapped name fragment. Empty means this line starts a new winner."""
+    if not current or not name:
         return ""
     if current.lower().endswith(name.lower()):
         return current
-    return f"{current} {name}"
+    if not _name_closed(current):
+        return f"{current} {name}"
+    if _SUFFIX_LINE.fullmatch(name):
+        return f"{current} {name}"
+    return ""
+
+
+def spectrum_access_licence(text: str) -> dict[str, str] | None:
+    """A spectrum access licence, not an award results table.
+
+    The licence names the holder, the licence number, and the frequencies.
+    The fee stays on the award notice. None when the text is that notice.
+    """
+    if "spectrum access" not in text.lower() or not re.search(r"licen[cs]e", text, re.IGNORECASE):
+        return None
+    if re.search(r"winning bidder|licence fee", text, re.IGNORECASE):
+        return None
+    number = _LICENCE_NUMBER.search(text)
+    licensee = _LICENSEE.search(text)
+    ranges = _ranges(text)
+    if not number or not licensee or not ranges:
+        return None
+    low_hz, high_hz, _label = ranges[0]
+    return {
+        "licence_number": number.group(1),
+        "licensee": licensee.group(1).splitlines()[0].strip(),
+        "freq_low_hz": str(low_hz),
+        "freq_high_hz": str(high_hz),
+        "granted_on": _date(text),
+    }
 
 
 def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
@@ -453,9 +495,9 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
     A PDF table puts the fee on the first row of a winner and the rest of that
     winner's ranges after the fee. Splitting the text at each fee gives those
     ranges to the next bidder, and the document title becomes a winner. A name
-    wrapped so the last line is only "Limited" or "Public Limited Company"
-    stays that winner. The licence fee is the largest amount: a later £0
-    additional price does not replace it.
+    split around the frequency column stays one winner until it ends in a legal
+    suffix. The licence fee is the largest amount: a later £0 additional price
+    does not replace it.
     """
     granted = granted_on or _date(text)
     open_winner = ""
@@ -463,10 +505,12 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
     order: list[str] = []
     for raw_line in text.splitlines():
         line = raw_line.strip(" |")
-        if not line or _HEADER.search(line):
+        if not line or _HEADER.search(line) or _LONG_DATE.fullmatch(line):
             continue
         ranges = _ranges(line)
         name = _name_on_line(line)
+        if name and _LONG_DATE.fullmatch(name):
+            name = ""
         if name:
             continued = _continue_name(open_winner, name)
             if continued:
@@ -474,6 +518,9 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
                     by_winner[continued] = by_winner.pop(open_winner)
                     order[order.index(open_winner)] = continued
                 open_winner = continued
+                if open_winner not in by_winner:
+                    by_winner[open_winner] = {"ranges": [], "fee": "", "frequencies": []}
+                    order.append(open_winner)
             elif not _SUFFIX_LINE.fullmatch(name):
                 open_winner = name
                 if name not in by_winner:
