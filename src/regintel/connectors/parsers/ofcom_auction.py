@@ -4,6 +4,9 @@ A results notice is a table of winner, frequencies, and fee. One cell can
 hold several ranges. Each range becomes one spectrum block. The fee is the
 winner's total, not a price per block. When a notice also prints a base
 price, the last amount is the licence fee. GHz and the word "to" are ranges.
+`context["layout"] == "licence_fee_line"` is the 2018 regulation 111 PDF:
+a line that is only one £ amount closes the ranges since the previous close,
+and a wrapped "Limited" stays on that winner. That layout is not the default.
 Bid and round files are parsed only when the spec names that record. They
 are not loaded as licence grants.
 """
@@ -31,6 +34,7 @@ _HEADER = re.compile(
     r"award of|notice under|spectrum band|wireless telegraphy|this is a notification",
     re.IGNORECASE,
 )
+_NAME_SUFFIX = re.compile(r"^(?:Limited|Ltd|PLC|Inc|Incorporated)$", re.IGNORECASE)
 _MONTHS = {
     "january": 1,
     "february": 2,
@@ -63,10 +67,10 @@ def parse(record: str, text: str, context: dict[str, Any] | None = None) -> list
         return []
     if record == "licence":
         granted = str(ctx.get("granted_on") or "") or _date(text)
-        return _licences(text, auction_id, granted)
+        return _licences(text, auction_id, granted, str(ctx.get("layout") or ""))
     if record == "licence_block":
         granted = str(ctx.get("granted_on") or "") or _date(text)
-        return _flat_blocks(_licences(text, auction_id, granted))
+        return _flat_blocks(_licences(text, auction_id, granted, str(ctx.get("layout") or "")))
     raise KeyError(record)
 
 
@@ -361,10 +365,12 @@ def _unique_bids(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return unique
 
 
-def _licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
+def _licences(text: str, auction_id: str, granted_on: str, layout: str = "") -> list[dict[str, Any]]:
     table = _markdown_licences(text, auction_id, granted_on)
     if table:
         return table
+    if layout == "licence_fee_line":
+        return _fee_line_licences(text, auction_id, granted_on)
     return _plaintext_licences(text, auction_id, granted_on)
 
 
@@ -448,6 +454,74 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
                 granted,
             )
         )
+    return found
+
+
+def _fee_line_licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
+    """One licence fee per range, for a PDF that prints base price and then the fee.
+
+    A line that is only one £ amount is the licence fee and closes the ranges
+    collected since the previous close. The same winner can have a second fee
+    on the next range. A following line that is only "Limited" stays on the
+    name above it. The default plaintext rule, last fee wins for every range
+    of a winner, is unchanged.
+    """
+    granted = granted_on or _date(text)
+    pending = ""
+    winner = ""
+    ranges: list[tuple[int, int, str]] = []
+    frequencies: list[str] = []
+    found: list[dict[str, Any]] = []
+    closed = False
+
+    def close(fee: str) -> None:
+        nonlocal ranges, frequencies, closed
+        if not winner or not ranges or not fee:
+            return
+        licence = _licence(winner, ranges, fee, " ".join(frequencies), auction_id, granted)
+        low_hz, high_hz, _label = ranges[0]
+        if len(ranges) == 1:
+            licence["licence_key"] = f"{auction_id}:{winner}:{low_hz}:{high_hz}"
+        found.append(licence)
+        ranges = []
+        frequencies = []
+        closed = True
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip(" |•\t")
+        if not line or _HEADER.search(line):
+            continue
+        ranges_here = _ranges(line)
+        fees = list(_FEE.finditer(line))
+        leftover = re.sub(r"\s+", "", _FEE.sub("", line))
+        if ranges_here:
+            if closed:
+                closed = False
+            if pending:
+                winner = pending
+            ranges.extend(ranges_here)
+            frequencies.append(line)
+            continue
+        if len(fees) == 1 and leftover == "":
+            close(fees[0].group(1).replace(",", ""))
+            continue
+        if fees:
+            continue
+        name = _name_on_line(line)
+        if not name:
+            continue
+        if _NAME_SUFFIX.fullmatch(name) and pending:
+            pending = f"{pending} {name}"
+            if not ranges:
+                winner = pending
+            continue
+        if ranges and not closed:
+            pending = f"{pending} {name}".strip()
+            winner = pending
+            continue
+        pending = name
+        winner = name
+        closed = False
     return found
 
 

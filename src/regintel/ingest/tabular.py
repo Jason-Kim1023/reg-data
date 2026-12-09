@@ -238,7 +238,10 @@ def ingest_obtained_file(
     parsed["sha256"] = sha
     parsed["content_type"] = parsed.get("content_type") or _header_type({}, body)
     parsed["record"] = str((entry or {}).get("record") or "")
+    parsed["archived_copy"] = bool((entry or {}).get("archived_copy"))
     capture = {"url": source_url, "sha256": sha, "obtained_via": obtained_via, "egress": egress}
+    if parsed["archived_copy"]:
+        capture["archived_copy"] = True
     detail = ingest_tabular(session, settings, platform, spec, run_id, prepared=parsed, capture=capture)
     detail["sha256"] = sha
     detail["obtained_via"] = obtained_via
@@ -360,6 +363,9 @@ def ingest_tabular(
         if not created:
             _stamp_parser_version(session, record_id, parser_version)
         created_n += 1
+        row_capture = dict(capture or {})
+        if part.get("archived_copy"):
+            row_capture["archived_copy"] = True
         provenance_id = insert_provenance(
             session,
             source_id=source_id,
@@ -367,7 +373,7 @@ def ingest_tabular(
             method="template_tabular",
             source_identifier=key,
             integration_version_id=version_id,
-            capture=capture,
+            capture=row_capture or None,
         )
         row_ids = _write_entities(
             session,
@@ -495,6 +501,7 @@ def _load_fixture_entry(spec: dict, settings: Settings, entry: dict) -> dict:
     parsed["url"] = str(entry.get("url") or path.as_uri())
     parsed["http_status"] = 200
     parsed["record"] = str(entry.get("record") or "")
+    parsed["archived_copy"] = bool(entry.get("archived_copy"))
     return parsed
 
 
@@ -517,6 +524,7 @@ def _stored_parts(session, settings: Settings, source_id: UUID, loaded: dict, ca
                 "http_status": loaded.get("http_status"),
                 "member": loaded.get("member"),
                 "record": loaded.get("record") or "",
+                "archived_copy": bool(loaded.get("archived_copy")),
                 "start": 0,
                 "end": len(loaded.get("rows") or []),
             }
@@ -571,6 +579,7 @@ def _merge_loaded(loaded: list[dict]) -> dict:
                 "http_status": item.get("http_status"),
                 "member": item.get("member"),
                 "record": item.get("record") or "",
+                "archived_copy": bool(item.get("archived_copy")),
                 "start": start,
                 "end": len(rows),
             }
@@ -627,6 +636,7 @@ def _load_live_entry(spec: dict, entry: dict, transport) -> dict:
     parsed["url"] = url
     parsed["http_status"] = response.status
     parsed["record"] = str(entry.get("record") or "")
+    parsed["archived_copy"] = bool(entry.get("archived_copy"))
     return parsed
 
 
@@ -1376,6 +1386,7 @@ def _parser_rows(body: bytes, spec: dict, file_entry: dict | None = None) -> lis
         {
             "auction_id": params.get("auction", ""),
             "granted_on": granted,
+            "layout": str((file_entry or {}).get("layout") or ""),
             "tables": _pdf_table_markdown(body),
         },
     )

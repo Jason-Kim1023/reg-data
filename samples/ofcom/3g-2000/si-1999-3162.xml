@@ -1,0 +1,340 @@
+<Legislation xmlns="http://www.legislation.gov.uk/namespaces/legislation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162" NumberOfProvisions="5" xsi:schemaLocation="http://www.legislation.gov.uk/namespaces/legislation http://www.legislation.gov.uk/schema/legislation.xsd" SchemaVersion="1.0"><ukm:Metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dct="http://purl.org/dc/terms/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:ukm="http://www.legislation.gov.uk/namespaces/metadata">
+					<dc:identifier>http://www.legislation.gov.uk/uksi/1999/3162/made</dc:identifier><dc:title>The Wireless Telegraphy (Third Generation Licences) Regulations 1999</dc:title><dc:subject>Business practice and regulation</dc:subject><dc:subject>Regulation and deregulation</dc:subject><dc:publisher>King's Printer of Acts of Parliament</dc:publisher><dc:modified>2015-11-20</dc:modified><dc:subject scheme="SIheading">TELEGRAPHS</dc:subject>
+					<dc:description>These Regulations make provision for a procedure for the grant of five wireless telegraphy licences authorising the use of apparatus at specified frequencies for the provision of Third Generation, a mobile communications system supporting services beyond the capability of the current Global Standard for Mobile Communications system.</dc:description>
+					<atom:link rel="self" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.xml" type="application/xml"/><atom:link rel="http://www.legislation.gov.uk/def/navigation/resources" href="http://www.legislation.gov.uk/uksi/1999/3162/resources" title="More Resources"/>
+					
+					
+					
+					<atom:link rel="http://www.legislation.gov.uk/def/navigation/act" href="http://www.legislation.gov.uk/uksi/1999/3162/made" title="whole act"/><atom:link rel="http://www.legislation.gov.uk/def/navigation/introduction" href="http://www.legislation.gov.uk/uksi/1999/3162/introduction/made" title="introduction"/><atom:link rel="http://www.legislation.gov.uk/def/navigation/signature" href="http://www.legislation.gov.uk/uksi/1999/3162/signature/made" title="signature"/><atom:link rel="http://www.legislation.gov.uk/def/navigation/note" href="http://www.legislation.gov.uk/uksi/1999/3162/note/made" title="note"/>
+					<atom:link rel="http://www.legislation.gov.uk/def/navigation/body" href="http://www.legislation.gov.uk/uksi/1999/3162/body/made" title="body"/>
+					<atom:link rel="http://www.legislation.gov.uk/def/navigation/schedules" href="http://www.legislation.gov.uk/uksi/1999/3162/schedules/made" title="schedules"/>
+					
+										
+					
+					
+					
+					<atom:link rel="alternate" type="application/rdf+xml" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.rdf" title="RDF/XML"/><atom:link rel="alternate" type="application/akn+xml" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.akn" title="AKN"/><atom:link rel="alternate" type="application/xhtml+xml" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.xht" title="HTML snippet"/><atom:link rel="alternate" type="text/html" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.htm" title="Website (XHTML) Default View"/><atom:link rel="alternate" type="text/csv" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.csv" title="CSV"/><atom:link rel="alternate" type="application/pdf" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.pdf" title="PDF"/>
+					<atom:link rel="alternate" type="application/akn+xhtml" href="http://www.legislation.gov.uk/uksi/1999/3162/made/data.html" title="HTML5 snippet"/>
+
+					<atom:link rel="alternate" href="http://www.legislation.gov.uk/uksi/1999/3162/pdfs/uksi_19993162_en.pdf" type="application/pdf" title="Print Version"/>
+					<atom:link rel="http://purl.org/dc/terms/tableOfContents" hreflang="en" href="http://www.legislation.gov.uk/uksi/1999/3162/contents/made" title="Table of Contents"/>
+					
+					
+					
+					
+					<ukm:SecondaryMetadata><ukm:DocumentClassification>
+<ukm:DocumentCategory Value="secondary"/>
+<ukm:DocumentMainType Value="UnitedKingdomStatutoryInstrument"/>
+<ukm:DocumentStatus Value="final"/>
+<ukm:DocumentMinorType Value="regulation"/>
+</ukm:DocumentClassification><ukm:Year Value="1999"/><ukm:Number Value="3162"/><ukm:Made Date="1999-11-24"/><ukm:Laid Date="1999-11-25" Class="UnitedKingdomParliament"/><ukm:ComingIntoForce>
+<ukm:DateTime Date="1999-12-19"/>
+</ukm:ComingIntoForce><ukm:ISBN Value="0110855981"/></ukm:SecondaryMetadata>
+					
+
+                    
+									 
+					<ukm:Alternatives>
+      <ukm:Alternative Date="2008-11-13" URI="http://www.legislation.gov.uk/uksi/1999/3162/pdfs/uksi_19993162_en.pdf" Title="Print Version"/>
+   </ukm:Alternatives>
+					
+					<ukm:Statistics>
+									<ukm:TotalParagraphs Value="5"/>
+									<ukm:BodyParagraphs Value="5"/>
+									<ukm:ScheduleParagraphs Value="0"/>
+									<ukm:AttachmentParagraphs Value="0"/>
+									<ukm:TotalImages Value="0"/>
+								</ukm:Statistics>
+				</ukm:Metadata><Secondary>
+<SecondaryPrelims DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/introduction/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/introduction">
+<Number>1999 No. 3162</Number>
+<SubjectInformation><Subject>
+<Title>TELEGRAPHS</Title>
+</Subject>
+</SubjectInformation>
+<Title>The Wireless Telegraphy (Third Generation Licences) Regulations 1999</Title>
+<MadeDate>
+<Text>Made</Text>
+<DateText>24th November 1999</DateText>
+</MadeDate>
+<LaidDate>
+<Text>Laid before Parliament</Text>
+<DateText>25th November 1999</DateText>
+</LaidDate>
+<ComingIntoForce>
+<Text>Coming into force</Text>
+<DateText>19th December 1999</DateText>
+</ComingIntoForce>
+<SecondaryPreamble>
+<EnactingText>
+<Para>
+<Text>The Secretary of State, in exercise of the powers conferred by sections 3 and 6 of the Wireless Telegraphy Act 1998<FootnoteRef Ref="f00001"/> as enacted<FootnoteRef Ref="f00002"/>, hereby makes the following Regulations:</Text>
+</Para>
+</EnactingText>
+</SecondaryPreamble>
+</SecondaryPrelims>
+<Body DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/body/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/body" NumberOfProvisions="5" NumberFormat="default">
+<P1group>
+<Title>Citation and commencement</Title>
+<P1 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/1/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/1" id="regulation-1">
+<Pnumber>1</Pnumber>
+<P1para>
+<Text>These Regulations may be cited as the Wireless Telegraphy (Third Generation Licences) Regulations 1999 and shall come into force on 19th December 1999.</Text>
+</P1para>
+</P1>
+</P1group>
+<P1group>
+<Title>Interpretation</Title>
+<P1 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/2/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/2" id="regulation-2">
+<Pnumber>2</Pnumber>
+<P1para>
+<Text>In these Regulations—</Text>
+<UnorderedList Decoration="none" Class="Definition">
+<ListItem>
+<Para>
+<Text>“<Abbreviation Expansion="Global Standard for Mobile Communications, a public pan-European cellular digital mobile communications system">GSM</Abbreviation>” means Global Standard for Mobile Communications, a public pan-European cellular digital mobile communications system as described in Council Directive <Citation URI="http://www.legislation.gov.uk/european/directive/1987/0372" id="c00001" Class="EuropeanEconomicCommunityDirective" Year="1987" Number="372">87/372/<Acronym Expansion="European Economic Community">EEC</Acronym></Citation>;</Text>
+</Para>
+</ListItem>
+<ListItem>
+<Para>
+<Text>“the licences” means five wireless telegraphy licences to establish or use radio transmitting and receiving stations or instal or use apparatus for the provision of Third Generation at the frequencies specified in the Schedule to these Regulations and to be granted subject to the terms, conditions and limitations specified in a notice issued pursuant to regulation 4;</Text>
+</Para>
+</ListItem>
+<ListItem>
+<Para>
+<Text>“Radiocommunications Agency’s Internet Website” means the Radiocommunications Agency’s website located at <ExternalLink id="i00000" Title="Radiocommunications Agency website" URI="http://www.radio.gov.uk">http://www.radio.gov.uk</ExternalLink> on the Internet;</Text>
+</Para>
+</ListItem>
+<ListItem>
+<Para>
+<Text>“Third Generation” means a mobile and wireless communications system capable of supporting innovative multimedia services beyond the capability of GSM, and capable of supporting the characteristics referred to in Annex 1 of the <Abbreviation Expansion="Decision No. 128/1999/EC of the European Parliament and of the Council of 14th December 1998 on the co-ordinated introduction of a third generation mobile and wireless communications system (Universal Mobile Telecommunications System) in the Community">UMTS Decision</Abbreviation>;</Text>
+</Para>
+</ListItem>
+<ListItem>
+<Para>
+<Text>“UMTS Decision” means Decision <Abbreviation Expansion="Number">No.</Abbreviation> <Citation URI="http://www.legislation.gov.uk/european/decision/1999/0128" id="c00002" Class="EuropeanUnionDecision" Year="1999" Number="0128">128/1999/<Acronym Expansion="European Community">EC</Acronym></Citation> of the European Parliament and of the Council of 14th December 1998 on the co-ordinated introduction of a third generation mobile and wireless communications system (<Abbreviation Expansion="Universal Mobile Telecommunications System">UMTS</Abbreviation>) in the Community; and</Text>
+</Para>
+</ListItem>
+<ListItem>
+<Para>
+<Text>“wireless telegraphy licence” means any licence under the Wireless Telegraphy Act 1949 other than a television licence as defined in section 1(7) of that Act.</Text>
+</Para>
+</ListItem>
+</UnorderedList>
+</P1para>
+</P1>
+</P1group>
+<P1group>
+<Title>Application of the Regulations</Title>
+<P1 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/3/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/3" id="regulation-3">
+<Pnumber>3</Pnumber>
+<P1para>
+<Text>These Regulations shall have effect in relation to applications for, procedures for the grant of, and the provision of refunds of fees payable in accordance with the terms of, the licences.</Text>
+</P1para>
+</P1>
+</P1group>
+<P1group>
+<Title>Notice</Title>
+<P1 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4" id="regulation-4">
+<Pnumber>4</Pnumber>
+<P1para>
+<P2 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/1/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/1" id="regulation-4-1">
+<Pnumber>1</Pnumber>
+<P2para>
+<Text>Applications for the grant of the licences shall only be made in accordance with a procedure which is set out in a notice issued by the Secretary of State under these Regulations.</Text>
+</P2para>
+</P2>
+<P2 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2" id="regulation-4-2">
+<Pnumber>2</Pnumber>
+<P2para>
+<Text>A notice issued pursuant to paragraph (1) above shall—</Text>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/a/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/a" id="regulation-4-2-a">
+<Pnumber>a</Pnumber>
+<P3para>
+<Text>invite any body corporate to make an application to the Secretary of State to bid for a licence, in accordance with a specified procedure;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/b/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/b" id="regulation-4-2-b">
+<Pnumber>b</Pnumber>
+<P3para>
+<Text>specify criteria by which the Secretary of State shall determine whether an applicant is qualified to participate in a bidding procedure;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/c/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/c" id="regulation-4-2-c">
+<Pnumber>c</Pnumber>
+<P3para>
+<Text>specify criteria by which the Secretary of State shall determine which of the qualified applicants may bid for which of the licences;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/d/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/d" id="regulation-4-2-d">
+<Pnumber>d</Pnumber>
+<P3para>
+<Text>specify a procedure by which a qualified applicant who is associated, in accordance with specified criteria, with one or more other qualified applicants, may submit prescribed bids to determine whether he shall be entitled to participate in the bidding procedure referred to in sub-paragraph (f) below;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/e/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/e" id="regulation-4-2-e">
+<Pnumber>e</Pnumber>
+<P3para>
+<Text>specify other criteria to determine which of any qualified applicants who fall within sub-paragraph (d) above shall be entitled to participate in the procedure referred to in sub-paragraph (f) below;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/f/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/f" id="regulation-4-2-f">
+<Pnumber>f</Pnumber>
+<P3para>
+<Text>specify a procedure by which qualified applicants may submit bids for licences;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/g/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/g" id="regulation-4-2-g">
+<Pnumber>g</Pnumber>
+<P3para>
+<Text>specify reserve prices for each of the licences;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/h/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/h" id="regulation-4-2-h">
+<Pnumber>h</Pnumber>
+<P3para>
+<Text>provide for the Secretary of State to determine minimum and maximum bids for each of the licences during the bidding procedure referred to in sub-paragraph (f) above;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/i/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/i" id="regulation-4-2-i">
+<Pnumber>i</Pnumber>
+<P3para>
+<Text>provide for payment of a deposit on submission of an application and for the payment of one of more additional deposits before a qualified applicant may submit a bid for a licence above a specified sum;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/j/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/j" id="regulation-4-2-j">
+<Pnumber>j</Pnumber>
+<P3para>
+<Text>provide for the payment of interest on the deposit and on any additional deposits;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/k/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/k" id="regulation-4-2-k">
+<Pnumber>k</Pnumber>
+<P3para>
+<Text>provide for the circumstances in which all, or part, of any deposit, and all, or part, of any interest which accrues to a deposit, is not to be refunded;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/l/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/l" id="regulation-4-2-l">
+<Pnumber>l</Pnumber>
+<P3para>
+<Text>specify the conditions which must be satisfied before a licence may be issued to a qualified applicant who submits the highest valid bid for a licence;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/m/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/m" id="regulation-4-2-m">
+<Pnumber>m</Pnumber>
+<P3para>
+<Text>provide for a qualified applicant who submits the highest valid bid for a licence to elect whether he wishes to pay such sum—</Text>
+<P4 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/m/i/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/m/i" id="regulation-4-2-m-i">
+<Pnumber>i</Pnumber>
+<P4para>
+<Text>as a single cash sum on issue of the licence; or</Text>
+</P4para>
+</P4>
+<P4 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/m/ii/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/m/ii" id="regulation-4-2-m-ii">
+<Pnumber>ii</Pnumber>
+<P4para>
+<Text>as one half of such sum on issue of the licence with the balance payable as periodic sums calculated in accordance with a specified formula;</Text>
+</P4para>
+</P4>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/n/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/n" id="regulation-4-2-n">
+<Pnumber>n</Pnumber>
+<P3para>
+<Text>specify a guarantee which a qualified applicant who elects to pay the licence fee other than as a single cash sum is to provide to the Secretary of State on issue of the licence;</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/o/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/o" id="regulation-4-2-o">
+<Pnumber>o</Pnumber>
+<P3para>
+<Text>provide for the other terms, provisions and limitations subject to which each of the licences is to be issued; and</Text>
+</P3para>
+</P3>
+<P3 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/2/p/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/2/p" id="regulation-4-2-p">
+<Pnumber>p</Pnumber>
+<P3para>
+<Text>provide for the other conditions with which qualified applicants must comply to participate, or continue to participate, in the procedures referred to in sub-paragraphs (d) and (f) above.</Text>
+</P3para>
+</P3>
+</P2para>
+</P2>
+<P2 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/4/3/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/4/3" id="regulation-4-3">
+<Pnumber>3</Pnumber>
+<P2para>
+<Text>A notice which is issued pursuant to paragraph (1) above shall be published by the Secretary of State on the Radiocommunications Agency’s Internet Website.</Text>
+</P2para>
+</P2>
+</P1para>
+</P1>
+</P1group>
+<P1group>
+<Title>Refunds</Title>
+<P1 DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/regulation/5/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/regulation/5" id="regulation-5">
+<Pnumber>5</Pnumber>
+<P1para>
+<Text>The Secretary of State may, in such cases as he thinks fit, refund, in whole or in part, sums which have been paid to him in accordance with any provision of the licences.</Text>
+</P1para>
+</P1>
+</P1group>
+<SignedSection DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/signature/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/signature">
+<Signatory>
+<Signee>
+<PersonName>Patricia Hewitt,</PersonName>
+<JobTitle>Minister for Small Business and E-Commerce,</JobTitle>
+<Department>Department of Trade and Industry</Department>
+<DateSigned Date="1999-11-24">
+<DateText>24th November 1999</DateText>
+</DateSigned>
+</Signee>
+</Signatory>
+</SignedSection>
+</Body>
+<Schedules>
+<Schedule DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/schedule/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/schedule" NumberFormat="default" id="schedule">
+<Number>SCHEDULE</Number>
+<TitleBlock>
+<Title>DESCRIPTION OF FREQUENCIES FOR EACH OF THE LICENCES</Title>
+</TitleBlock>
+<Reference>Regulation 2</Reference>
+<ScheduleBody>
+<Tabular Orientation="portrait">
+<table xmlns="http://www.w3.org/1999/xhtml" cols="4">
+<thead><tr><th colspan="1" rowspan="1">Column</th><th colspan="1" rowspan="1">1</th><th colspan="1" rowspan="1">2</th><th colspan="1" rowspan="1">3</th></tr><tr><th colspan="1" rowspan="1"><Emphasis xmlns="http://www.legislation.gov.uk/namespaces/legislation"><Strong>Licence</Strong></Emphasis></th><th colspan="1" rowspan="1"><Emphasis xmlns="http://www.legislation.gov.uk/namespaces/legislation"><Strong>(<Abbreviation Expansion="megahertz">MHz</Abbreviation>)</Strong></Emphasis></th><th colspan="1" rowspan="1"><Emphasis xmlns="http://www.legislation.gov.uk/namespaces/legislation"><Strong>(MHz)</Strong></Emphasis></th><th colspan="1" rowspan="1"><Emphasis xmlns="http://www.legislation.gov.uk/namespaces/legislation"><Strong>(MHz)</Strong></Emphasis></th></tr></thead>
+<tbody><tr><td colspan="1" rowspan="1">Licence A</td><td colspan="1" rowspan="1">1920.0–1934.9</td><td colspan="1" rowspan="1">2110.3–2124.9</td><td colspan="1" rowspan="1">1914.9–1920.0</td></tr><tr><td colspan="1" rowspan="1">Licence B</td><td colspan="1" rowspan="1">1944.9–1959.7</td><td colspan="1" rowspan="1">2134.9–2149.7</td></tr><tr><td colspan="1" rowspan="1">Licence C</td><td colspan="1" rowspan="1">1934.9–1944.9</td><td colspan="1" rowspan="1">2124.9–2134.9</td><td colspan="1" rowspan="1">1909.9–1914.9</td></tr><tr><td colspan="1" rowspan="1">Licence D</td><td colspan="1" rowspan="1">1959.7–1969.7</td><td colspan="1" rowspan="1">2149.7–2159.7</td><td colspan="1" rowspan="1">1899.9–1904.9</td></tr><tr><td colspan="1" rowspan="1">Licence E</td><td colspan="1" rowspan="1">1969.7–1979.7</td><td colspan="1" rowspan="1">2159.7–2169.7</td><td colspan="1" rowspan="1">1904.9–1909.9</td></tr></tbody>
+</table>
+</Tabular>
+</ScheduleBody>
+</Schedule>
+</Schedules>
+<ExplanatoryNotes DocumentURI="http://www.legislation.gov.uk/uksi/1999/3162/note/made" IdURI="http://www.legislation.gov.uk/id/uksi/1999/3162/note">
+<Comment>
+<Para>
+<Text>(This note is not part of the Regulations)</Text>
+</Para>
+</Comment>
+<P>
+<Text>These Regulations make provision for a procedure for the grant of five wireless telegraphy licences authorising the use of apparatus at specified frequencies for the provision of Third Generation, a mobile communications system supporting services beyond the capability of the current Global Standard for Mobile Communications system.</Text>
+</P>
+<P>
+<Text>Regulation 4(1) provides that applications for the grant of the licences shall only be made in accordance with a procedure which is set out in a notice issued by the Secretary of State. Regulation 4(2) provides for the matters which such a notice shall contain, including: a procedure for a body corporate to make an application to participate in a bidding procedure; criteria for determining whether an applicant is qualified to participate in a bidding procedure; criteria to determine which of any qualified applicants may bid for which of the licences; a procedure to determine which of any qualified applicants who are associated with each other, as determined in accordance with specified criteria, may participate in a bidding procedure; provision for the payment of deposits, including provision for the payment of interest on deposits and the circumstances in which such deposits may not be refunded; procedures for submitting bids for the licences, including the determination of reserve prices and of minimum and maximum bids; further conditions which, following completion of the bidding procedures, must be satisfied before a licence is issued; methods of payment for the licences, including the provision of a guarantee in respect of deferred licence fees; provision for the other terms and limitations subject to which the licences are to be issued; provision for the other conditions with which participants must comply to participate, or continue to participate, in the procedures specified in the notice.</Text>
+</P>
+<P>
+<Text>Regulations 4(3) provides for publication of the notice on the Radiocommunication Agency’s Internet website.</Text>
+</P>
+<P>
+<Text>Regulation 5 provides that the Secretary of State may, in such cases as he thinks fit, refund fees paid to him for one or more of the licences.</Text>
+</P>
+</ExplanatoryNotes>
+</Secondary><Footnotes><Footnote id="f00001">
+<FootnoteText>
+<Para>
+<Text><Citation URI="http://www.legislation.gov.uk/id/ukpga/1998/6" id="c00003" Class="UnitedKingdomPublicGeneralAct" Year="1998" Number="0006">1998 c. 6</Citation>.</Text>
+</Para>
+</FootnoteText>
+</Footnote><Footnote id="f00002">
+<FootnoteText>
+<Para>
+<Text>Sections 3 and 6 of the Wireless Telegraphy Act 1998 were extended to Jersey by <Acronym Expansion="Statutory Instrument">S.I.</Acronym> <Citation URI="http://www.legislation.gov.uk/id/uksi/1998/1512" id="c00004" Class="UnitedKingdomStatutoryInstrument" Year="1998" Number="1512">1998/1512</Citation>, to Guernsey by S.I. <Citation URI="http://www.legislation.gov.uk/id/uksi/1998/1511" id="c00005" Class="UnitedKingdomStatutoryInstrument" Year="1998" Number="1511">1998/1511</Citation>, and to the Isle of Man by S.I. <Citation URI="http://www.legislation.gov.uk/id/uksi/1998/1510" id="c00006" Class="UnitedKingdomStatutoryInstrument" Year="1998" Number="1510">1998/1510</Citation>. These Regulations do not, however, extend to these Islands.</Text>
+</Para>
+</FootnoteText>
+</Footnote></Footnotes></Legislation>

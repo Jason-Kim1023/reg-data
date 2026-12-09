@@ -217,6 +217,85 @@ def test_a_split_principal_sheet_uses_the_end_of_round_commitment():
     ]
 
 
+def test_2018_pdf_keeps_a_separate_fee_on_each_range():
+    from regintel.config import load_settings
+    from regintel.connectors.spec_loader import find_spec
+    from regintel.ingest.tabular import load_table
+
+    spec = find_spec("ofcom.spectrum_auction:auction=2.3-3.4ghz-2018")
+    loaded = load_table(spec, load_settings())
+    assert loaded["ok"], loaded
+    rows = loaded["rows"]
+    fees = {(row["winner"], row["label"]): row["fee_gbp"] for row in rows}
+    assert fees == {
+        ("EE Limited", "3540-3580 MHz"): "303594000",
+        ("Hutchison 3G UK Limited", "3460-3480 MHz"): "164429000",
+        ("Telefónica UK Limited", "2350-2390 MHz"): "205896000",
+        ("Telefónica UK Limited", "3500-3540 MHz"): "317720000",
+        ("Vodafone Limited", "3410-3460 MHz"): "378240000",
+    }
+    assert sum(int(row["fee_gbp"]) for row in rows) == 1_369_879_000
+    assert len({row["licence_key"] for row in rows}) == 5
+    assert spec["fetch"]["files"][0]["archived_copy"] is True
+
+
+def test_3g_fixture_matches_the_press_release_and_the_statutory_schedule():
+    import re
+    from xml.etree import ElementTree
+
+    folder = ROOT / "samples" / "ofcom" / "3g-2000"
+    html = (folder / "press-200427.htm").read_text(encoding="windows-1252")
+    names = re.findall(r"<font face=\"Times New Roman\">([^£<][^<]*)</font>", html)
+    fees = re.findall(r"£([0-9,]+)", html)
+    winners = [name.strip() for name in names if "Limited" in name and "\n" not in name]
+    assert list(zip(winners, fees, strict=True)) == [
+        ("TIW UMTS (UK) Limited", "4,384,700,000"),
+        ("Vodafone Limited", "5,964,000,000"),
+        ("BT (3G) Limited", "4,030,100,000"),
+        ("One2One Personal Communications Limited", "4,003,600,000"),
+        ("Orange 3G Limited", "4,095,000,000"),
+    ]
+    root = ElementTree.fromstring((folder / "si-1999-3162.xml").read_text(encoding="utf-8"))
+    cells = ["".join(node.itertext()).strip() for node in root.iter() if node.tag.endswith("td")]
+    letters = [cell for cell in cells if cell.startswith("Licence ")]
+    ranges = [cell for cell in cells if "–" in cell]
+    assert letters == ["Licence A", "Licence B", "Licence C", "Licence D", "Licence E"]
+    by_letter = {
+        "Licence A": ranges[0:3],
+        "Licence B": ranges[3:5],
+        "Licence C": ranges[5:8],
+        "Licence D": ranges[8:11],
+        "Licence E": ranges[11:14],
+    }
+    assert by_letter["Licence B"] == ["1944.9–1959.7", "2134.9–2149.7"]
+    rows = parse(
+        "licence_block",
+        (folder / "winners.md").read_text(encoding="utf-8"),
+        {"auction_id": "3g-2000", "granted_on": "2000-04-27"},
+    )
+    assert len(rows) == 14
+    expected_fees = {
+        "TIW UMTS (UK) Limited": "4384700000",
+        "Vodafone Limited": "5964000000",
+        "BT (3G) Limited": "4030100000",
+        "One2One Personal Communications Limited": "4003600000",
+        "Orange 3G Limited": "4095000000",
+    }
+    assert {row["winner"]: row["fee_gbp"] for row in rows} == expected_fees
+    vodafone = {row["label"] for row in rows if row["winner"] == "Vodafone Limited"}
+    assert vodafone == {"1944.9-1959.7 MHz", "2134.9-2149.7 MHz"}
+
+
+def test_l_band_licence_text_is_one_fee_and_one_range():
+    text = (ROOT / "samples" / "ofcom" / "1452-1492mhz-2008" / "licence-309189.md").read_text(encoding="utf-8")
+    rows = parse("licence_block", text, {"auction_id": "1452-1492mhz-2008", "granted_on": "2008-05-16"})
+    assert len(rows) == 1
+    assert rows[0]["winner"] == "Qualcomm UK Spectrum Limited"
+    assert rows[0]["fee_gbp"] == "8334000"
+    assert rows[0]["freq_low_hz"] == "1452000000"
+    assert rows[0]["freq_high_hz"] == "1492000000"
+
+
 def test_cloudflare_challenge_is_a_stop_and_a_csv_is_not():
     page = b"<html><title>Just a moment...</title><script src='https://challenges.cloudflare.com/cdn-cgi/challenge'></script>"
     assert access_block(403, {"cf-mitigated": "challenge"}, page) == "captcha"

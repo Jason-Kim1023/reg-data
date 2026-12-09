@@ -69,7 +69,8 @@ def insert_provenance(
     """Record how a row was read.
 
     capture holds the file facts when the bytes were not fetched by this process:
-    url, sha256, obtained_via, and egress. An empty object is a normal fetch.
+    url, sha256, obtained_via, and egress. archived_copy is true when the file
+    URL is an archived public copy. An empty object is a normal fetch.
     """
     pid = uuid4()
     exec_(

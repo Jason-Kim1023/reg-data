@@ -216,7 +216,8 @@ properties:
             member_pattern: {type: string}
             record: {type: string, description: "Record name these bytes parse into. Defaults to the spec's first record."}
             fixture: {type: string, description: "Path under the fixtures directory when live HTTP is off. Falls back to fixtures.file."}
-            layout: {type: string, description: "Optional parser hint. The notice table layout needs no extra parser."}
+            layout: {type: string, description: "Optional parser hint. The notice table layout needs no extra parser. licence_fee_line closes each range on the line that is only the licence fee."}
+            archived_copy: {type: boolean, description: "The file URL is an archived public copy. Stored as provenance.capture.archived_copy."}
       request:
         type: object
         properties:
