@@ -25,6 +25,7 @@ parameters:
         award_title: "Ofcom 700 MHz and 3.6-3.8 GHz award"
         granted_on: "2021-04-27"
         service: mobile
+        price_scope: bidder
         aliases:
           bidder:
             EE: "EE Limited"
@@ -51,6 +52,7 @@ parameters:
         award_title: "Ofcom 800 MHz and 2.6 GHz award"
         granted_on: "2013-03-01"
         service: mobile
+        price_scope: bidder
         files:
           - role: full
             url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392"
@@ -61,6 +63,7 @@ parameters:
         award_title: "Ofcom mmWave 26 GHz and 40 GHz award"
         granted_on: "2025-10-24"
         service: mobile
+        price_scope: bidder
         aliases:
           bidder:
             BT: "British Telecommunications Public Limited Company"
@@ -87,6 +90,41 @@ parameters:
             archive: none
             record: bidding_notice
             fixture: "ofcom/mmwave-2025/bidding-data-notice.md"
+      2.3-3.4ghz-2018:
+        award_title: "Ofcom 2.3 and 3.4 GHz award"
+        granted_on: "2018-04-13"
+        service: mobile
+        files:
+          - role: full
+            url: "https://web.archive.org/web/20180706190941/https://www.ofcom.org.uk/__data/assets/pdf_file/0018/112932/Regulation-111-Final-outcome-of-award.pdf"
+            archive: none
+            record: licence_block
+            layout: licence_fee_line
+            archived_copy: true
+            fixture: "ofcom/2.3-3.4ghz-2018/regulation-111.pdf"
+      3g-2000:
+        award_title: "UK 3G mobile spectrum auction"
+        granted_on: "2000-04-27"
+        service: mobile
+        price_scope: bidder
+        files:
+          - role: full
+            url: "https://web.archive.org/web/20070930031550/http://www.ofcom.org.uk/static/archive/spectrumauctions/press/200427.htm"
+            archive: none
+            record: licence_block
+            archived_copy: true
+            fixture: "ofcom/3g-2000/winners.md"
+      1452-1492mhz-2008:
+        award_title: "Ofcom 1452-1492 MHz award"
+        granted_on: "2008-05-16"
+        service: spectrum_access
+        price_scope: bidder
+        files:
+          - role: full
+            url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/7920-licence-variation-1.4ghz/statement/sa_1452_licence_qualcomm_0309189.pdf?v=334701"
+            archive: none
+            record: licence_block
+            fixture: "ofcom/1452-1492mhz-2008/licence-309189.md"
   award_title:
     description: "Filled from the auction case. Proceeding title and event description."
     required: false
@@ -96,11 +134,17 @@ parameters:
   service:
     description: "Filled from the auction case. Authorization service."
     required: false
+  price_scope:
+    description: "Filled from the auction case. bidder repeats one winner total on every range. Omitted means each row's fee counts."
+    required: false
 fixtures:
   seed_values:
     - {auction: "700mhz-2021"}
     - {auction: "800mhz-2.6ghz-2013"}
     - {auction: "mmwave-2025"}
+    - {auction: "2.3-3.4ghz-2018"}
+    - {auction: "3g-2000"}
+    - {auction: "1452-1492mhz-2008"}
   file: "ofcom/700mhz-2021/notice-reg-121.md"
 scope:
   key: "ofcom.auction.{auction}"
@@ -115,18 +159,24 @@ documentation:
   - {title: "800 MHz and 2.6 GHz final results, regulation 111", url: "https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392", kind: notice}
   - {title: "mmWave auction", url: "https://www.ofcom.org.uk/spectrum/spectrum-awards/award-of-26-ghz-and-40-ghz-mmwave-spectrum-by-auction", kind: help_page}
   - {title: "mmWave regulation 120 results", url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750", kind: notice}
+  - {title: "2018 regulation 111, Internet Archive", url: "https://web.archive.org/web/20180706190941/https://www.ofcom.org.uk/__data/assets/pdf_file/0018/112932/Regulation-111-Final-outcome-of-award.pdf", kind: notice}
+  - {title: "3G winners, 27 April 2000, Internet Archive", url: "https://web.archive.org/web/20070930031550/http://www.ofcom.org.uk/static/archive/spectrumauctions/press/200427.htm", kind: notice}
+  - {title: "Wireless Telegraphy (Third Generation Licences) Regulations 1999", url: "https://www.legislation.gov.uk/uksi/1999/3162/made", kind: rule}
+  - {title: "Spectrum access licence 309189, 1452-1492 MHz", url: "https://www.ofcom.org.uk/siteassets/resources/documents/consultations/7920-licence-variation-1.4ghz/statement/sa_1452_licence_qualcomm_0309189.pdf?v=334701", kind: notice}
 access:
   kind: bulk_file
   base_url: "https://www.ofcom.org.uk/"
   is_official_feed: true
   auth: none
   allowed_methods: [GET, HEAD]
-  egress_allowlist: [www.ofcom.org.uk]
+  egress_allowlist: [www.ofcom.org.uk, web.archive.org]
   barrier_policy: stop_and_flag
   robots: allow
   observed_barriers:
     - {host: www.ofcom.org.uk, status: 403, egress: other, observed_at: "2026-12-07T06:46:00Z", note: "Cloud agent GET of the regulation 121 PDF URL returned 403 with a Cloudflare challenge (Just a moment). Headless Chrome on the same network received the same page. Ladder stops. Not evaded."}
     - {host: www.ofcom.org.uk, status: 200, egress: webfetch, observed_at: "2026-12-07T06:19:00Z", note: "The notice text and both bid CSVs were readable from this egress. robots.txt allows the award paths."}
+    - {host: web.archive.org, status: 200, egress: other, observed_at: "2026-12-09T13:20:00Z", note: "GET of the 2018 regulation 111 PDF and the 27 April 2000 3G press page returned the files. No Cloudflare challenge."}
+    - {host: www.ofcom.org.uk, status: 403, egress: other, observed_at: "2026-12-09T13:20:00Z", note: "GET of the Qualcomm 1452-1492 MHz licence PDF returned 403. The licence text was readable from another egress. Ladder stops. Not evaded."}
 fetch:
   template: tabular_file
   mode: http
@@ -220,7 +270,7 @@ mapping:
         valid_from: granted_on
         price_amount: fee_gbp
         price_currency: "'GBP'"
-        price_scope: "'bidder'"
+        price_scope: "{price_scope}"
         auction_id: "{auction}"
     - from: row
       concept: SpectrumAssignment
@@ -281,8 +331,11 @@ pii:
   fields: []
   jurisdiction_flag: GB
 uncertainties:
-  - {statement: "The licence fee is one total per winner. price_scope bidder means that total is repeated on each frequency range. FCC Auction 105 stores a per-licence net price and leaves price_scope empty.", basis: observed, confidence: 0.95}
+  - {statement: "The licence fee is one total per winner on the awards that set price_scope bidder. That total is repeated on each frequency range. The 2018 award leaves price_scope empty because Telefónica paid two different licence fees. FCC Auction 105 stores a per-licence net price and leaves price_scope empty.", basis: observed, confidence: 0.95}
   - {statement: "The fixture is the text of the notice fetched on 2026-12-07, not the PDF bytes. A live GET that receives the PDF is read with the same parser after the page text is extracted.", basis: observed, confidence: 0.9}
   - {statement: "CSV and PDF short names are rewritten to the notice's legal name by the case aliases, so the bid uses the same Party as the grant. Telefónica in the 2021 notice keeps the accent. The mmWave notice spells Telefonica without one.", basis: observed, confidence: 0.95}
   - {statement: "The 2021 assignment-stage CSV prints REDACTED for 3.6 GHz amounts. That is a null amount and redacted true. A zero in the same column is a real bid. Eligibility REDACTED on the principal CSV is not the amount.", basis: observed, confidence: 0.99}
   - {statement: "The mmWave principal-stage fixture is the round, bidder, eligibility, and total end-of-round commitment transcribed from the published PDF on 2026-12-07. The assignment-stage fixture is the bid-price table from that PDF. The bidding-data notice names those files and has no bid rows. The results table in the assignment PDF is the grant already loaded from the regulation 120 results notice.", basis: observed, confidence: 0.9}
+  - {statement: "The 2018 fixture is the regulation 111 PDF saved from the Internet Archive on 2026-12-09. The live Ofcom URL returns 404. layout licence_fee_line keeps each licence fee with its own range, including Telefónica's two fees. provenance.capture.archived_copy is true.", basis: observed, confidence: 0.95}
+  - {statement: "The 3G fixture joins the 27 April 2000 DTI press release (winners and fees, archived) to the Schedule of SI 1999/3162 (the frequency for each licence letter). The press release does not print hertz. Winners are the provisional names on that release. price_scope bidder counts each licence fee once.", basis: observed, confidence: 0.95}
+  - {statement: "The 1452-1492 MHz fixture is the text of spectrum access licence 309189, issued 16 May 2008 and varied 19 June 2015. GET of the PDF returned 403. The fee and the permitted frequencies are those printed in that copy.", basis: observed, confidence: 0.9}

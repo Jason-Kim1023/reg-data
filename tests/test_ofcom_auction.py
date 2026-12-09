@@ -233,3 +233,52 @@ def test_ofcom_award_is_one_query_with_auction_105(db):
         "Telefonica UK Limited",
         "Vodafone Limited",
     }
+
+
+def test_archived_awards_keep_the_published_fees(db):
+    settings = load_settings()
+    for target, blocks in (
+        ("ofcom.spectrum_auction:auction=2.3-3.4ghz-2018", 5),
+        ("ofcom.spectrum_auction:auction=3g-2000", 14),
+        ("ofcom.spectrum_auction:auction=1452-1492mhz-2008", 1),
+    ):
+        loaded = onboard_target(db, target, settings=settings, confirm_sample_backfill=True)
+        assert loaded.status == "completed", loaded.detail
+        assert loaded.detail["records"] == blocks
+    rows = db.execute(
+        text(
+            """
+            SELECT auction_id, winner_name, price_amount, price_for_total, price_scope
+              FROM canonical.spectrum_auction_award
+             WHERE auction_id IN ('2.3-3.4ghz-2018', '3g-2000', '1452-1492mhz-2008')
+            """
+        )
+    ).all()
+    twenty_eighteen = [row for row in rows if row.auction_id == "2.3-3.4ghz-2018"]
+    telefonica = [row for row in twenty_eighteen if row.winner_name == "Telefónica UK Limited"]
+    assert {row.price_amount for row in telefonica} == {Decimal("205896000"), Decimal("317720000")}
+    assert {row.price_scope for row in twenty_eighteen} == {None}
+    assert sum(row.price_for_total or 0 for row in twenty_eighteen) == Decimal("1369879000")
+    third_generation = [row for row in rows if row.auction_id == "3g-2000"]
+    assert len(third_generation) == 14
+    assert {row.price_scope for row in third_generation} == {"bidder"}
+    assert sum(row.price_for_total or 0 for row in third_generation) == Decimal("22477400000")
+    l_band = [row for row in rows if row.auction_id == "1452-1492mhz-2008"]
+    assert l_band[0].winner_name == "Qualcomm UK Spectrum Limited"
+    assert l_band[0].price_for_total == Decimal("8334000")
+    flags = db.execute(
+        text(
+            """
+            SELECT r.natural_key, p.capture->>'archived_copy' AS archived_copy
+              FROM evidence.provenance p
+              JOIN raw.source_record r ON r.source_record_id = p.source_record_id
+             WHERE r.natural_key LIKE '2.3-3.4ghz-2018:%'
+                OR r.natural_key LIKE '3g-2000:%'
+                OR r.natural_key LIKE '1452-1492mhz-2008:%'
+            """
+        )
+    ).all()
+    archived = {row.natural_key: row.archived_copy for row in flags}
+    assert all(value == "true" for key, value in archived.items() if key.startswith("2.3-3.4ghz-2018:"))
+    assert all(value == "true" for key, value in archived.items() if key.startswith("3g-2000:"))
+    assert all(value is None for key, value in archived.items() if key.startswith("1452-1492mhz-2008:"))
