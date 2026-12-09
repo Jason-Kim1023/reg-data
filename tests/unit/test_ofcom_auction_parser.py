@@ -296,6 +296,69 @@ def test_l_band_licence_text_is_one_fee_and_one_range():
     assert rows[0]["freq_high_hz"] == "1492000000"
 
 
+def test_pdftotext_layout_keeps_only_the_named_winners():
+    notices = (
+        (
+            "700mhz-2021/notice-reg-121.layout.txt",
+            "700mhz-2021",
+            {
+                "EE Limited": 475_000_000,
+                "Hutchison 3G UK Limited": 280_000_000,
+                "Telefónica UK Limited": 448_000_000,
+                "Vodafone Limited": 176_400_000,
+            },
+            10,
+            1_379_400_000,
+        ),
+        (
+            "800mhz-2.6ghz-2013/final-results.layout.txt",
+            "800mhz-2.6ghz-2013",
+            {
+                "Everything Everywhere Limited": 588_876_000,
+                "Hutchison 3G UK Limited": 225_000_000,
+                "Niche Spectrum Ventures Limited": 201_537_179,
+                "Telefónica UK Limited": 550_000_000,
+                "Vodafone Limited": 802_860_143,
+            },
+            16,
+            2_368_273_322,
+        ),
+        (
+            "mmwave-2025/regulation-120-results.layout.txt",
+            "mmwave-2025",
+            {
+                "British Telecommunications Public Limited Company": 13_000_000,
+                "Telefonica UK Limited": 13_000_000,
+                "Vodafone Limited": 13_000_000,
+            },
+            6,
+            39_000_000,
+        ),
+    )
+    for rel, auction, expected, rows_n, total in notices:
+        rows = parse("licence_block", (ROOT / "samples" / "ofcom" / rel).read_text(encoding="utf-8"), {"auction_id": auction})
+        fees = {row["winner"]: int(row["fee_gbp"]) for row in rows}
+        assert set(fees) == set(expected)
+        assert fees == expected
+        assert len(rows) == rows_n
+        assert sum(fees.values()) == total
+
+
+def test_a_real_spectrum_access_licence_names_qualcomm_and_the_fee():
+    from regintel.connectors.parsers.ofcom_auction import spectrum_access_licence
+
+    text = (ROOT / "samples" / "ofcom" / "1452-1492mhz-2008" / "licence-309189.layout.txt").read_text(encoding="utf-8")
+    found = spectrum_access_licence(text)
+    assert found is not None
+    assert found["licence_number"] == "309189"
+    assert found["licensee"] == "Qualcomm UK Spectrum Limited"
+    assert found["granted_on"] == "2008-05-16"
+    assert found["freq_low_hz"] == "1452000000"
+    assert found["freq_high_hz"] == "1492000000"
+    assert found["fee_gbp"] == "8334000"
+    assert parse("licence_block", text, {"auction_id": "1452-1492mhz-2008"}) == []
+
+
 def test_a_spectrum_access_licence_is_not_an_award_table():
     from regintel.connectors.parsers.ofcom_auction import spectrum_access_licence
 

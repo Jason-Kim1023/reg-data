@@ -185,11 +185,11 @@ fetch:
     format: pdf
     encoding: utf-8
     parser: ofcom_auction
-    # 4: a stale parse is retired only for the file or auction being imported,
-    # and a name split around the frequency column is rejoined. A £0 additional
-    # price does not replace the licence fee. A split PDF header ("commitmen t")
-    # is one word, and a tie prefers the Total column.
-    version: 4
+    # 5: a header or column label is not part of a winner. pdftotext -layout
+    # keeps the licensee in the left column, and a bulleted winner list is the
+    # canonical name. A spectrum access licence is read from "Licence no" and
+    # the Licensee grant, including the fee printed in the licence.
+    version: 5
   # 700 MHz is 10 grant rows, 44 principal bids, and 19 assignment bids.
   limits: {sample: 200, full: null}
   politeness:

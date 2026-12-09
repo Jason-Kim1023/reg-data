@@ -35,7 +35,8 @@ _LONG_DATE = re.compile(
 _HEADER = re.compile(
     r"winning bidder|licence fee|license fee|additional price|base price|frequencies|"
     r"regulation|notification|ofcom website|"
-    r"award of|notice under|spectrum band|wireless telegraphy|this is a notification",
+    r"award of|notice under|spectrum band|wireless telegraphy|this is a notification|"
+    r"publication of the results|whom licen|names of the persons|to whom licen",
     re.IGNORECASE,
 )
 _NAME_SUFFIX = re.compile(r"^(?:Limited|Ltd|PLC|Inc|Incorporated)$", re.IGNORECASE)
@@ -47,8 +48,58 @@ _NAME_CLOSED = re.compile(
     r"(?:limited|ltd\.?|plc|inc\.?|incorporated|company|corporation|llp)\.?$",
     re.IGNORECASE,
 )
-_LICENCE_NUMBER = re.compile(r"licen[cs]e\s*(?:no\.?|number)?\s*[:.]?\s*(\d{4,})", re.IGNORECASE)
-_LICENSEE = re.compile(r"licensee\s*:\s*(.+)", re.IGNORECASE)
+_LICENCE_NUMBER = re.compile(
+    r"licen[cs]e\s*(?:no\.?|number)\s*[:.]?\s*(\d{4,})",
+    re.IGNORECASE,
+)
+_LICENSEE = re.compile(r"^\s*licensee\s*:\s*(.+)", re.IGNORECASE | re.MULTILINE)
+_LICENSEE_QUOTED = re.compile(
+    r"([A-Z][A-Za-z0-9&.'’\-]*(?:\s+[A-Z0-9][A-Za-z0-9&.'’\-]*)*)\s*"
+    r"\(\s*the\b[^)]{0,40}Licensee\b[^)]{0,10}\)",
+)
+_LICENCE_FEE_SENTENCE = re.compile(
+    r"licen[cs]e fee[^£\n]{0,120}£\s*([0-9][0-9,]*)",
+    re.IGNORECASE,
+)
+_ISSUE_DATE = re.compile(
+    r"date of issue\s*:\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4})",
+    re.IGNORECASE,
+)
+_BULLET_WINNER = re.compile(r"^\s*[-–•]\s+(.+?)\s*$")
+_LABEL_WORDS = frozenset(
+    {
+        "name",
+        "of",
+        "winning",
+        "bidder",
+        "to",
+        "whom",
+        "licence",
+        "license",
+        "granted",
+        "frequencies",
+        "frequency",
+        "assigned",
+        "base",
+        "price",
+        "prices",
+        "additional",
+        "fee",
+        "paid",
+        "licensee",
+        "the",
+        "and",
+        "publication",
+        "results",
+        "auction",
+        "under",
+        "regulation",
+        "notice",
+        "n",
+        "a",
+        "na",
+    }
+)
 _SPLIT_WORD = re.compile(r"([A-Za-z]{4,}) ([A-Za-z])\b")
 _MONTHS = {
     "january": 1,
@@ -467,49 +518,158 @@ def _continue_name(current: str, name: str) -> str:
 def spectrum_access_licence(text: str) -> dict[str, str] | None:
     """A spectrum access licence, not an award results table.
 
-    The licence names the holder, the licence number, and the frequencies.
-    The fee stays on the award notice. None when the text is that notice.
+    The real licence says "Licence no", names the holder as the Licensee,
+    and states the fee in the body. An award notice that says "winning
+    bidder" or "to whom licence granted" is not one. None when a required
+    field is missing.
     """
     if "spectrum access" not in text.lower() or not re.search(r"licen[cs]e", text, re.IGNORECASE):
         return None
-    if re.search(r"winning bidder|licence fee", text, re.IGNORECASE):
+    if re.search(r"winning bidder|to whom licen", text, re.IGNORECASE):
         return None
     number = _LICENCE_NUMBER.search(text)
-    licensee = _LICENSEE.search(text)
+    licensee = _licensee_name(text)
     ranges = _ranges(text)
     if not number or not licensee or not ranges:
         return None
     low_hz, high_hz, _label = ranges[0]
+    fee = _LICENCE_FEE_SENTENCE.search(text)
+    issued = _ISSUE_DATE.search(text)
     return {
         "licence_number": number.group(1),
-        "licensee": licensee.group(1).splitlines()[0].strip(),
+        "licensee": licensee,
         "freq_low_hz": str(low_hz),
         "freq_high_hz": str(high_hz),
-        "granted_on": _date(text),
+        "granted_on": _date(issued.group(1)) if issued else _date(text),
+        "fee_gbp": fee.group(1).replace(",", "") if fee else "",
     }
+
+
+def _licensee_name(text: str) -> str:
+    """The holder named on the grant. Later mentions of the word Licensee are not it."""
+    quoted = _LICENSEE_QUOTED.search(text)
+    if quoted:
+        return " ".join(quoted.group(1).split())
+    labeled = _LICENSEE.search(text)
+    if not labeled:
+        return ""
+    name = labeled.group(1).splitlines()[0].strip()
+    name = re.sub(r"\s*\(the\s+.*$", "", name, flags=re.IGNORECASE).strip(" .")
+    return " ".join(name.split())
+
+
+def _known_winners(text: str) -> list[str]:
+    """Legal names from a bulleted list, when the notice prints one before the table."""
+    found: list[str] = []
+    for raw in text.splitlines():
+        match = _BULLET_WINNER.match(raw.strip())
+        if not match:
+            continue
+        name = re.sub(r"\s+and$", "", match.group(1).strip(" ;."), flags=re.IGNORECASE).strip(" ;.")
+        if _name_closed(name) and name not in found:
+            found.append(name)
+    return found
+
+
+def _table_header_line(line: str) -> bool:
+    """A results-table header. Name fragments before it are the introduction."""
+    low = line.lower()
+    has_who = any(token in low for token in ("licensee", "winning bidder", "whom licen"))
+    has_freq = "frequenc" in low
+    has_money = "licence fee" in low or "license fee" in low or "base price" in low
+    return has_who and (has_freq or has_money)
+
+
+def _is_column_label(line: str) -> bool:
+    """A header remnant or N/A. Not a licensee fragment."""
+    stripped = line.strip()
+    if re.fullmatch(r"n/?a\.?", stripped, re.IGNORECASE):
+        return True
+    words = re.findall(r"[A-Za-z]+", stripped)
+    return bool(words) and all(word.lower() in _LABEL_WORDS for word in words)
+
+
+def _licensee_column(line: str) -> str:
+    """Text to the left of the first frequency or fee. That is the licensee column."""
+    match = _RANGE.search(line) or _FEE.search(line)
+    if not match:
+        return line.strip()
+    return line[: match.start()].strip()
+
+
+def _snap_winner(name: str, known: list[str]) -> str:
+    """Use the notice's own winner list when the table cell is that name plus a header."""
+    if not known or not name:
+        return name
+    folded = " ".join(name.split()).casefold()
+    for candidate in known:
+        if candidate.casefold() == folded:
+            return candidate
+    contained = [candidate for candidate in known if candidate.casefold() in folded]
+    if contained:
+        return max(contained, key=len)
+    return name
 
 
 def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
     """One winner keeps every range until the next winner.
 
     A PDF table puts the fee on the first row of a winner and the rest of that
-    winner's ranges after the fee. Splitting the text at each fee gives those
-    ranges to the next bidder, and the document title becomes a winner. A name
-    split around the frequency column stays one winner until it ends in a legal
-    suffix. The licence fee is the largest amount: a later £0 additional price
-    does not replace it.
+    winner's ranges after the fee. pdftotext -layout keeps the licensee in the
+    left column and the fee further right; a line-oriented extract puts each
+    fragment on its own line. Header and column-label lines are not names.
+    A name split around the frequency column stays one winner until it ends in
+    a legal suffix. When the notice lists the winners in bullets, those names
+    are the canonical ones. The licence fee is the largest amount: a later £0
+    additional price does not replace it.
     """
     granted = granted_on or _date(text)
+    known = _known_winners(text)
+    lines = text.splitlines()
+    start = 0
+    for index, raw in enumerate(lines):
+        if _table_header_line(raw):
+            start = index + 1
     open_winner = ""
     by_winner: dict[str, dict[str, Any]] = {}
     order: list[str] = []
-    for raw_line in text.splitlines():
+    pending_ranges: list[tuple[int, int, str]] = []
+    pending_frequencies: list[str] = []
+    pending_fee = 0
+    gap_fee = False
+
+    def bucket_for(winner: str) -> dict[str, Any]:
+        if winner not in by_winner:
+            by_winner[winner] = {"ranges": [], "fee": "", "frequencies": []}
+            order.append(winner)
+        return by_winner[winner]
+
+    def take_pending(winner: str) -> None:
+        nonlocal pending_fee, gap_fee
+        bucket = bucket_for(winner)
+        bucket["ranges"].extend(pending_ranges)
+        bucket["frequencies"].extend(pending_frequencies)
+        if pending_fee > int(bucket["fee"] or 0):
+            bucket["fee"] = str(pending_fee)
+        pending_ranges.clear()
+        pending_frequencies.clear()
+        pending_fee = 0
+        gap_fee = False
+
+    for raw_line in lines[start:]:
         line = raw_line.strip(" |")
-        if not line or _HEADER.search(line) or _LONG_DATE.fullmatch(line):
+        if not line or _HEADER.search(line) or _LONG_DATE.fullmatch(line) or _BULLET_WINNER.match(line):
+            continue
+        left = _licensee_column(line)
+        has_money = bool(_FEE.search(line))
+        has_range = bool(_RANGE.search(line))
+        if not has_money and not has_range and (_is_column_label(line) or _is_column_label(left)):
             continue
         ranges = _ranges(line)
-        name = _name_on_line(line)
-        if name and _LONG_DATE.fullmatch(name):
+        amounts = [int(match.group(1).replace(",", "")) for match in _FEE.finditer(line)]
+        best = max(amounts) if amounts else 0
+        name = "" if _is_column_label(left) else _name_on_line(left)
+        if name and (_LONG_DATE.fullmatch(name) or _is_column_label(name)):
             name = ""
         if name:
             continued = _continue_name(open_winner, name)
@@ -518,30 +678,70 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
                     by_winner[continued] = by_winner.pop(open_winner)
                     order[order.index(open_winner)] = continued
                 open_winner = continued
-                if open_winner not in by_winner:
-                    by_winner[open_winner] = {"ranges": [], "fee": "", "frequencies": []}
-                    order.append(open_winner)
+                bucket_for(open_winner)
+                if pending_ranges or pending_fee:
+                    take_pending(open_winner)
             elif not _SUFFIX_LINE.fullmatch(name):
-                open_winner = name
-                if name not in by_winner:
-                    by_winner[name] = {"ranges": [], "fee": "", "frequencies": []}
-                    order.append(name)
-        if not open_winner or open_winner not in by_winner:
+                if open_winner and (pending_ranges or pending_fee):
+                    already = int(by_winner.get(open_winner, {}).get("fee") or 0)
+                    if already and gap_fee:
+                        open_winner = name
+                        bucket_for(open_winner)
+                        take_pending(open_winner)
+                    else:
+                        take_pending(open_winner)
+                        open_winner = name
+                        bucket_for(open_winner)
+                else:
+                    open_winner = name
+                    bucket_for(open_winner)
+        if not open_winner:
+            if ranges:
+                pending_ranges.extend(ranges)
+                pending_frequencies.append(line)
+            if best > pending_fee:
+                pending_fee = best
+            if best > 0:
+                gap_fee = True
             continue
-        bucket = by_winner[open_winner]
-        if ranges:
-            bucket["ranges"].extend(ranges)
-            bucket["frequencies"].append(line)
-        amounts = [int(match.group(1).replace(",", "")) for match in _FEE.finditer(line)]
-        if amounts:
-            best = max(amounts)
+        closed = _name_closed(open_winner)
+        on_name_line = bool(name)
+        if on_name_line or not closed:
+            bucket = bucket_for(open_winner)
+            if ranges:
+                bucket["ranges"].extend(ranges)
+                bucket["frequencies"].append(line)
             if best > int(bucket["fee"] or 0):
                 bucket["fee"] = str(best)
-    found: list[dict[str, Any]] = []
+            continue
+        if ranges:
+            pending_ranges.extend(ranges)
+            pending_frequencies.append(line)
+        if best > pending_fee:
+            pending_fee = best
+        if best > 0:
+            gap_fee = True
+    if open_winner and (pending_ranges or pending_fee):
+        take_pending(open_winner)
+    merged: dict[str, dict[str, Any]] = {}
+    merged_order: list[str] = []
     for winner in order:
         bucket = by_winner[winner]
         if not bucket["fee"] or not bucket["ranges"]:
             continue
+        winner = _snap_winner(winner, known)
+        current = merged.get(winner)
+        if current is None:
+            merged[winner] = bucket
+            merged_order.append(winner)
+            continue
+        current["ranges"].extend(bucket["ranges"])
+        current["frequencies"].extend(bucket["frequencies"])
+        if int(bucket["fee"]) > int(current["fee"] or 0):
+            current["fee"] = bucket["fee"]
+    found: list[dict[str, Any]] = []
+    for winner in merged_order:
+        bucket = merged[winner]
         found.append(
             _licence(
                 winner,

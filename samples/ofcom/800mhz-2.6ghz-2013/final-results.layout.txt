@@ -1,0 +1,39 @@
+Publication of the results of the auction under regulation 111 of the Wireless Telegraphy (Licence Award) Regulations 2012
+
+The names of the persons to whom licences were granted are:
+
+   -   Everything Everywhere Limited;
+   -   Hutchison 3G UK Limited;
+   -   Niche Spectrum Ventures Limited;
+   -   Telefónica UK Limited; and
+   -   Vodafone Limited.
+
+Licensee         Frequencies assigned         Base price       Additional      Licence fee
+                                                                prices             paid
+                 796 to 801 MHz and
+Everything                                                               £0
+                 837 to 842 MHz
+Everywhere                                   £588,876,000                      £588,876,000
+                 2535 to 2570 MHz and
+Limited                                                                  £0
+                 2655 to 2690 MHz
+Hutchison 3G     791 to 796 MHz and
+                                             £225,000,000                £0    £225,000,000
+UK Limited       832 to 837 MHz
+Niche            2520 to 2535 MHz and
+                                                              £15,061,179
+Spectrum         2640 to 2655 MHz
+                                             £186,476,000                      £201,537,179
+Ventures
+                 2595 to 2620 MHz                                        £0
+Limited
+Telefónica UK    811 to 821 MHz and
+                                             £550,000,000              N/A     £550,000,000
+Limited          852 to 862 MHz
+                 801 to 811 MHz and
+                                                                £8,060,020
+                 842 to 852 MHz
+Vodafone         2500 to 2520 MHz and
+                                             £790,761,000       £4,039,123     £802,860,143
+Limited          2620 to 2640 MHz
+                 2570 to 2595 MHz                                        £0
