@@ -92,6 +92,85 @@ def test_coverage_counts_each_docket_and_keeps_the_reported_total(db):
     assert listed[narrow]["records_reported"] == 4
 
 
+def test_coverage_reports_the_source_total_not_the_latest_run(db):
+    settings = load_settings()
+    platform = seed_platform(db, load_specs(settings.specs_dir))
+    source_id = platform.sources["fcc.ecfs"]
+    scope = "ecfs.docket.99-001"
+    older = create_run(
+        db,
+        request_id=create_request(
+            db,
+            target_ref=f"fcc.ecfs/{scope}",
+            idempotency_key="cov-source-total-req",
+            history_mode="full_history",
+            requested_by="test",
+        ),
+        source_id=source_id,
+        scope_key=scope,
+        idempotency_key="cov-source-total-old",
+    )
+    db.execute(
+        text(
+            """
+            UPDATE workflow.workflow_run
+               SET started_at = '2020-01-01', context = CAST(:ctx AS jsonb)
+             WHERE run_id = :run
+            """
+        ),
+        {"ctx": '{"source_reported": 10}', "run": older},
+    )
+    ingest_id = _ingest_run(db, platform.versions["ecfs.docket.23-320"], older)
+    for index in range(3):
+        digest = sha256_text(f"source-total-{index}")
+        ensure_raw_object(db, digest, f"memory://{digest}", 4, "application/json")
+        insert_source_record_ex(
+            db,
+            source_id=source_id,
+            ingest_run_id=ingest_id,
+            raw_sha=digest,
+            locator={"n": index},
+            record_type="filing",
+            natural_key=f"ecfs:source-total-{index}",
+            raw=str(index),
+        )
+    db.execute(
+        text("UPDATE workflow.workflow_run SET status = 'completed', state = 'COMPLETED' WHERE run_id = :run"),
+        {"run": older},
+    )
+    newer = create_run(
+        db,
+        request_id=create_request(
+            db,
+            target_ref=f"fcc.ecfs/{scope}-later",
+            idempotency_key="cov-source-total-req-later",
+            history_mode="full_history",
+            requested_by="test",
+        ),
+        source_id=source_id,
+        scope_key=scope,
+        idempotency_key="cov-source-total-new",
+    )
+    db.execute(
+        text(
+            """
+            UPDATE workflow.workflow_run
+               SET started_at = '2021-01-01', context = CAST(:ctx AS jsonb)
+             WHERE run_id = :run
+            """
+        ),
+        {"ctx": '{"source_reported": 1}', "run": newer},
+    )
+    checkpoint = ensure_checkpoint(
+        db, run_id=newer, source_id=source_id, scope_key=scope, mode="full_history", sample_limit=None
+    )
+    save_checkpoint(db, checkpoint, cursor={}, records_done=1, status="completed", last_natural_key=None)
+
+    listed = {row["scope"]: row for row in coverage_by_source(db)["sources"]}
+    assert listed[scope]["records_loaded"] == 3
+    assert listed[scope]["records_reported"] == 10
+
+
 def _proceeding(db, platform, source_id, record_id, docket: str, when):
     prov = insert_provenance(
         db,

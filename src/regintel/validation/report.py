@@ -22,8 +22,9 @@ def coverage_by_source(session: Session) -> dict:
     """One row per onboarded scope: records versus the source total, and attachment counts.
 
     This is the "is every source complete" query. A scope appears when it has a
-    workflow run. Records prefer the checkpoint, then raw.source_record. The
-    reported total is the latest run context or coverage summary.
+    workflow run. Records are the source total: a later run's checkpoint does
+    not hide rows already stored for the scope. The reported total is the
+    largest source total across that scope's runs.
     """
     rows = all_(
         session,
@@ -117,30 +118,42 @@ def _loaded_count(session: Session, row, summary: dict, context: dict) -> int:
     membership = _membership_count(session, str(row["scope_key"]))
     if membership:
         return membership
+    raw = int(row["raw_records"] or 0)
     if row["records_done"] is not None:
-        return int(row["records_done"])
+        done = int(row["records_done"])
+        return max(done, raw)
     if summary.get("records_loaded") is not None:
-        return int(summary["records_loaded"])
-    return int(row["raw_records"] or context.get("records_loaded") or 0)
+        return max(int(summary["records_loaded"]), raw)
+    return int(raw or context.get("records_loaded") or 0)
 
 
 def _reported_total(session: Session, scope_key: str, summary: dict, context: dict) -> int | None:
-    reported = summary.get("records_reported", context.get("source_reported"))
-    if reported is not None:
-        return int(reported)
-    rows = all_(
+    """The largest source total recorded for this scope, across every run."""
+    found: list[int] = []
+    if summary.get("records_reported") is not None:
+        found.append(int(summary["records_reported"]))
+    if context.get("source_reported") is not None:
+        found.append(int(context["source_reported"]))
+    for row in all_(
+        session,
+        "SELECT context FROM workflow.workflow_run WHERE scope_key = :scope",
+        scope=scope_key,
+    ):
+        ctx = _json(row["context"])
+        if ctx.get("source_reported") is not None:
+            found.append(int(ctx["source_reported"]))
+    for row in all_(
         session,
         "SELECT cursor FROM workflow.backfill_checkpoint WHERE scope_key = :scope",
         scope=scope_key,
-    )
-    for row in rows:
+    ):
         cursor = _json(row["cursor"])
         if cursor.get("source_reported") is not None:
-            return int(cursor["source_reported"])
+            found.append(int(cursor["source_reported"]))
         windows = cursor.get("windows") or []
         if windows and all(isinstance(item, dict) and "total" in item for item in windows):
-            return sum(int(item["total"]) for item in windows)
-    return None
+            found.append(sum(int(item["total"]) for item in windows))
+    return max(found) if found else None
 
 
 def _membership_count(session: Session, scope_key: str) -> int | None:

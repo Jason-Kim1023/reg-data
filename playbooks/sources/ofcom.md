@@ -134,7 +134,9 @@ L Band design pages, not the licence: <https://www.ofcom.org.uk/spectrum/spectru
 
 The fixture is the text of that notice, not the PDF bytes. A live response whose body starts with `%PDF` is turned into page text and then the same parser.
 
-Page text from the PDF puts the fee on the first row of a winner and that winner's later ranges after the fee. Those ranges stay with the winner who paid. The document title is not a winner. `fetch.parse.version` is 2. A stored row whose `locator.parser_version` is missing or lower is mapped again, even when the file sha is unchanged. A key the new parse does not emit is superseded.
+Page text from the PDF puts the fee on the first row of a winner and that winner's later ranges after the fee. Those ranges stay with the winner who paid. The document title is not a winner. A company name wrapped onto the next line stays one winner, and the licence fee is the largest amount on that winner, so an additional price of £0 does not replace it. A PDF header that splits the last letter (`commitmen t`) is one word, and a tie between commitment columns uses the Total column. `fetch.parse.version` is 3. A stored row whose `locator.parser_version` is missing or lower is mapped again, even when the file sha is unchanged. A key the new parse does not emit is superseded.
+
+A second load of the same auction used to open another event. The oldest event is kept and relationships move onto it. `alembic upgrade head` (through `0012_obtained_via_and_events`) does that for events already stored.
 
 Correct a notice that was loaded by the old split:
 
@@ -184,7 +186,7 @@ SELECT jurisdiction_code, auction_id, price_currency, SUM(price_for_total) AS au
  GROUP BY jurisdiction_code, auction_id, price_currency;
 ```
 
-Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price` and each row counts. Its spectrum rows have no hertz. Both awards are rows of this view. Apply `alembic upgrade head` (through `0011_auction_bid`) before querying bids.
+Auction 105 is already a `tabular_file` source. Its auction id is read from the event description. Its price is `net_license_price` and each row counts. Its spectrum rows have no hertz. Both awards are rows of this view. Apply `alembic upgrade head` (through `0012_obtained_via_and_events`) before querying bids. That upgrade also merges duplicate events that share an auction.
 
 Bids by bidder across rounds:
 
@@ -193,7 +195,7 @@ SELECT auction_id, bidder_name, round, amount, redacted, currency
   FROM canonical.auction_bid_v
  WHERE superseded_at IS NULL
    AND stage = 'principal'
- ORDER BY auction_id, bidder_name, round;
+ ORDER BY auction_id, bidder_name, NULLIF(round, '')::numeric;
 ```
 
 The last principal-stage amount next to the licence fee. `price_for_total` is the fee once. A redacted assignment amount stays null.
@@ -207,7 +209,7 @@ WITH last_bid AS (
      AND stage = 'principal'
      AND redacted = false
      AND amount IS NOT NULL
-   ORDER BY auction_id, bidder_name, round DESC
+   ORDER BY auction_id, bidder_name, NULLIF(round, '')::numeric DESC
 )
 SELECT a.auction_id, a.winner_name, a.price_for_total, b.round AS last_round, b.amount AS last_principal_bid
   FROM canonical.spectrum_auction_award a

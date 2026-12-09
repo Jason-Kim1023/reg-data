@@ -185,8 +185,10 @@ fetch:
     format: pdf
     encoding: utf-8
     parser: ofcom_auction
-    # 2: ranges that follow a fee stay with that winner. The title is not a winner.
-    version: 2
+    # 3: a wrapped company name stays one winner, and a £0 additional price
+    # does not replace the licence fee. A split PDF header ("commitmen t") is
+    # one word, and a tie prefers the Total column.
+    version: 3
   # 700 MHz is 10 grant rows, 44 principal bids, and 19 assignment bids.
   limits: {sample: 200, full: null}
   politeness:

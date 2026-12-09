@@ -89,7 +89,7 @@ def test_a_new_parser_version_rewrites_a_stale_price(db):
             """
         )
     ).scalar_one()
-    assert stale == 2
+    assert stale == 3
 
 
 def test_ofcom_award_is_one_query_with_auction_105(db):

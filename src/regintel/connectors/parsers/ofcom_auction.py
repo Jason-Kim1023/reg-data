@@ -3,7 +3,10 @@
 A results notice is a table of winner, frequencies, and fee. One cell can
 hold several ranges. Each range becomes one spectrum block. The fee is the
 winner's total, not a price per block. When a notice also prints a base
-price, the last amount is the licence fee. GHz and the word "to" are ranges.
+price and an additional price, the licence fee is the largest amount. A £0
+additional price does not replace it. A company name wrapped onto the next
+line ("Limited", "UK Limited", "Public Limited Company") stays one winner.
+GHz and the word "to" are ranges.
 `context["layout"] == "licence_fee_line"` is the 2018 regulation 111 PDF:
 a line that is only one £ amount closes the ranges since the previous close,
 and a wrapped "Limited" stays on that winner. That layout is not the default.
@@ -30,11 +33,17 @@ _LONG_DATE = re.compile(
     re.IGNORECASE,
 )
 _HEADER = re.compile(
-    r"winning bidder|licence fee|frequencies|regulation|notification|ofcom website|"
+    r"winning bidder|licence fee|license fee|additional price|base price|frequencies|"
+    r"regulation|notification|ofcom website|"
     r"award of|notice under|spectrum band|wireless telegraphy|this is a notification",
     re.IGNORECASE,
 )
 _NAME_SUFFIX = re.compile(r"^(?:Limited|Ltd|PLC|Inc|Incorporated)$", re.IGNORECASE)
+_SUFFIX_LINE = re.compile(
+    r"^(?:limited|ltd\.?|plc|inc\.?|incorporated|uk limited|public limited company|limited company)$",
+    re.IGNORECASE,
+)
+_SPLIT_WORD = re.compile(r"([A-Za-z]{4,}) ([A-Za-z])\b")
 _MONTHS = {
     "january": 1,
     "february": 2,
@@ -166,7 +175,7 @@ def _table_bids(text: str, auction_id: str, stage: str) -> list[dict[str, Any]]:
     for candidate in amounts:
         if len(candidate[1]) != len(data):
             continue
-        if chosen is None or candidate[2] > chosen[2]:
+        if _better_amount(candidate, chosen):
             chosen = candidate
     if chosen is None or chosen[3] is None:
         return []
@@ -276,9 +285,14 @@ def _markdown_tables(text: str) -> list[list[list[str]]]:
     return tables
 
 
+def repair_split_word(text: str) -> str:
+    """Join a letter that a PDF cell split off the end of a word ("commitmen t")."""
+    return _SPLIT_WORD.sub(r"\1\2", text)
+
+
 def _header_at(table: list[list[str]]) -> int | None:
     for index, cells in enumerate(table[:4]):
-        joined = " ".join(cells).lower()
+        joined = repair_split_word(" ".join(cells)).lower()
         if any(token in joined for token in ("bidder", "commitment", "exposure", "bid price", "amount")):
             return index
     return None
@@ -289,9 +303,12 @@ def _names_a_bidder(headers: list[str]) -> bool:
 
 
 def _amount_column(headers: list[str]) -> tuple[int, int | None]:
-    best = (0, None)
+    """The price column. A tie prefers the header that says Total."""
+    best_score = 0
+    best_index = None
+    best_total = False
     for index, header in enumerate(headers):
-        text = header.lower()
+        text = repair_split_word(header).lower()
         score = 0
         if "end of round commitment" in text or "financial exposure" in text:
             score = 3
@@ -301,9 +318,24 @@ def _amount_column(headers: list[str]) -> tuple[int, int | None]:
             score = 2
         elif "commitment" in text:
             score = 1
-        if score > best[0]:
-            best = (score, index)
-    return best
+        prefers_total = "total" in text
+        if score > best_score or (score == best_score and score and prefers_total and not best_total):
+            best_score = score
+            best_index = index
+            best_total = prefers_total
+    return best_score, best_index
+
+
+def _prefers_total(headers: list[str]) -> bool:
+    return "total" in repair_split_word(" ".join(headers)).lower()
+
+
+def _better_amount(candidate: tuple, chosen: tuple | None) -> bool:
+    if chosen is None or candidate[2] > chosen[2]:
+        return True
+    if candidate[2] == chosen[2] and candidate[2]:
+        return _prefers_total(candidate[0]) and not _prefers_total(chosen[0])
+    return False
 
 
 def _identity(headers: list[str], cells: list[str]) -> tuple[str, str]:
@@ -406,12 +438,24 @@ def _markdown_licences(text: str, auction_id: str, granted_on: str) -> list[dict
     return found
 
 
+def _continue_name(current: str, name: str) -> str:
+    """A wrapped legal suffix stays on the winner above it. Empty means a new name."""
+    if not current or not _SUFFIX_LINE.fullmatch(name):
+        return ""
+    if current.lower().endswith(name.lower()):
+        return current
+    return f"{current} {name}"
+
+
 def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dict[str, Any]]:
     """One winner keeps every range until the next winner.
 
     A PDF table puts the fee on the first row of a winner and the rest of that
     winner's ranges after the fee. Splitting the text at each fee gives those
-    ranges to the next bidder, and the document title becomes a winner.
+    ranges to the next bidder, and the document title becomes a winner. A name
+    wrapped so the last line is only "Limited" or "Public Limited Company"
+    stays that winner. The licence fee is the largest amount: a later £0
+    additional price does not replace it.
     """
     granted = granted_on or _date(text)
     open_winner = ""
@@ -422,23 +466,30 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
         if not line or _HEADER.search(line):
             continue
         ranges = _ranges(line)
-        fee = _FEE.search(line)
         name = _name_on_line(line)
         if name:
-            open_winner = name
-            if name not in by_winner:
-                by_winner[name] = {"ranges": [], "fee": "", "frequencies": []}
-                order.append(name)
-        if not open_winner:
+            continued = _continue_name(open_winner, name)
+            if continued:
+                if continued != open_winner and open_winner in by_winner:
+                    by_winner[continued] = by_winner.pop(open_winner)
+                    order[order.index(open_winner)] = continued
+                open_winner = continued
+            elif not _SUFFIX_LINE.fullmatch(name):
+                open_winner = name
+                if name not in by_winner:
+                    by_winner[name] = {"ranges": [], "fee": "", "frequencies": []}
+                    order.append(name)
+        if not open_winner or open_winner not in by_winner:
             continue
         bucket = by_winner[open_winner]
         if ranges:
             bucket["ranges"].extend(ranges)
             bucket["frequencies"].append(line)
-        if fee:
-            # The last amount on a winner is the licence fee when the notice
-            # also prints a base price. One fee stays that fee.
-            bucket["fee"] = fee.group(1).replace(",", "")
+        amounts = [int(match.group(1).replace(",", "")) for match in _FEE.finditer(line)]
+        if amounts:
+            best = max(amounts)
+            if best > int(bucket["fee"] or 0):
+                bucket["fee"] = str(best)
     found: list[dict[str, Any]] = []
     for winner in order:
         bucket = by_winner[winner]
@@ -463,8 +514,8 @@ def _fee_line_licences(text: str, auction_id: str, granted_on: str) -> list[dict
     A line that is only one £ amount is the licence fee and closes the ranges
     collected since the previous close. The same winner can have a second fee
     on the next range. A following line that is only "Limited" stays on the
-    name above it. The default plaintext rule, last fee wins for every range
-    of a winner, is unchanged.
+    name above it. The default plaintext rule, the largest amount is the
+    licence fee, is unchanged.
     """
     granted = granted_on or _date(text)
     pending = ""
