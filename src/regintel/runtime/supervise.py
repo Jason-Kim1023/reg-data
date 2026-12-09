@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from regintel.config import repo_root
@@ -79,14 +80,25 @@ def pid_is_worker(pid: int) -> bool:
     `regintel` and `worker` as their own arguments. A path that merely
     contains those words is not a match.
     """
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    tokens = _argv(pid)
-    if not tokens or "worker" not in tokens:
-        return False
-    return any(Path(token).name in {"regintel", "regintel.cli"} for token in tokens)
+    # A process that has forked but not exec'd yet has an empty cmdline. Under
+    # load that window is long enough for a single read to say the pid is not
+    # the worker. Wait only while the process is alive and the cmdline is empty.
+    deadline = time.monotonic() + 2.0
+    while True:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return False
+        tokens = _argv(pid)
+        if tokens is None:
+            return False
+        if tokens:
+            if "worker" not in tokens:
+                return False
+            return any(Path(token).name in {"regintel", "regintel.cli"} for token in tokens)
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.02)
 
 
 def write_pidfile(path: Path, pid: int) -> None:

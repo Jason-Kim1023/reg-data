@@ -344,6 +344,74 @@ def test_pdftotext_layout_keeps_only_the_named_winners():
         assert sum(fees.values()) == total
 
 
+def _plain_from_layout(text: str) -> str:
+    """A pdftotext-without-layout shape of a layout fixture: header labels on their own lines."""
+    from regintel.connectors.parsers.ofcom_auction import _table_header_line
+
+    preamble = (
+        "Regulation 111 provides that Ofcom shall publish the names of the winning bidders.\n"
+        "were granted, and, in relation to each of them:\n"
+        "This information is set out below:\n"
+    )
+    body = [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip() and not _table_header_line(line)
+    ]
+    return preamble + "Licensee\n\nFrequencies\n\nLicence fee paid\n\n" + "\n".join(body) + "\n"
+
+
+def test_plain_text_extracts_keep_the_same_winners_as_layout():
+    pairs = (
+        ("700mhz-2021/notice-reg-121.layout.txt", "700mhz-2021"),
+        ("800mhz-2.6ghz-2013/final-results.layout.txt", "800mhz-2.6ghz-2013"),
+        ("mmwave-2025/regulation-120-results.layout.txt", "mmwave-2025"),
+    )
+    for rel, auction in pairs:
+        layout = (ROOT / "samples" / "ofcom" / rel).read_text(encoding="utf-8")
+        laid = parse("licence_block", layout, {"auction_id": auction})
+        plain = parse("licence_block", _plain_from_layout(layout), {"auction_id": auction})
+        assert [(row["winner"], row["freq_low_hz"], row["fee_gbp"]) for row in plain] == [
+            (row["winner"], row["freq_low_hz"], row["fee_gbp"]) for row in laid
+        ]
+
+
+def test_mmwave_plain_text_is_three_companies_and_six_blocks():
+    text = (ROOT / "samples" / "ofcom" / "mmwave-2025" / "regulation-120-results.plain.txt").read_text(
+        encoding="utf-8"
+    )
+    rows = parse("licence_block", text, {"auction_id": "mmwave-2025"})
+    fees = {row["winner"]: int(row["fee_gbp"]) for row in rows}
+    assert fees == {
+        "British Telecommunications Public Limited Company": 13_000_000,
+        "Telefonica UK Limited": 13_000_000,
+        "Vodafone Limited": 13_000_000,
+    }
+    assert len(rows) == 6
+    assert sum(fees.values()) == 39_000_000
+
+
+def test_a_sentence_glued_onto_a_winner_is_a_parse_error():
+    from regintel.ingest.tabular import table_from_bytes
+
+    text = """
+    Licensee
+
+    Frequencies
+
+    This information is set out below British Telecommunications Public Limited Company 26.7-27.5 GHz
+    £13,000,000
+    """
+    parsed = table_from_bytes(
+        text.encode(),
+        {"fetch": {"parse": {"parser": "ofcom_auction"}}},
+        file_entry={"record": "licence_block"},
+    )
+    assert parsed["ok"] is False
+    assert parsed["reason"] == "parse_error"
+    assert "company name" in parsed["detail"]
+
+
 def test_a_real_spectrum_access_licence_names_qualcomm_and_the_fee():
     from regintel.connectors.parsers.ofcom_auction import spectrum_access_licence
 

@@ -1,0 +1,36 @@
+Award of the mmWave (26 GHz and
+40 GHz) spectrum bands
+Publication of the results of the auction under
+regulation 120 of the Wireless Telegraphy (Licence
+Award) Regulations 2025
+Regulation 120 of the Wireless Telegraphy (Licence Award) Regulations 2025 provides that Ofcom
+shall complete the award process by publishing certain information on its website.
+Regulation 120(a) requires Ofcom to publish the names of the winning bidders to whom licences
+were granted, and, in relation to each of them:
+(i) the frequencies in respect of which the licences were granted; and
+(ii) the licence fees paid.
+This information is set out below:
+Licensee
+
+Frequencies
+
+British Telecommunications 26.7-27.5 GHz
+Public Limited Company
+
+Licence fee paid
+£13,000,000
+
+41.5-42.5 GHz
+Telefonica UK Limited 25.1-25.9 GHz
+
+£13,000,000
+
+40.5-41.5 GHz
+Vodafone Limited 25.9-26.7 GHz
+
+£13,000,000
+
+42.5-43.5 GHz
+
+Regulation 120(b) requires Ofcom to publish the names of any winning bidders who, following the
+...

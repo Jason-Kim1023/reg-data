@@ -527,6 +527,23 @@ def test_a_spectrum_access_licence_pdf_attaches_to_the_existing_award(db, tmp_pa
         {"id": row.document_version_id},
     ).scalar_one()
     assert stored == 1
+    cited = db.execute(
+        text(
+            """
+            SELECT DISTINCT fe.fact_table
+              FROM evidence.fact_evidence fe
+              JOIN evidence.provenance p ON p.provenance_id = fe.provenance_id
+              JOIN doc.document_span s ON s.document_span_id = p.document_span_id
+             WHERE s.document_version_id = CAST(:id AS uuid)
+            """
+        ),
+        {"id": row.document_version_id},
+    ).scalars().all()
+    assert set(cited) >= {
+        "canonical.authorization_v",
+        "canonical.event_v",
+        "canonical.spectrum_assignment_v",
+    }
     blank = pymupdf.open()
     blank.new_page().insert_text((72, 72), "This page is not an award notice.")
     blank_path = tmp_path / "blank.pdf"
