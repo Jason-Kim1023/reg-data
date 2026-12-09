@@ -17,7 +17,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,7 @@ from regintel.ingest.canonical import (
     find_by_identifier,
     insert_provenance,
     insert_source_record_ex,
+    link_evidence,
     link_relationship,
     normalize_name,
     write_asset,
@@ -1441,7 +1442,90 @@ def _attach_licence_pdf(
                 }
             ),
         )
+    _cite_licence_pdf(session, source_id, version_id, matched, licence)
     return str(version_id)
+
+
+def _cite_licence_pdf(session, source_id: UUID, version_id: UUID, authorization_ids: list, licence: dict) -> None:
+    """Point the award, its event, and its spectrum at a span in the licence PDF.
+
+    The typed-up notice stays the primary source record. The span is supporting
+    evidence so a reader can open the PDF at the grant.
+    """
+    quote = f"Licence {licence.get('licence_number') or ''} {licence.get('licensee') or ''}".strip()
+    existing = first(
+        session,
+        """
+        SELECT document_span_id FROM doc.document_span
+         WHERE document_version_id = :version AND quote = :quote
+         LIMIT 1
+        """,
+        version=version_id,
+        quote=quote,
+    )
+    if existing:
+        span_id = existing["document_span_id"]
+        prior = first(
+            session,
+            """
+            SELECT provenance_id FROM evidence.provenance
+             WHERE document_span_id = :span
+             ORDER BY ingested_at
+             LIMIT 1
+            """,
+            span=span_id,
+        )
+        provenance_id = prior["provenance_id"] if prior else None
+    else:
+        span_id = uuid4()
+        provenance_id = None
+        exec_(
+            session,
+            """
+            INSERT INTO doc.document_span (document_span_id, document_version_id, page, quote)
+            VALUES (:id, :version, 1, :quote)
+            """,
+            id=span_id,
+            version=version_id,
+            quote=quote,
+        )
+    if provenance_id is None:
+        provenance_id = insert_provenance(
+            session,
+            source_id=source_id,
+            source_record_id=None,
+            method="document_parse",
+            source_identifier=str(licence.get("licence_number") or quote),
+            document_span_id=span_id,
+        )
+    tables = {
+        "canonical.authorization_v": """
+            SELECT version_id FROM canonical.authorization_v
+             WHERE entity_id = :entity AND superseded_at IS NULL
+        """,
+        "canonical.event_v": """
+            SELECT e.version_id
+              FROM graph.relationship_v rel
+              JOIN canonical.event_v e
+                ON e.entity_id = rel.from_entity_id AND e.superseded_at IS NULL
+             WHERE rel.to_entity_id = :entity
+               AND rel.rel_type = 'resulted_in'
+               AND rel.superseded_at IS NULL
+        """,
+        "canonical.spectrum_assignment_v": """
+            SELECT s.version_id
+              FROM graph.relationship_v rel
+              JOIN canonical.spectrum_assignment_v s
+                ON s.entity_id = rel.to_entity_id AND s.superseded_at IS NULL
+             WHERE rel.from_entity_id = :entity
+               AND rel.rel_type = 'assigned_spectrum'
+               AND rel.superseded_at IS NULL
+        """,
+    }
+    for entity_id in authorization_ids:
+        for table, sql in tables.items():
+            for row in all_(session, sql, entity=entity_id):
+                link_evidence(session, table, row["version_id"], provenance_id, role="supporting")
 
 
 def _supersede_record_facts(session: Session, record_id: int) -> None:

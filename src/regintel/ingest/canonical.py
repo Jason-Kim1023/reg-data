@@ -65,6 +65,7 @@ def insert_provenance(
     integration_version_id: UUID | None = None,
     confidence: float = 1.0,
     capture: dict | None = None,
+    document_span_id: UUID | None = None,
 ) -> UUID:
     """Record how a row was read.
 
@@ -77,17 +78,18 @@ def insert_provenance(
         session,
         """
         INSERT INTO evidence.provenance (
-            provenance_id, source_id, source_record_id, integration_version_id,
+            provenance_id, source_id, source_record_id, document_span_id, integration_version_id,
             extraction_method, source_identifier, extracted_at, confidence, validation_status,
             capture
         ) VALUES (
-            :id, :source, :record, :integration, :method, :ident, now(), :confidence, 'validated',
+            :id, :source, :record, :span, :integration, :method, :ident, now(), :confidence, 'validated',
             CAST(:capture AS jsonb)
         )
         """,
         id=pid,
         source=source_id,
         record=source_record_id,
+        span=document_span_id,
         integration=integration_version_id,
         method=method,
         ident=source_identifier,

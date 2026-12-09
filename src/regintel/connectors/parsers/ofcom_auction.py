@@ -135,11 +135,21 @@ def parse(record: str, text: str, context: dict[str, Any] | None = None) -> list
         return []
     if record == "licence":
         granted = str(ctx.get("granted_on") or "") or _date(text)
-        return _licences(text, auction_id, granted, str(ctx.get("layout") or ""))
+        return _checked(_licences(text, auction_id, granted, str(ctx.get("layout") or "")))
     if record == "licence_block":
         granted = str(ctx.get("granted_on") or "") or _date(text)
-        return _flat_blocks(_licences(text, auction_id, granted, str(ctx.get("layout") or "")))
+        return _checked(_flat_blocks(_licences(text, auction_id, granted, str(ctx.get("layout") or ""))))
     raise KeyError(record)
+
+
+def _checked(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A sentence glued onto a company is a parse error, not a party to store."""
+    for row in rows:
+        name = str(row.get("winner") or "")
+        words = name.split()
+        if len(words) > 8 or re.search(r"[.:;]|,\s*,", name):
+            raise ValueError(f"winner name is not a company name: {name}")
+    return rows
 
 
 def _bid_rows(record: str, text: str, auction_id: str, tables: str) -> list[dict[str, Any]]:
@@ -580,6 +590,86 @@ def _table_header_line(line: str) -> bool:
     return has_who and (has_freq or has_money)
 
 
+def _header_token(line: str) -> str | None:
+    """A column label on a line of its own. pdftotext without -layout splits the header."""
+    low = " ".join(line.lower().split())
+    if low in {
+        "licensee",
+        "winning bidder",
+        "whom licence granted",
+        "name of winning bidder to",
+        "name of winning bidder to whom licence granted",
+    }:
+        return "who"
+    if low in {"frequencies", "frequencies assigned"}:
+        return "freq"
+    if low in {"licence fee paid", "licence fee", "license fee paid", "base price", "additional prices", "additional price"}:
+        return "fee"
+    return None
+
+
+def _split_header_end(lines: list[str]) -> int | None:
+    """Index of the first data line after Licensee / Frequencies / Licence fee paid.
+
+    Blank lines may sit between those labels. A fee label counts only when it
+    follows the other labels before any winner line. In the mmWave plain text
+    the fee label is printed after the first name, so the table starts at the
+    name.
+    """
+    saw_who = False
+    saw_freq = False
+    last_header: int | None = None
+    for index, raw in enumerate(lines):
+        line = raw.strip()
+        if not line:
+            continue
+        kind = _header_token(line)
+        if kind == "who":
+            saw_who = True
+            last_header = index
+            continue
+        if kind == "freq" and saw_who:
+            saw_freq = True
+            last_header = index
+            continue
+        if (
+            kind == "fee"
+            and saw_who
+            and saw_freq
+            and last_header is not None
+            and index - last_header <= 3
+        ):
+            last_header = index
+            continue
+        if saw_who and saw_freq and last_header is not None:
+            return last_header + 1
+        saw_who = False
+        saw_freq = False
+        last_header = None
+    if saw_who and saw_freq and last_header is not None:
+        return last_header + 1
+    return None
+
+
+_SENTENCE_VERB = re.compile(r"\b(?:requires|shall|publish|provides)\b", re.IGNORECASE)
+
+
+def _is_sentence(line: str) -> bool:
+    """Preamble, not a licensee. A company name does not end a sentence."""
+    stripped = line.strip()
+    if not stripped:
+        return False
+    if stripped[-1] in ".:;":
+        return True
+    if ", ," in stripped or ",," in stripped:
+        return True
+    if stripped[0].islower():
+        return True
+    if _SENTENCE_VERB.search(stripped):
+        return True
+    return False
+
+
 def _is_column_label(line: str) -> bool:
     """A header remnant or N/A. Not a licensee fragment."""
     stripped = line.strip()
@@ -626,10 +716,12 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
     granted = granted_on or _date(text)
     known = _known_winners(text)
     lines = text.splitlines()
-    start = 0
-    for index, raw in enumerate(lines):
-        if _table_header_line(raw):
-            start = index + 1
+    split_at = _split_header_end(lines)
+    start = 0 if split_at is None else split_at
+    if split_at is None:
+        for index, raw in enumerate(lines):
+            if _table_header_line(raw):
+                start = index + 1
     open_winner = ""
     by_winner: dict[str, dict[str, Any]] = {}
     order: list[str] = []
@@ -663,12 +755,15 @@ def _plaintext_licences(text: str, auction_id: str, granted_on: str) -> list[dic
         left = _licensee_column(line)
         has_money = bool(_FEE.search(line))
         has_range = bool(_RANGE.search(line))
+        sentence = _is_sentence(line) or _is_sentence(left)
+        if sentence and not has_money and not has_range:
+            continue
         if not has_money and not has_range and (_is_column_label(line) or _is_column_label(left)):
             continue
         ranges = _ranges(line)
         amounts = [int(match.group(1).replace(",", "")) for match in _FEE.finditer(line)]
         best = max(amounts) if amounts else 0
-        name = "" if _is_column_label(left) else _name_on_line(left)
+        name = "" if sentence or _is_column_label(left) else _name_on_line(left)
         if name and (_LONG_DATE.fullmatch(name) or _is_column_label(name)):
             name = ""
         if name:
