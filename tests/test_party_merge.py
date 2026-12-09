@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from sqlalchemy import text
 
@@ -18,7 +19,7 @@ from regintel.ingest.canonical import (
     link_relationship,
     write_party,
 )
-from regintel.resolution.entities import find_or_create_party, resolve_parties
+from regintel.resolution.entities import find_or_create_party, queue_party_reviews, resolve_parties
 from regintel.runtime.platform import seed_platform
 
 
@@ -218,6 +219,27 @@ def test_merge_resumes_in_batches(db):
         text("SELECT count(*) FROM canonical.party_v WHERE superseded_at IS NULL")
     ).scalar_one()
     assert current == 2
+
+
+def test_one_name_cannot_fill_the_review_queue():
+    popular = {
+        "entity_id": uuid4(),
+        "normalized_name": "alpha beta gamma",
+        "display_name": "alpha beta gamma",
+        "attrs": {},
+    }
+    parties = [
+        {
+            "entity_id": uuid4(),
+            "normalized_name": f"alpha beta gamma n{index}",
+            "display_name": f"alpha beta gamma n{index}",
+            "attrs": {},
+        }
+        for index in range(30)
+    ]
+    parties.append(popular)
+    queued = queue_party_reviews(None, parties, [], dry_run=True, commit=False, name_cap=3)["queued"]
+    assert queued == 3
 
 
 def test_a_public_company_suffix_is_an_organization():

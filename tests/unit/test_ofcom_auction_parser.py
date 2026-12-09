@@ -296,6 +296,55 @@ def test_l_band_licence_text_is_one_fee_and_one_range():
     assert rows[0]["freq_high_hz"] == "1492000000"
 
 
+def test_a_wrapped_2013_name_keeps_the_licence_fee_not_the_zero_additional_price():
+    text = (ROOT / "samples" / "ofcom" / "800mhz-2.6ghz-2013" / "final-results.md").read_text(encoding="utf-8")
+    rows = parse("licence_block", text, {"auction_id": "800mhz-2.6ghz-2013", "granted_on": "2013-03-01"})
+    assert len(rows) == 16
+    fees = {row["winner"]: int(row["fee_gbp"]) for row in rows}
+    assert fees == {
+        "Everything Everywhere Limited": 588_876_000,
+        "Hutchison 3G UK Limited": 225_000_000,
+        "Niche Spectrum Ventures Limited": 201_537_179,
+        "Telefónica UK Limited": 550_000_000,
+        "Vodafone Limited": 802_860_143,
+    }
+    assert sum(fees.values()) == 2_368_273_322
+
+
+def test_a_wrapped_mmwave_name_is_the_full_company():
+    text = (ROOT / "samples" / "ofcom" / "mmwave-2025" / "regulation-120-results.md").read_text(encoding="utf-8")
+    rows = parse("licence_block", text, {"auction_id": "mmwave-2025", "granted_on": "2025-10-24"})
+    assert len(rows) == 6
+    fees = {row["winner"]: int(row["fee_gbp"]) for row in rows}
+    assert fees == {
+        "British Telecommunications Public Limited Company": 13_000_000,
+        "Telefonica UK Limited": 13_000_000,
+        "Vodafone Limited": 13_000_000,
+    }
+    assert sum(fees.values()) == 39_000_000
+
+
+def test_a_split_commitment_header_prefers_the_total_column():
+    from regintel.ingest.tabular import _pdf_cell
+
+    assert _pdf_cell("end of round commitmen t") == "end of round commitment"
+    text = """
+| Round | Bidder | 26L end of round commitmen t | Total end of round commitmen t |
+| --- | --- | --- | --- |
+| 1 | BT | 100 | 16000000 |
+| 1 | Telefonica | 100 | 13000000 |
+| 1 | Vodafone | 100 | 13000000 |
+| 2 | BT | 100 | 13000000 |
+| 2 | Telefonica | 100 | 13000000 |
+| 2 | Vodafone | 100 | 13000000 |
+"""
+    rows = parse("principal_bid", text, {"auction_id": "mmwave-2025"})
+    assert len(rows) == 6
+    opening = next(row for row in rows if row["round"] == "1" and row["bidder"] == "BT")
+    assert opening["amount"] == "16000000"
+    assert {row["amount"] for row in rows if row["round"] == "2"} == {"13000000"}
+
+
 def test_cloudflare_challenge_is_a_stop_and_a_csv_is_not():
     page = b"<html><title>Just a moment...</title><script src='https://challenges.cloudflare.com/cdn-cgi/challenge'></script>"
     assert access_block(403, {"cf-mitigated": "challenge"}, page) == "captcha"

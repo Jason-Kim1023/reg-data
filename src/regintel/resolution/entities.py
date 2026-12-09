@@ -571,7 +571,8 @@ def queue_party_reviews(
     A token shared by more than ``block_cap`` parties is skipped. Two parties
     with different FRNs are not paired. A name that has several FRNs is one
     queue row. Each name queues at most ``name_cap`` resemblance pairs.
-    A resemblance is ``unresolved`` and is never merged.
+    A resemblance is ``unresolved`` and is never merged. The cap counts a
+    name on either side of a pair, so one popular name cannot fill the queue.
     """
     size = max(1, int(batch_size))
     cap = max(1, int(name_cap))
@@ -678,8 +679,9 @@ def queue_party_reviews(
                 pair = _pair(left["entity_id"], right["entity_id"])
                 if pair in seen or _different_frns(left, right):
                     continue
-                name = str(left.get("normalized_name") or "")
-                if per_name.get(name, 0) >= cap:
+                left_name = str(left.get("normalized_name") or "")
+                right_name = str(right.get("normalized_name") or "")
+                if per_name.get(left_name, 0) >= cap or per_name.get(right_name, 0) >= cap:
                     continue
                 left_names = _names(left)
                 right_names = _names(right)
@@ -696,7 +698,9 @@ def queue_party_reviews(
                     features={"name_sim": round(sim, 4), "address_sim": round(addr, 4), "frn_exact": 0.0},
                     decided_by="queue:human",
                 )
-                per_name[name] = per_name.get(name, 0) + 1
+                per_name[left_name] = per_name.get(left_name, 0) + 1
+                if right_name != left_name:
+                    per_name[right_name] = per_name.get(right_name, 0) + 1
                 queued += 1
     if pending and not dry_run:
         _commit(session, commit)

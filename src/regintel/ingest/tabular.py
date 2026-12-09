@@ -878,12 +878,15 @@ def _event_natural_key(entity: dict, row: dict, params: dict) -> str:
 
 
 def _reuse_event(session: Session, provenance_id: UUID, rules: dict, event_key: str) -> UUID | None:
-    """The current event for this source, kind, and key. Extra copies are closed.
+    """The current event for this source, kind, and auction. Extra copies are merged.
 
     A load that does not skip the row used to call ensure_entity again, because
     an event had no identifier. The key is the spec's event.natural_key. Rows
-    written before that key existed match on the description.
+    written before that key existed match on the auction id or the description.
+    Relationships on a duplicate move onto the event that was recorded first.
     """
+    from regintel.ingest.events import fold_event
+
     source = first(
         session,
         "SELECT source_id FROM evidence.provenance WHERE provenance_id = :id",
@@ -891,6 +894,10 @@ def _reuse_event(session: Session, provenance_id: UUID, rules: dict, event_key: 
     )
     if source is None:
         return None
+    attrs = rules.get("attrs") or {}
+    auction = str(attrs.get("auction_id") or "") if isinstance(attrs, dict) else ""
+    if not auction and "|" in event_key:
+        auction = event_key.split("|", 1)[0]
     rows = all_(
         session,
         """
@@ -909,6 +916,16 @@ def _reuse_event(session: Session, provenance_id: UUID, rules: dict, event_key: 
                            AND i.value = :key
                            AND i.superseded_at IS NULL
                    ))
+                OR (:auction <> '' AND COALESCE(e.attrs->>'auction_id', '') = :auction)
+                OR (:auction <> '' AND COALESCE(e.attrs->>'event_key', '') <> ''
+                    AND split_part(e.attrs->>'event_key', '|', 1) = :auction)
+                OR (:auction <> '' AND EXISTS (
+                        SELECT 1 FROM canonical.identifier i
+                         WHERE i.entity_id = e.entity_id
+                           AND i.scheme = 'event.natural_key'
+                           AND i.superseded_at IS NULL
+                           AND split_part(i.value, '|', 1) = :auction
+                   ))
                 OR (
                     e.description IS NOT DISTINCT FROM :description
                     AND NOT EXISTS (
@@ -925,6 +942,7 @@ def _reuse_event(session: Session, provenance_id: UUID, rules: dict, event_key: 
         source=source["source_id"],
         kind=rules.get("event_kind") or "notice",
         key=event_key,
+        auction=auction,
         description=rules.get("description"),
     )
     if not rows:
@@ -934,24 +952,7 @@ def _reuse_event(session: Session, provenance_id: UUID, rules: dict, event_key: 
         extra = row["entity_id"]
         if extra == keep:
             continue
-        exec_(
-            session,
-            """
-            UPDATE canonical.event_v
-               SET superseded_at = now()
-             WHERE entity_id = :entity AND superseded_at IS NULL
-            """,
-            entity=extra,
-        )
-        exec_(
-            session,
-            """
-            UPDATE graph.relationship_v
-               SET superseded_at = now()
-             WHERE from_entity_id = :entity AND superseded_at IS NULL
-            """,
-            entity=extra,
-        )
+        fold_event(session, extra, keep)
     return keep
 
 
@@ -1450,8 +1451,10 @@ def _pdf_table_markdown(body: bytes) -> str:
 
 
 def _pdf_cell(value) -> str:
+    from regintel.connectors.parsers.ofcom_auction import repair_split_word
+
     text = "" if value is None else str(value)
-    return " ".join(text.replace("|", "/").split())
+    return repair_split_word(" ".join(text.replace("|", "/").split()))
 
 
 def _challenge(body: bytes) -> bool:
