@@ -1084,7 +1084,10 @@ def test_handoff_asks_once_and_a_missing_award_page_is_a_gap(db, tmp_path: Path)
     missing = "https://www.ofcom.org.uk/spectrum/frequencies/rounded"
     news = "https://www.ofcom.org.uk/news/2024/sale"
 
+    requested: list[str] = []
+
     def transport(url: str) -> FetchResponse:
+        requested.append(url)
         if url == _SPECTRUM_INDEX:
             return _ok(
                 url,
@@ -1098,6 +1101,8 @@ def test_handoff_asks_once_and_a_missing_award_page_is_a_gap(db, tmp_path: Path)
             )
         if url == archive:
             return _ok(url, _ofcom(f"<h1>870-876 MHz and 915-921 MHz</h1><p>{_EXEMPT}</p>"))
+        if url == missing:
+            return FetchResponse(status=404, headers={}, body=b"missing", url=url)
         raise AssertionError(url)
 
     settings = replace(
@@ -1116,6 +1121,8 @@ def test_handoff_asks_once_and_a_missing_award_page_is_a_gap(db, tmp_path: Path)
     assert result["status"] == "completed"
     assert (archive, "reason_not_found") in _gap_reasons(db)
     assert _gap_detail(db, archive, "reason_not_found") == "pending"
+    assert missing in requested
+    assert news not in requested
     assert (missing, "award_page_missing") in _gap_reasons(db)
     assert all(news not in str(gap.get("what")) for gap in _gap_groups(db))
     assert "detail pending" in result["inventory"]
@@ -1174,3 +1181,139 @@ def test_handoff_asks_once_and_a_missing_award_page_is_a_gap(db, tmp_path: Path)
     assert (archive, "reason_not_found") not in _gap_reasons(db)
     assert (missing, "award_page_missing") in _gap_reasons(db)
     assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1
+
+
+def test_index_links_are_fetched_and_a_challenge_stays_on_that_host(db, tmp_path: Path):
+    ofcom_a = "https://www.ofcom.org.uk/spectrum/spectrum-awards/800mhz"
+    ofcom_b = "https://www.ofcom.org.uk/spectrum/spectrum-awards/2600"
+    archive = "https://webarchive.nationalarchives.gov.uk/ukgwa/2016/http://stakeholders.ofcom.org.uk/a"
+    requested: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        requested.append(url)
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _ofcom(
+                    "<table>"
+                    f"<tr><td>800 MHz</td><td><a href=\"{ofcom_a}\">Closed</a></td></tr>"
+                    f"<tr><td>2.6 GHz</td><td><a href=\"{ofcom_b}\">Open</a></td></tr>"
+                    f"<tr><td>3 GHz</td><td><a href=\"{archive}\">Completed</a></td></tr>"
+                    "</table>"
+                ),
+            )
+        if url == archive:
+            return _ok(url, _ofcom("<h1>3 GHz</h1><p>The award page was archived.</p>"))
+        if "ofcom.org.uk" in url:
+            return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Just a moment", url=url)
+        raise AssertionError(url)
+
+    def browser(url: str) -> FetchResponse:
+        requested.append(url)
+        return FetchResponse(status=403, headers={}, body=b"Just a moment", url=url, rung="headed")
+
+    _prepared, result = _run(
+        db,
+        tmp_path,
+        _raw([_seed(_SPECTRUM_INDEX, role="index")]),
+        transport,
+        browser=browser,
+    )
+    assert result["status"] in {"completed", "waiting"}
+    assert ofcom_a in requested
+    assert archive in requested
+    assert ofcom_b not in requested
+    stored = db.execute(text("SELECT url FROM raw.fetch WHERE sha256 IS NOT NULL")).scalars().all()
+    assert archive in stored
+    notes = db.execute(
+        text("SELECT url, note FROM registry.access_observation WHERE url = :url"),
+        {"url": ofcom_b},
+    ).mappings().all()
+    assert notes
+    assert any("host_challenged" in (row["note"] or "") for row in notes)
+
+
+def test_an_archive_copy_resolves_an_unfetched_lead(db, tmp_path: Path):
+    from regintel.workflow.saved_import import import_saved
+
+    live = "https://www.ofcom.org.uk/spectrum/spectrum-awards/800mhz"
+    archive = (
+        "https://webarchive.nationalarchives.gov.uk/ukgwa/20160702102655/"
+        "http://www.ofcom.org.uk/spectrum/spectrum-awards/800mhz"
+    )
+
+    def blocked(url: str) -> FetchResponse:
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _ofcom(
+                    "<table>"
+                    f"<tr><td>800 MHz and 2.6 GHz</td><td><a href=\"{live}\">Closed</a></td></tr>"
+                    "</table>"
+                ),
+            )
+        if "ofcom.org.uk" in url and "nationalarchives" not in url:
+            return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Just a moment", url=url)
+        raise AssertionError(url)
+
+    def browser(url: str) -> FetchResponse:
+        return FetchResponse(status=403, headers={}, body=b"Just a moment", url=url, rung="headed")
+
+    prepared, _waiting = _run(
+        db,
+        tmp_path,
+        _raw([_seed(_SPECTRUM_INDEX, role="index"), _seed(live, role="index_item")]),
+        blocked,
+        browser=browser,
+    )
+    page = tmp_path / "archive.html"
+    page.write_bytes(_ofcom(f"<h1>800 MHz and 2.6 GHz</h1><p>{_EXEMPT}</p>"))
+    store = ObjectStore(f"file://{tmp_path}/objects")
+    saved = import_saved(
+        db,
+        prepared["run_id"],
+        file=str(page),
+        source_url=archive,
+        obtained_via="browser_download",
+        store=store,
+        egress="vm",
+        operator="test",
+    )
+    assert saved["ok"] is True
+
+    def transport(url: str) -> FetchResponse:
+        raise AssertionError(url)
+
+    done = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=store,
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        agent=_ReasonAgent(),
+    )
+    assert done["status"] in {"completed", "waiting"}
+    claims = db.execute(
+        text(
+            """
+            SELECT a.payload->'known_limitations'
+              FROM registry.source s
+              JOIN artifact.artifact a ON a.artifact_id = s.current_discovery_artifact_id
+            """
+        )
+    ).scalar()
+    statements = [claim.get("statement") for claim in claims]
+    assert f"Obtained {live} via archive copy" in statements
+    assert f"Unfetched lead {live}" not in statements
+    observed = next(claim for claim in claims if claim.get("statement") == f"Obtained {live} via archive copy")
+    assert observed["basis"] == "observed"
+    assert observed["evidence"][0]["locator"]["obtained_via"] == "archive_copy"
+    notes = db.execute(
+        text("SELECT outcome, note FROM registry.access_observation WHERE url = :url"),
+        {"url": live},
+    ).mappings().all()
+    assert notes
+    assert any(row["outcome"] != "ok" for row in notes)
+    assert (live, "award_page_missing") not in _gap_reasons(db)

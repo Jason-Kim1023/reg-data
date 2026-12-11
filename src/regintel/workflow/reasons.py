@@ -42,9 +42,37 @@ _SITEWIDE = re.compile(r"site[-_ ]?wide|global[-_ ]?(?:footer|banner|nav)|skip[-
 _GENERIC_LINK = re.compile(
     r"^(read more|find out more|more information|more|home|contact|contact us|search|privacy|"
     r"privacy policy|cookies?|skip to content|next|previous|back|download|pdf|completed|"
-    r"in progress|view|here|click here)$",
+    r"in progress|view|here|click here|closed|open|ongoing|live|upcoming|consultation|"
+    r"awarded|active|pending|current|future|available|historic|historical)$",
     re.I,
 )
+_TITLE_STOP = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "auction",
+        "auctions",
+        "award",
+        "awards",
+        "for",
+        "in",
+        "of",
+        "on",
+        "spectrum",
+        "the",
+        "to",
+        "with",
+    }
+)
+_UNIT_BAND = re.compile(
+    r"(\d+(?:\.\d+)?(?:\s*(?:,|and|to|/|-)\s*\d+(?:\.\d+)?)*)\s*(ghz|mhz)\b",
+    re.I,
+)
+_BARE_RANGE = re.compile(r"\b(\d{3,5})\s*[-/]\s*(\d{3,5})\b")
+_SLUG_DECIMAL = re.compile(r"((?:\d+\s+)+\d+)\s*(ghz|mhz)\b", re.I)
+_ARCHIVE_HOSTS = frozenset({"webarchive.nationalarchives.gov.uk", "web.archive.org"})
+_MATCH_MIN = 0.6
 _NEWS_PATH = re.compile(
     r"/(?:news(?:-and-updates)?|press(?:-releases?)?|articles?)(?:/|$)",
     re.I,
@@ -364,6 +392,114 @@ def _title_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
 
 
+def archive_original(url: str) -> str | None:
+    """The page a Wayback or National Archives URL captured. Empty for a live URL."""
+    host = _site_host(url)
+    if host not in _ARCHIVE_HOSTS and "wayback" not in host:
+        return None
+    found = list(re.finditer(r"https?://", url, re.I))
+    if len(found) < 2:
+        return None
+    original = url[found[-1].start() :].split("#", 1)[0].strip()
+    if not original.lower().startswith(("http://", "https://")):
+        return None
+    return original
+
+
+def _site_host(url: str) -> str:
+    host = urlsplit(url).netloc.lower()
+    if host.startswith("www."):
+        return host[4:]
+    return host
+
+
+def _mhz_number(number: str, unit: str) -> str:
+    value = float(number)
+    if unit.lower() == "ghz":
+        value *= 1000
+    if abs(value - round(value)) < 1e-6:
+        return str(int(round(value)))
+    return f"{value:.1f}".rstrip("0").rstrip(".")
+
+
+def _band_tokens(body: str, unit: str) -> set[str]:
+    numbers = re.findall(r"\d+(?:\.\d+)?", body)
+    if not numbers:
+        return set()
+    rendered = [_mhz_number(number, unit) for number in numbers]
+    tokens = {f"{item}mhz" for item in rendered}
+    if len(rendered) == 2 and re.search(r"\d\s*(?:-|to)\s*\d", body, re.I):
+        tokens.add(f"{rendered[0]}-{rendered[1]}mhz")
+    return tokens
+
+
+def _join_slug_decimals(text: str) -> str:
+    def repl(match: re.Match[str]) -> str:
+        nums = re.findall(r"\d+", match.group(1))
+        unit = match.group(2)
+        if len(nums) < 2 or any(len(number) != 1 for number in nums):
+            return match.group(0)
+        paired: list[str] = []
+        index = 0
+        while index < len(nums):
+            if index + 1 < len(nums):
+                paired.append(f"{nums[index]}.{nums[index + 1]}")
+                index += 2
+            else:
+                paired.append(nums[index])
+                index += 1
+        return " and ".join(paired) + " " + unit
+
+    return _SLUG_DECIMAL.sub(repl, text)
+
+
+def award_tokens(value: str) -> set[str]:
+    """Comparable tokens: lowercase, punctuation and award/auction/spectrum dropped, bands in MHz."""
+    raw = normalise(value)
+    if not raw:
+        return set()
+    if raw.lower().startswith(("http://", "https://")):
+        path = urlsplit(raw).path.replace("-", " ").replace("_", " ")
+        raw = _join_slug_decimals(path)
+    else:
+        raw = raw.casefold()
+    tokens: set[str] = set()
+
+    def take_band(match: re.Match[str]) -> str:
+        tokens.update(_band_tokens(match.group(1), match.group(2)))
+        return " "
+
+    without_bands = _UNIT_BAND.sub(take_band, raw.casefold())
+
+    def take_bare(match: re.Match[str]) -> str:
+        left = int(match.group(1))
+        right = int(match.group(2))
+        if 1900 <= left <= 2100 and 1900 <= right <= 2100:
+            return match.group(0)
+        tokens.add(f"{left}-{right}mhz")
+        tokens.add(f"{left}mhz")
+        tokens.add(f"{right}mhz")
+        return " "
+
+    without_ranges = _BARE_RANGE.sub(take_bare, without_bands)
+    words = re.sub(r"[^a-z0-9]+", " ", without_ranges).split()
+    for word in words:
+        if word in _TITLE_STOP or word.isdigit():
+            continue
+        if len(word) >= 2:
+            tokens.add(word)
+    return tokens
+
+
+def _overlap(left: set[str], right: set[str]) -> float:
+    if not left or not right:
+        return 0.0
+    shared = left & right
+    if not shared:
+        return 0.0
+    return len(shared) / min(len(left), len(right))
+
+
 def page_heading(body: bytes) -> str:
     """First heading in the isolated region. Empty for a non-HTML body."""
     if not body or not is_html(body, "text/html"):
@@ -452,7 +588,7 @@ def map_award_pages(
     for award in awards:
         pages: list[dict] = []
         seen: set[str] = set()
-        primary = by_key.get(url_key(award["url"]))
+        primary = _page_for(award["url"], by_key)
         if primary is not None:
             pages.append(primary)
             seen.add(str(primary["url"]))
@@ -472,29 +608,58 @@ def map_award_pages(
     return mapped
 
 
-def _seed_titles(seed: dict, body: bytes | None) -> set[str]:
-    found: set[str] = set()
-    for value in (seed.get("label"), seed.get("name")):
-        key = _title_key(str(value or ""))
-        if len(key) >= 6:
-            found.add(key)
-    if body and is_html(body, "text/html"):
-        key = _title_key(page_heading(body))
-        if len(key) >= 6:
-            found.add(key)
-    return found
-
-
-def _match_award(mapped: list[dict], url: str, titles: set[str]) -> dict | None:
-    key = url_key(url)
-    for award in mapped:
-        if url_key(str(award["url"])) == key:
-            return award
-    for award in mapped:
-        award_key = _title_key(str(award["name"]))
-        if award_key and award_key in titles:
-            return award
+def _page_for(url: str, by_key: dict[str, dict]) -> dict | None:
+    direct = by_key.get(url_key(url))
+    if direct is not None:
+        return direct
+    target = url_key(url)
+    for row in by_key.values():
+        original = archive_original(str(row["url"]))
+        if original and url_key(original) == target:
+            return row
     return None
+
+
+def matching_fetch(url: str, fetched: list[dict]) -> dict | None:
+    """The fetch of this URL, or a Wayback copy whose embedded original is this URL."""
+    by_key: dict[str, dict] = {}
+    for row in fetched:
+        by_key.setdefault(url_key(str(row["url"])), row)
+    return _page_for(url, by_key)
+
+
+def _seed_tokens(seed: dict, body: bytes | None) -> set[str]:
+    tokens: set[str] = set()
+    for value in (seed.get("label"), seed.get("name"), seed.get("url")):
+        tokens |= award_tokens(str(value or ""))
+    if body and is_html(body, "text/html"):
+        tokens |= award_tokens(page_heading(body))
+    return tokens
+
+
+def _match_award(mapped: list[dict], url: str, tokens: set[str]) -> dict | None:
+    """Exact URL, embedded archive URL, URL slug, or token overlap. Ties stay unmatched."""
+    key = url_key(url)
+    original = archive_original(url)
+    original_key = url_key(original) if original else ""
+    for award in mapped:
+        award_key = url_key(str(award["url"]))
+        if award_key == key or (original_key and award_key == original_key):
+            return award
+    scored: list[tuple[float, dict]] = []
+    slug = award_tokens(url)
+    for award in mapped:
+        award_name = award_tokens(str(award["name"]))
+        award_slug = award_tokens(str(award["url"]))
+        score = max(_overlap(tokens, award_name), _overlap(slug, award_name), _overlap(slug, award_slug))
+        if score >= _MATCH_MIN:
+            scored.append((score, award))
+    if not scored:
+        return None
+    scored.sort(key=lambda item: item[0], reverse=True)
+    if len(scored) > 1 and scored[0][0] == scored[1][0]:
+        return None
+    return scored[0][1]
 
 
 def _display_title(seed: dict, body: bytes | None) -> str:
@@ -516,13 +681,13 @@ def _attach_seeds(
         role = str(seed.get("role") or "")
         if not url or role == "index" or is_spectrum_awards_index(url):
             continue
-        row = by_key.get(url_key(url))
+        row = _page_for(url, by_key)
         body = None
         if row is not None:
             body = bodies.get(str(row["url"]))
         elif url in bodies:
             body = bodies.get(url)
-        match = _match_award(mapped, url, _seed_titles(seed, body))
+        match = _match_award(mapped, url, _seed_tokens(seed, body))
         if match is not None:
             if row is not None and str(row["url"]) not in {str(page["url"]) for page in match["pages"]}:
                 match["pages"].append(row)
@@ -534,6 +699,7 @@ def _attach_seeds(
                 "name": _display_title(seed, body) or url,
                 "url": url,
                 "pages": [row],
+                "index_unlisted": True,
             }
         )
 
@@ -617,7 +783,7 @@ def _prompt(award_name: str, text: str) -> str:
     if hints:
         lines.append("Keyword hints, not reasons: " + "; ".join(hints) + ".")
     lines.append("")
-    lines.append(text[:16000])
+    lines.append(text)
     return "\n".join(lines)
 
 

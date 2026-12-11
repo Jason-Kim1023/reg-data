@@ -184,11 +184,11 @@ def import_answers(session: Session, settings: Settings, path: str | Path) -> di
             item = json.loads(line)
         except json.JSONDecodeError:
             rejected += 1
-            results.append({"ok": False, "detail": "invalid_output"})
+            results.append({"ok": False, "status": "invalid_output", "detail": "invalid_output"})
             continue
         if not isinstance(item, dict) or not item.get("request_id"):
             rejected += 1
-            results.append({"ok": False, "detail": "invalid_output"})
+            results.append({"ok": False, "status": "invalid_output", "detail": "invalid_output"})
             continue
         outcome = _apply_one(session, settings, item)
         results.append(outcome)
@@ -207,6 +207,16 @@ def import_answers(session: Session, settings: Settings, path: str | Path) -> di
     }
 
 
+def _answer_status(detail: str) -> str:
+    if detail == "ok":
+        return "accepted"
+    return detail
+
+
+def _kept(detail: str) -> bool:
+    return detail in {"ok", "null"}
+
+
 def _apply_one(session: Session, settings: Settings, item: dict[str, Any]) -> dict[str, Any]:
     request_id = str(item["request_id"])
     row = first(
@@ -219,31 +229,38 @@ def _apply_one(session: Session, settings: Settings, item: dict[str, Any]) -> di
         id=request_id,
     )
     if row is None or row["runtime"] != "handoff":
-        return {"request_id": request_id, "ok": False, "detail": "invalid_output", "rejected": True}
+        return _rejected(request_id, "invalid_output")
     blob = _read_blob(session, row["logs_sha256"])
     if blob is None:
-        return {"request_id": request_id, "ok": False, "detail": "invalid_output", "rejected": True}
+        return _rejected(request_id, "invalid_output")
     output = item.get("output") if isinstance(item.get("output"), dict) else item
     detail, stored = _judge(blob, output)
+    status = _answer_status(detail)
     if blob.get("detail") == detail and blob.get("output") == stored and detail != "pending":
-        return {"request_id": request_id, "ok": detail == "ok", "detail": detail, "idempotent": True}
+        return {
+            "request_id": request_id,
+            "ok": _kept(detail),
+            "status": status,
+            "detail": detail,
+            "idempotent": True,
+        }
+    if not _kept(detail):
+        return _rejected(request_id, detail)
     blob["output"] = stored
     blob["detail"] = detail
     output_sha = _store_blob(session, settings, blob)
-    error = None if detail == "ok" else detail
+    llm_status = "completed" if detail == "null" else "ok"
     exec_(
         session,
         """
         UPDATE audit.agent_run
            SET logs_sha256 = :logs,
-               error = :error,
-               exit_code = :exit_code,
+               error = NULL,
+               exit_code = 0,
                finished_at = now()
          WHERE agent_run_id = CAST(:id AS uuid)
         """,
         logs=output_sha,
-        error=error,
-        exit_code=0 if detail == "ok" else 1,
         id=request_id,
     )
     exec_(
@@ -253,10 +270,27 @@ def _apply_one(session: Session, settings: Settings, item: dict[str, Any]) -> di
            SET status = :status
          WHERE provider = 'handoff' AND prompt_hash = :prompt_hash
         """,
-        status="ok" if detail == "ok" else detail,
+        status=llm_status,
         prompt_hash=row["working_dir"],
     )
-    return {"request_id": request_id, "ok": detail == "ok", "detail": detail, "idempotent": False}
+    return {
+        "request_id": request_id,
+        "ok": True,
+        "status": status,
+        "detail": detail,
+        "idempotent": False,
+    }
+
+
+def _rejected(request_id: str, detail: str) -> dict[str, Any]:
+    """Leave the request pending so `agent pending` exports it again."""
+    return {
+        "request_id": request_id,
+        "ok": False,
+        "status": _answer_status(detail),
+        "detail": detail,
+        "rejected": True,
+    }
 
 
 def _judge(blob: dict[str, Any], output: Any) -> tuple[str, dict[str, Any] | None]:
@@ -278,6 +312,13 @@ def _judge(blob: dict[str, Any], output: Any) -> tuple[str, dict[str, Any] | Non
             stored["label"] = classified["label"]
             stored["reason"] = classified["why"]
             return "ok", stored
+        if classified.get("detail") == "agent_null":
+            return "null", {
+                "label": None,
+                "reason": None,
+                "span": None,
+                "explicit": False,
+            }
         return str(classified.get("detail") or "invalid_output"), stored
     if isinstance(output.get("text"), str) or "text" in output:
         return "ok", {"text": output.get("text")}
@@ -302,6 +343,17 @@ def _cached(session: Session, digest: str) -> AgentCompletion | None:
     detail = str(blob.get("detail") or row["error"] or "pending")
     if detail == "pending" or row["error"] == "pending":
         return _completion(digest, ok=False, error="pending", text="", sha=row["logs_sha256"])
+    if detail == "null":
+        payload = blob.get("output") if isinstance(blob.get("output"), dict) else None
+        if payload is None:
+            payload = {"label": None, "reason": None, "span": None, "explicit": False}
+        return _completion(
+            digest,
+            ok=True,
+            error=None,
+            text=json.dumps(payload, ensure_ascii=False),
+            sha=row["logs_sha256"],
+        )
     if detail == "ok" and isinstance(blob.get("output"), dict):
         return _completion(
             digest,

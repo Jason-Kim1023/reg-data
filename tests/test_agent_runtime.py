@@ -242,11 +242,20 @@ def test_handoff_pending_is_one_row_and_a_bad_span_is_cached(db, tmp_path: Path)
         encoding="utf-8",
     )
     rejected = import_answers(db, settings, bad)
-    assert rejected["applied"] == 1
+    assert rejected["ok"] is False
+    assert rejected["applied"] == 0
+    assert rejected["rejected"] == 1
+    assert rejected["results"][0]["status"] == "span_unverified"
     assert rejected["results"][0]["detail"] == "span_unverified"
+    still = db.execute(
+        text("SELECT error, finished_at FROM audit.agent_run WHERE runtime = 'handoff'")
+    ).mappings().one()
+    assert still["error"] == "pending"
+    assert still["finished_at"] is None
+    assert export_pending(db, tmp_path / "still.jsonl", run_id="run-1") == 1
     third = agent.complete(db, task)
     assert third.ok is False
-    assert third.error == "span_unverified"
+    assert third.error == "pending"
     assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1
     answer = tmp_path / "answer.jsonl"
     answer.write_text(
@@ -263,7 +272,9 @@ def test_handoff_pending_is_one_row_and_a_bad_span_is_cached(db, tmp_path: Path)
         encoding="utf-8",
     )
     applied = import_answers(db, settings, answer)
+    assert applied["ok"] is True
     assert applied["applied"] == 1
+    assert applied["results"][0]["status"] == "accepted"
     assert applied["results"][0]["detail"] == "ok"
     again = import_answers(db, settings, answer)
     assert again["idempotent"] == 1
@@ -272,6 +283,62 @@ def test_handoff_pending_is_one_row_and_a_bad_span_is_cached(db, tmp_path: Path)
     assert done.ok is True
     assert "not sold as an auction" in done.text
     assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1
+
+
+def test_a_null_answer_is_completed_and_a_bad_line_stays_pending(db, tmp_path: Path):
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    task = AgentTask(
+        task="page_understanding",
+        prompt="Award: 800 MHz\nNo statement on this page.",
+        kind="award_reason",
+        inputs={"award_name": "800 MHz", "main_text": "No statement on this page.", "hints": []},
+        run_id="run-null",
+    )
+    pending = agent.complete(db, task)
+    assert pending.error == "pending"
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id="run-null") == 1
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    broken = tmp_path / "broken.jsonl"
+    broken.write_text("{not json}\n", encoding="utf-8")
+    invalid = import_answers(db, settings, broken)
+    assert invalid["ok"] is False
+    assert invalid["results"][0]["status"] == "invalid_output"
+    assert export_pending(db, tmp_path / "again.jsonl", run_id="run-null") == 1
+    answer = tmp_path / "null.jsonl"
+    answer.write_text(
+        json.dumps({"request_id": line["request_id"], "label": None, "reason": None, "span": None}) + "\n",
+        encoding="utf-8",
+    )
+    stored = import_answers(db, settings, answer)
+    assert stored["ok"] is True
+    assert stored["applied"] == 1
+    assert stored["results"][0]["status"] == "null"
+    row = db.execute(
+        text(
+            """
+            SELECT r.error, c.status
+              FROM audit.agent_run r
+              JOIN audit.llm_call c ON c.prompt_hash = r.working_dir
+             WHERE r.agent_run_id = CAST(:id AS uuid)
+            """
+        ),
+        {"id": line["request_id"]},
+    ).mappings().one()
+    assert row["error"] is None
+    assert row["status"] == "completed"
+    assert export_pending(db, tmp_path / "later.jsonl", run_id="run-null") == 0
+    done = agent.complete(db, task)
+    assert done.ok is True
+    assert done.error is None
+    assert json.loads(done.text)["reason"] is None
 
 
 def test_browser_mode_is_headless_unless_headed_is_configured(monkeypatch):

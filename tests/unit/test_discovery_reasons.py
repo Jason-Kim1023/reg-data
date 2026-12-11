@@ -2,10 +2,12 @@
 
 from regintel.agents.runtime import AgentCompletion
 from regintel.workflow.reasons import (
+    award_tokens,
     awards_from_index,
     drop_sentences,
     isolate_main,
     map_award_pages,
+    normalise,
     reason_for,
     reason_for_award,
     repeated_sentences,
@@ -372,3 +374,79 @@ def test_a_seeded_page_matches_an_award_by_title_when_the_index_does_not_link_it
     )
     assert both[1]["name"] == "412-414 MHz"
     assert both[1]["url"] == extra
+    assert both[1]["index_unlisted"] is True
+    assert "index_unlisted" not in both[0]
+
+
+def test_status_words_are_not_the_award_name():
+    page = "https://www.ofcom.org.uk/spectrum/spectrum-awards/800mhz"
+    main = f'<table><tr><td>800 MHz and 2.6 GHz</td><td><a href="{page}">Closed</a></td></tr></table>'
+    awards = awards_from_index(_page(main), _INDEX)
+    assert awards == [{"name": "800 MHz and 2.6 GHz", "url": page}]
+    for word in ("Open", "Ongoing", "Live", "Upcoming", "Consultation"):
+        row = f'<table><tr><td>1.4 GHz</td><td><a href="{page}">{word}</a></td></tr></table>'
+        assert awards_from_index(_page(row), _INDEX)[0]["name"] == "1.4 GHz"
+
+
+def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
+    assert "2600mhz" in award_tokens("2.6 GHz award")
+    assert award_tokens("2.6 GHz") == award_tokens("2600 MHz")
+    wide = award_tokens("10-40 GHz")
+    listed = award_tokens("10, 28, 32 and 40 GHz")
+    assert {"10000mhz", "40000mhz"} <= wide & listed
+    paired = award_tokens("870-876 MHz and 915-921 MHz")
+    short = award_tokens("870-915")
+    assert {"870mhz", "915mhz"} <= paired & short
+    index_url = "https://www.ofcom.org.uk/spectrum/spectrum-awards/800-2600"
+    seed_url = "https://example.test/spectrum/2-6-ghz-auction"
+    awards = [{"name": "800 MHz and 2.6 GHz", "url": index_url}]
+    body = _page("<h1>2.6 GHz auction</h1><p>The band was awarded.</p>")
+    mapped = map_award_pages(
+        awards,
+        [{"url": seed_url, "media_type": "text/html"}],
+        {seed_url: body},
+        seeds=[{"url": seed_url, "label": seed_url, "name": "2.6 GHz award", "role": "index_item"}],
+    )
+    assert len(mapped) == 1
+    assert [row["url"] for row in mapped[0]["pages"]] == [seed_url]
+    assert "index_unlisted" not in mapped[0]
+    tied_seed = "https://example.test/tied"
+    tied = map_award_pages(
+        [
+            {"name": "2.6 GHz", "url": "https://example.test/a"},
+            {"name": "2600 MHz", "url": "https://example.test/b"},
+        ],
+        [{"url": tied_seed, "media_type": "text/html"}],
+        {tied_seed: body},
+        seeds=[{"url": tied_seed, "label": tied_seed, "name": "2.6 GHz award", "role": "index_item"}],
+    )
+    assert len(tied) == 3
+    assert tied[2]["index_unlisted"] is True
+
+
+def test_a_span_past_the_old_cutoff_is_in_the_question_and_verifies():
+    tail = "The fee is stated in the final sentence of this long page."
+    page = ("word " * 4000) + tail
+    seen: list[str] = []
+
+    class _PromptAgent:
+        def complete(self, session, task):
+            del session
+            seen.append(task.prompt)
+            assert task.inputs["main_text"] == normalise(page)
+            return AgentCompletion(
+                ok=True,
+                text='{"label": "fee", "reason": "' + tail + '", "span": "' + tail + '", "explicit": true}',
+                error=None,
+                exit_code=0,
+                duration_ms=1,
+                tokens_in=None,
+                tokens_out=None,
+                prompt_hash="abc",
+                output_sha256=None,
+            )
+
+    found = reason_for_award(page, "800 MHz", session=object(), agent=_PromptAgent())
+    assert found["span"] == tail
+    assert tail in seen[0]
+    assert len(seen[0]) > 16000
