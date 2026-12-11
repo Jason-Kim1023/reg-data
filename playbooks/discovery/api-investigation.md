@@ -21,7 +21,7 @@ Each API URL is a fetch row (status, content type, sha256) or an access observat
 
 ## Stop conditions
 
-HTTP 401, 403, a CAPTCHA, or a login page stops that URL. `live_http_disabled` means the command prepared the run and did not fetch; set `REGINTEL_LIVE_HTTP=1` and run `regintel worker --once`, or pass the seeds again once live HTTP is on. Do not invent a client to get past the block.
+A CAPTCHA, a login wall, or a 403 with a challenge or WAF signature stops that URL after the automated rungs. A 401 or 403 that asks for an API key is `needs_api_key`. The seed may name the environment variable in `key_env`. Never put the key value in the seed, the artifact, or a log. `live_http_disabled` means the command prepared the run and did not fetch; set `REGINTEL_LIVE_HTTP=1` and run `regintel worker --once`, or pass the seeds again once live HTTP is on. Do not invent a client to get past the block.
 
 ## Lessons
 

@@ -469,7 +469,7 @@ def _source_discover(session, settings, args) -> int:
     from uuid import UUID
 
     from regintel.db import first
-    from regintel.workflow.discover import plan_discover, prepare_discover, render_inventory
+    from regintel.workflow.discover import discover_reason, plan_discover, prepare_discover, render_inventory
 
     try:
         raw = _discover_input(args)
@@ -508,7 +508,7 @@ def _source_discover(session, settings, args) -> int:
     )
     body = {
         "ok": run["status"] == "completed",
-        "reason": None if run["status"] == "completed" else "needs_desktop_browser",
+        "reason": discover_reason(run["status"], run["state"]),
         "run_id": payload["run_id"],
         "status": run["status"],
         "state": run["state"],
@@ -549,7 +549,7 @@ def _fetch_sample(session, settings, args) -> int:
 
     from regintel.db import first
     from regintel.fetch.http import FetchResponse, httpx_transport
-    from regintel.fetch.sample import take_sample
+    from regintel.fetch.sample import response_from_download, take_sample
     from regintel.fetch.store import store_for
 
     row = first(session, "SELECT source_id FROM registry.source WHERE source_key = :key", key=args.source)
@@ -562,8 +562,7 @@ def _fetch_sample(session, settings, args) -> int:
 
         def transport(url: str) -> FetchResponse:
             status, data, _challenge, _notes = download_attempts(url, settings.browser_mode)
-            media = "application/pdf" if data.startswith(b"%PDF") else "text/html"
-            return FetchResponse(status=int(status), headers={"content-type": media}, body=data, url=url)
+            return response_from_download(url, int(status), data)
 
     try:
         result = take_sample(
@@ -576,6 +575,7 @@ def _fetch_sample(session, settings, args) -> int:
             egress=settings.egress,
             fetched_at=datetime.now(UTC).replace(microsecond=0),
             browser=None,
+            rung="browser" if args.fetch_cmd == "browser-download" else "http",
         )
     except Exception as exc:
         print(json.dumps({"ok": False, "reason": "browser_unavailable", "detail": type(exc).__name__}))

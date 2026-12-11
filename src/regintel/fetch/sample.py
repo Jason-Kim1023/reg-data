@@ -1,25 +1,69 @@
-"""One sample GET for discovery. Stores bytes, or records a block and stops.
+"""One sample fetch for discovery.
 
-The desktop browser is not a client here. A block after GET, and after the
-optional Playwright callable, is `needs_desktop_browser`.
+The ladder is plain GET, then the Playwright callable (headless, then headed
+under Xvfb when the worker supplies it). A CAPTCHA, a login wall, or a 403
+with a WAF signature stops only after that last automated rung, and only that
+case is `needs_desktop_browser`. The engine does not open a desktop browser.
+The same rung is not tried again from the same egress. A later rung still runs.
 """
 
 from __future__ import annotations
 
+import socket
+import ssl
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
 from regintel.connectors.document_harvest import observation_egress, observation_note
 from regintel.db import exec_, first
-from regintel.fetch.guard import EgressDenied, FetchPolicy, host_of
-from regintel.fetch.http import FetchResponse, RetryableFetchError, access_block, get_ok
+from regintel.fetch.guard import EgressDenied, FetchPolicy, check_request, host_of
+from regintel.fetch.http import FetchResponse
 from regintel.fetch.store import ObjectStore
 from regintel.ingest.canonical import ensure_raw_object
 from regintel.runtime.ingest_shared import log_fetch
 
 TEMPLATES = ("tabular_file", "rest_paged", "bulk_file", "custom_plugin", "html_table")
-BLOCK_OUTCOMES = ("captcha", "http_block", "login_required")
+ESCALATE = frozenset({"captcha", "login_required", "waf_block", "http_denied"})
+DESKTOP = frozenset({"captcha", "login_required", "waf_block"})
+RETRYABLE = frozenset({"rate_limited", "retryable", "empty"})
+ATTEMPTS = 3
+_API_KEY = (
+    "api_key_missing",
+    "api key",
+    "apikey",
+    "invalid api key",
+    "missing api key",
+    "no api key",
+    "api_key",
+)
+_WAF = (
+    "cloudflare",
+    "cf-ray",
+    "akamai",
+    "incapsula",
+    "datadome",
+    "sucuri",
+    "perimeterx",
+    "attention required",
+    "request blocked",
+    "errors.edgesuite.net",
+)
+_OUTCOME = {
+    "captcha": "captcha",
+    "login_required": "login_required",
+    "waf_block": "http_block",
+    "http_denied": "http_block",
+    "not_found": "error",
+    "rate_limited": "rate_limited",
+    "retryable": "error",
+    "needs_api_key": "error",
+    "network_error": "error",
+    "empty": "error",
+    "egress_denied": "error",
+    "browser_unavailable": "error",
+    "http_status": "error",
+}
 
 
 @dataclass(frozen=True)
@@ -54,19 +98,41 @@ def infer_template(media_type: str, body: bytes, hinted: str | None) -> tuple[st
     return guessed or hint, None
 
 
-def media_type_of(headers: dict, body: bytes) -> str:
-    raw = str((headers or {}).get("content-type") or (headers or {}).get("Content-Type") or "")
-    media = raw.split(";", 1)[0].strip().lower()
-    if media:
-        return media
-    head = body[:8]
+def sniff_media(body: bytes) -> str | None:
+    """Media type from the bytes when the header is missing or generic."""
+    if not body:
+        return None
+    head = body.lstrip()[:16]
     if head.startswith(b"%PDF"):
         return "application/pdf"
-    if head.lstrip().startswith(b"<"):
-        return "text/html"
     if head.startswith(b"PK"):
         return "application/zip"
-    return "application/octet-stream"
+    if head[:1] in (b"{", b"["):
+        return "application/json"
+    if body[:400].lstrip().lower().startswith(b"<"):
+        return "text/html"
+    first = body.splitlines()[0]
+    if b"," in first:
+        return "text/csv"
+    return None
+
+
+def media_type_of(headers: dict, body: bytes) -> str:
+    raw = str((headers or {}).get("content-type") or (headers or {}).get("Content-Type") or "")
+    header = raw.split(";", 1)[0].strip().lower()
+    sniffed = sniff_media(body)
+    generic = {"", "application/octet-stream", "binary/octet-stream", "text/plain"}
+    if header in generic:
+        return sniffed or header or "application/octet-stream"
+    if header == "text/html" and sniffed and sniffed != "text/html":
+        return sniffed
+    return header
+
+
+def response_from_download(url: str, status: int, data: bytes) -> FetchResponse:
+    """Browser-download response. The content type comes from the bytes."""
+    media = media_type_of({}, data)
+    return FetchResponse(status=int(status), headers={"content-type": media}, body=data, url=url)
 
 
 def policy_for(source_key: str, url: str) -> FetchPolicy:
@@ -82,21 +148,81 @@ def policy_for(source_key: str, url: str) -> FetchPolicy:
     )
 
 
-def prior_block(session: Session, source_id, url: str, egress: str) -> dict | None:
-    """A previous stop on this egress. The caller must not GET the URL again."""
+def classify_response(status: int, headers: dict | None, body: bytes) -> str:
+    """Name the finding. A bare 403 is not a desktop-browser block."""
+    sample = body[:8000].decode("utf-8", "replace").lower()
+    lowered = {str(key).lower(): str(value).lower() for key, value in (headers or {}).items()}
+    challenge = (
+        "challenge" in lowered.get("cf-mitigated", "")
+        or "just a moment" in sample
+        or "challenges.cloudflare.com" in sample
+        or "cf-challenge" in sample
+        or "recaptcha" in sample
+        or "hcaptcha" in sample
+        or "g-recaptcha" in sample
+    )
+    if challenge:
+        return "captcha"
+    if status in {401, 403} and any(marker in sample for marker in _API_KEY):
+        return "needs_api_key"
+    login = "log in" in sample or "sign in" in sample or "login" in sample
+    if status == 401 or (status == 403 and login):
+        return "login_required"
+    if status == 404:
+        return "not_found"
+    if status == 429:
+        return "rate_limited"
+    if status >= 500:
+        return "retryable"
+    waf = status == 403 and (
+        any(marker in sample for marker in _WAF)
+        or "cloudflare" in lowered.get("server", "")
+        or "cf-ray" in lowered
+    )
+    if waf:
+        return "waf_block"
+    if status == 403:
+        return "http_denied"
+    if 200 <= status < 300 and body:
+        return "ok"
+    if 200 <= status < 300:
+        return "empty"
+    if status >= 400:
+        return "http_status"
+    return "http_status"
+
+
+def prior_block(session: Session, source_id, url: str, egress: str, mode: str) -> dict | None:
+    """A previous stop on this rung and egress. A later rung is not this row."""
     return first(
         session,
         """
-        SELECT outcome, http_status FROM registry.access_observation
+        SELECT outcome, http_status, note FROM registry.access_observation
          WHERE source_id = :source AND url = :url AND egress = :egress
-           AND outcome IN ('captcha', 'http_block', 'login_required')
+           AND outcome IN ('captcha', 'http_block', 'login_required', 'rate_limited', 'error')
+           AND note LIKE :mode
          ORDER BY observed_at DESC
          LIMIT 1
         """,
         source=source_id,
         url=url,
         egress=observation_egress(egress),
+        mode=f"%mode={mode};%",
     )
+
+
+def _network_types() -> tuple[type[BaseException], ...]:
+    kinds: tuple[type[BaseException], ...] = (
+        TimeoutError,
+        ConnectionError,
+        socket.gaierror,
+        ssl.SSLError,
+    )
+    try:
+        import httpx
+    except ImportError:
+        return kinds
+    return kinds + (httpx.TransportError,)
 
 
 def _record(
@@ -134,21 +260,6 @@ def _record(
         via="http" if sha else None,
         sha=sha,
     )
-
-
-def _block_kind(status: int, headers: dict, body: bytes) -> str | None:
-    kind = access_block(status, headers, body)
-    if kind == "captcha":
-        return "captcha"
-    sample = body[:4000].decode("utf-8", "replace").lower()
-    login = "log in" in sample or "sign in" in sample
-    if status == 401 or (kind and login):
-        return "login_required"
-    if status == 429:
-        return "rate_limited"
-    if kind:
-        return "http_block"
-    return None
 
 
 def _store(
@@ -198,6 +309,87 @@ def _store(
     )
 
 
+def _finish(
+    session: Session,
+    *,
+    source_id,
+    url: str,
+    egress: str,
+    finding: str,
+    status: int | None,
+    mode: str,
+    key_env: str | None,
+    detail: str | None = None,
+) -> SampleResult:
+    outcome = _OUTCOME.get(finding, "error")
+    note = f"finding={finding}"
+    if finding == "needs_api_key" and key_env:
+        note = f"{note}; key_env={key_env}"
+    if detail:
+        note = f"{note}; error={detail}"
+    desktop = finding in DESKTOP and mode == "browser"
+    _record(
+        session,
+        source_id=source_id,
+        url=url,
+        egress=egress,
+        outcome=outcome,
+        status=status,
+        mode=mode,
+        note=note,
+    )
+    return SampleResult(
+        url=url,
+        outcome=outcome,
+        http_status=status,
+        reason="needs_desktop_browser" if desktop else finding,
+        note=note,
+        needs_desktop_browser=desktop,
+    )
+
+
+def _skipped(url: str, prior: dict, mode: str) -> SampleResult:
+    note = str(prior.get("note") or "")
+    finding = "unfetched"
+    for part in note.split(";"):
+        part = part.strip()
+        if part.startswith("finding="):
+            finding = part.split("=", 1)[1].strip() or finding
+    status = int(prior["http_status"] or 0) or None
+    desktop = finding in DESKTOP and mode == "browser"
+    return SampleResult(
+        url=url,
+        outcome="skipped_blocked",
+        http_status=status,
+        reason="needs_desktop_browser" if desktop else finding,
+        note="same egress already blocked this rung",
+        needs_desktop_browser=desktop,
+    )
+
+
+def _call(fn, url: str) -> tuple[FetchResponse | None, BaseException | None]:
+    try:
+        value = fn(url)
+    except _network_types() as exc:
+        return None, exc
+    if not isinstance(value, FetchResponse):
+        return None, None
+    return value, None
+
+
+def _with_retry(fn, url: str) -> tuple[FetchResponse | None, BaseException | None]:
+    last: FetchResponse | None = None
+    for attempt in range(ATTEMPTS):
+        value, exc = _call(fn, url)
+        if exc is not None or value is None:
+            return value, exc
+        last = value
+        finding = classify_response(value.status, value.headers, value.body)
+        if finding not in RETRYABLE or attempt + 1 == ATTEMPTS:
+            return value, None
+    return last, None
+
+
 def take_sample(
     session: Session,
     *,
@@ -209,108 +401,201 @@ def take_sample(
     egress: str,
     fetched_at,
     browser=None,
+    rung: str = "http",
+    key_env: str | None = None,
 ) -> SampleResult:
-    """GET once. On a block, try `browser` once when it was supplied, then stop."""
-    prior = prior_block(session, source_id, url, egress)
-    if prior is not None:
-        status = int(prior["http_status"] or 0)
-        hard = prior["outcome"] in {"captcha", "login_required"} or status in {401, 403}
-        return SampleResult(
-            url=url,
-            outcome="skipped_blocked",
-            http_status=status or None,
-            reason="needs_desktop_browser" if hard else str(prior["outcome"]),
-            note="same egress already blocked",
-            needs_desktop_browser=hard,
-        )
+    """GET, then the browser callable when the GET finding still needs a later rung.
+
+    `rung="browser"` is the Playwright download itself. A prior GET block does
+    not skip it. Network errors are stored and returned; they do not raise.
+    """
     policy = policy_for(source_key, url)
     try:
-        response = get_ok(policy, url, transport, attempts=1, backoff_s=0.0)
+        check_request(policy, "GET", url)
     except EgressDenied as exc:
-        _record(
+        return _finish(
             session,
             source_id=source_id,
             url=url,
             egress=egress,
-            outcome="error",
+            finding="egress_denied",
             status=None,
-            mode="http",
-            note=exc.rule,
+            mode="http" if rung != "browser" else "browser",
+            key_env=key_env,
+            detail=exc.rule,
         )
-        return SampleResult(url=url, outcome="error", reason=exc.rule, note=exc.detail)
-    except RetryableFetchError as exc:
-        _record(
+
+    if rung == "browser":
+        prior = prior_block(session, source_id, url, egress, "browser")
+        if prior is not None:
+            return _skipped(url, prior, "browser")
+        response, exc = _with_retry(transport, url)
+        if exc is not None:
+            return _finish(
+                session,
+                source_id=source_id,
+                url=url,
+                egress=egress,
+                finding="network_error",
+                status=None,
+                mode="browser",
+                key_env=key_env,
+                detail=type(exc).__name__,
+            )
+        if response is None:
+            return _finish(
+                session,
+                source_id=source_id,
+                url=url,
+                egress=egress,
+                finding="browser_unavailable",
+                status=None,
+                mode="browser",
+                key_env=key_env,
+            )
+        finding = classify_response(response.status, response.headers, response.body)
+        if finding == "ok":
+            return _store(
+                session,
+                source_id=source_id,
+                url=url,
+                response=response,
+                fetch_mode="browser",
+                store=store,
+                egress=egress,
+                fetched_at=fetched_at,
+            )
+        return _finish(
             session,
             source_id=source_id,
             url=url,
             egress=egress,
-            outcome="rate_limited",
-            status=429,
-            mode="http",
-            note="retry-after honored by stopping",
+            finding=finding,
+            status=response.status,
+            mode="browser",
+            key_env=key_env,
         )
-        return SampleResult(
-            url=url, outcome="rate_limited", http_status=429, reason="rate_limited", note=str(exc)
-        )
-    kind = _block_kind(response.status, response.headers, response.body)
-    if kind is None and 200 <= response.status < 300 and response.body:
-        return _store(
+
+    http_prior = prior_block(session, source_id, url, egress, "http")
+    http_finding = "unfetched"
+    http_status: int | None = None
+    if http_prior is None:
+        response, exc = _with_retry(transport, url)
+        if exc is not None:
+            return _finish(
+                session,
+                source_id=source_id,
+                url=url,
+                egress=egress,
+                finding="network_error",
+                status=None,
+                mode="http",
+                key_env=key_env,
+                detail=type(exc).__name__,
+            )
+        if response is None:
+            raise RuntimeError("transport returned no response")
+        finding = classify_response(response.status, response.headers, response.body)
+        if finding == "ok":
+            return _store(
+                session,
+                source_id=source_id,
+                url=url,
+                response=response,
+                fetch_mode="http",
+                store=store,
+                egress=egress,
+                fetched_at=fetched_at,
+            )
+        _finish(
             session,
             source_id=source_id,
             url=url,
-            response=response,
-            fetch_mode="http",
-            store=store,
             egress=egress,
-            fetched_at=fetched_at,
+            finding=finding,
+            status=response.status,
+            mode="http",
+            key_env=key_env,
         )
-    browser_note = "browser_unavailable"
-    hard = kind in {"captcha", "login_required"} or response.status in {401, 403}
-    if browser is not None and hard:
-        browser_note = "playwright_attempted"
+        http_finding = finding
+        http_status = response.status
+    else:
+        skipped = _skipped(url, http_prior, "http")
+        http_finding = skipped.reason or "unfetched"
+        http_status = skipped.http_status
+        if http_finding not in ESCALATE or browser is None:
+            return skipped
+
+    if http_finding in ESCALATE and browser is not None:
+        browser_prior = prior_block(session, source_id, url, egress, "browser")
+        if browser_prior is not None:
+            return _skipped(url, browser_prior, "browser")
         try:
-            rendered = browser(url)
-        except Exception as exc:
-            rendered = None
-            browser_note = f"browser_unavailable; {type(exc).__name__}"
-        if isinstance(rendered, FetchResponse):
-            rendered_kind = _block_kind(rendered.status, rendered.headers, rendered.body)
-            if rendered_kind is None and 200 <= rendered.status < 300 and rendered.body:
-                return _store(
-                    session,
-                    source_id=source_id,
-                    url=url,
-                    response=rendered,
-                    fetch_mode="browser",
-                    store=store,
-                    egress=egress,
-                    fetched_at=fetched_at,
-                )
-            browser_note = "playwright_blocked"
-            if rendered_kind:
-                kind = rendered_kind
-                response = rendered
-            hard = kind in {"captcha", "login_required"} or rendered.status in {401, 403}
-    if kind not in {"captcha", "http_block", "login_required", "rate_limited", "error"}:
-        kind = "http_block" if response.status >= 400 else "error"
-    reason = "needs_desktop_browser" if hard else kind
-    _record(
-        session,
-        source_id=source_id,
-        url=url,
-        egress=egress,
-        outcome=kind
-        if kind in {"captcha", "http_block", "login_required", "rate_limited", "error"}
-        else "error",
-        status=response.status,
-        mode="http",
-        note=browser_note if hard else reason,
-    )
+            rendered, exc = _with_retry(browser, url)
+        except AssertionError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — a browser failure must not refail the other seeds
+            return _finish(
+                session,
+                source_id=source_id,
+                url=url,
+                egress=egress,
+                finding="browser_unavailable",
+                status=None,
+                mode="browser",
+                key_env=key_env,
+                detail=type(exc).__name__,
+            )
+        if exc is not None:
+            return _finish(
+                session,
+                source_id=source_id,
+                url=url,
+                egress=egress,
+                finding="network_error",
+                status=None,
+                mode="browser",
+                key_env=key_env,
+                detail=type(exc).__name__,
+            )
+        if rendered is None:
+            return _finish(
+                session,
+                source_id=source_id,
+                url=url,
+                egress=egress,
+                finding="browser_unavailable",
+                status=None,
+                mode="browser",
+                key_env=key_env,
+            )
+        finding = classify_response(rendered.status, rendered.headers, rendered.body)
+        if finding == "ok":
+            return _store(
+                session,
+                source_id=source_id,
+                url=url,
+                response=rendered,
+                fetch_mode="browser",
+                store=store,
+                egress=egress,
+                fetched_at=fetched_at,
+            )
+        return _finish(
+            session,
+            source_id=source_id,
+            url=url,
+            egress=egress,
+            finding=finding,
+            status=rendered.status,
+            mode="browser",
+            key_env=key_env,
+        )
+
     return SampleResult(
         url=url,
-        outcome=kind,
-        http_status=response.status,
-        reason=reason,
-        note=browser_note if hard else None,
-        needs_desktop_browser=hard,
+        outcome=_OUTCOME.get(http_finding, "error"),
+        http_status=http_status,
+        reason=http_finding,
+        needs_desktop_browser=False,
     )

@@ -22,7 +22,7 @@ The run status is `completed`, or `waiting` on `gate:access_block` when a block 
 
 ## Stop conditions
 
-Stop on a CAPTCHA, a login wall, or an HTTP 403 or challenge. The command records `registry.access_observation` and a coverage gap and leaves the run `waiting`. Do not GET that URL again from the same egress. Do not evade. The desktop browser rung is the orchestrator's own action; load a saved file with `regintel import --file --source-url --obtained-via browser_download`.
+The automated ladder is GET, then headless Playwright, then headed Playwright under Xvfb. A CAPTCHA, a login wall, or a 403 with a challenge or WAF signature on that last rung is `needs_desktop_browser`: record `registry.access_observation` and a coverage gap and leave the run `waiting` when the blocked URL is primary. Do not retry the same rung from the same egress. A later rung still runs. Do not evade. 404 is not-found. 429 and 5xx are retried, then a gap. An API 401 or 403 that asks for a key is `needs_api_key`. A network error is a gap on that URL and the other seeds continue. The desktop browser rung is the orchestrator's own action; load a saved file with `regintel import --file --source-url --obtained-via browser_download`.
 
 ## Lessons
 

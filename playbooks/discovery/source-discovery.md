@@ -21,8 +21,9 @@ Every index item is a source row or a gap whose reason cites a fetch or an `acce
 
 ## Stop conditions
 
-A blocked item is `needs_desktop_browser` on that source. The run waits on `gate:access_block`. Other items that already fetched stay observed. Do not retry the blocked URL on the same egress.
+A CAPTCHA, a login wall, or a 403 with a challenge or WAF signature, after headless Playwright and headed Playwright under Xvfb, is `needs_desktop_browser`. That blocks the source when the URL is a primary page (index, home, portal, or API docs) or the only seed, and the run waits on `gate:access_block`. A blocked secondary URL is a gap on that URL when its primary was fetched. Do not retry the same rung from the same egress. A later rung still runs. 404, 429, 5xx, a missing API key, and a network error are gaps on that URL.
 
 ## Lessons
 
 - 2026-12-10: Completeness means every index item is accounted for, with its own reason. ADR 0011 and `docs/plans/discovery-phase1-scope.md`.
+- 2026-12-11: One blocked secondary URL does not block a source whose primary page was fetched.

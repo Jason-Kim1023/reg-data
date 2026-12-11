@@ -169,6 +169,7 @@ class Worker:
         self.transport = transport or httpx_transport
         self.document_get = document_get or httpx_transport
         self.browser = browser or self._playwright
+        self.discover_browser = None
         self.ocr = ocr_pdf if ocr is None else ocr
         self.notify = notify
         self.agent = agent or runtime_for(self.settings)
@@ -180,6 +181,45 @@ class Worker:
         from regintel.fetch.browser import download_attempts
 
         return download_attempts(url, self.settings.browser_mode)
+
+    def _discover_browser(self, url: str):
+        """Headless page, then headed under Xvfb. Not a desktop browser."""
+        from regintel.fetch.browser import page_attempts
+        from regintel.fetch.http import FetchResponse
+        from regintel.fetch.sample import media_type_of
+
+        status, body, _notes = page_attempts(url)
+        media = media_type_of({}, body)
+        return FetchResponse(status=int(status), headers={"content-type": media}, body=body, url=url)
+
+    def _close_dead_discover(self, session: Session, job: dict, error: str) -> None:
+        """A discover job that will not be retried closes the run and records a gap."""
+        if str(job.get("step_name")) != "discover":
+            return
+        run = first(
+            session,
+            """
+            SELECT workflow_type, source_id, scope_key, status
+              FROM workflow.workflow_run WHERE run_id = :id
+            """,
+            id=job["run_id"],
+        )
+        if run is None or run["workflow_type"] != "discover":
+            return
+        if run["status"] in {"completed", "waiting", "failed"}:
+            return
+        set_run(session, job["run_id"], state="FAILED", status="failed")
+        if run["source_id"] is None:
+            return
+        write_coverage(
+            session,
+            run_id=job["run_id"],
+            source_id=run["source_id"],
+            scope_key=str(run["scope_key"] or job["run_id"]),
+            history_mode="reachable_plus_gap_report",
+            summary={"gaps": 1, "job_failed": True},
+            gaps=[{"what": str(run["scope_key"] or ""), "why": "job_failed", "note": error[:500]}],
+        )
 
     def run(self, *, once: bool = False) -> str:
         """Claim until stopped. A dropped database connection does not exit.
@@ -235,7 +275,10 @@ class Worker:
         except Exception as exc:
             session.rollback()
             delay = min(300.0, max(self.settings.worker_retry_s, 0.0) * (2 ** max(int(job["attempts"]) - 1, 0)))
-            state = retry_job(session, int(job["job_id"]), f"{type(exc).__name__}: {exc}", delay)
+            message = f"{type(exc).__name__}: {exc}"
+            state = retry_job(session, int(job["job_id"]), message, delay)
+            if state == "dead":
+                self._close_dead_discover(session, job, message)
             session.commit()
             return state
         finally:
@@ -282,7 +325,7 @@ class Worker:
             store=store_for(self.settings),
             egress=self.settings.egress,
             operator=self.settings.operator,
-            browser=None,
+            browser=self.discover_browser or self._discover_browser,
         )
         return Outcome(kind="ok", detail=detail)
 

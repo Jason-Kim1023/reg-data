@@ -28,7 +28,7 @@ from regintel.contracts.artifacts import (
 )
 from regintel.db import all_, exec_, first
 from regintel.fetch.guard import host_of
-from regintel.fetch.sample import infer_template, take_sample
+from regintel.fetch.sample import TEMPLATES, infer_template, take_sample
 from regintel.fetch.store import ObjectStore
 from regintel.runtime.ingest_shared import write_coverage
 from regintel.runtime.platform import put_artifact
@@ -45,7 +45,9 @@ from regintel.workflow.engine import (
 
 SOURCE_KEY = re.compile(r"^[a-z0-9]+(\.[a-z0-9_]+)+$")
 JURISDICTION = re.compile(r"^[A-Z0-9-]{2,16}$")
+KEY_ENV = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 ROLES = ("index", "home", "portal", "api_docs", "other", "index_item")
+PRIMARY_ROLES = ("index", "home", "portal", "api_docs")
 ROLE_RANK = {role: index for index, role in enumerate(ROLES)}
 SOURCE_TYPES = ("licensing_db", "filing_system", "docket_system", "registry", "gazette", "other")
 ACCESS_KIND = {
@@ -55,7 +57,6 @@ ACCESS_KIND = {
     "custom_plugin": "browser_portal",
     "html_table": "html_search",
 }
-BARRIERS = ("captcha", "login_required", "http_block")
 
 
 @dataclass(frozen=True)
@@ -68,9 +69,10 @@ class Seed:
     template: str | None
     source_type: str
     name: str
+    key_env: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        body = {
             "basis": self.basis,
             "label": self.label,
             "name": self.name,
@@ -80,6 +82,9 @@ class Seed:
             "template": self.template,
             "url": self.url,
         }
+        if self.key_env:
+            body["key_env"] = self.key_env
+        return body
 
 
 @dataclass(frozen=True)
@@ -102,6 +107,16 @@ class DiscoverRequest:
             "queries": list(self.queries),
             "seeds": [seed.as_dict() for seed in self.seeds],
         }
+
+
+def _key_env_name(value: Any) -> str | None:
+    """Environment variable name only. The value is never read or stored."""
+    if value in (None, ""):
+        return None
+    name = str(value).strip()
+    if not KEY_ENV.match(name):
+        raise ValueError("key_env must be an environment variable name")
+    return name
 
 
 def _obj(value: Any) -> dict:
@@ -150,6 +165,7 @@ def parse_request(raw: dict, *, max_sources: int | None = None) -> DiscoverReque
         template_name = str(template) if template else None
         label = str(item.get("label") or url).strip()
         source_name = str(item.get("name") or label or source_key).strip()
+        key_env = _key_env_name(item.get("key_env"))
         seeds.append(
             Seed(
                 url=url,
@@ -160,6 +176,7 @@ def parse_request(raw: dict, *, max_sources: int | None = None) -> DiscoverReque
                 template=template_name,
                 source_type=source_type,
                 name=source_name,
+                key_env=key_env,
             )
         )
     if not seeds:
@@ -384,9 +401,70 @@ def _load_observations(session: Session, source_id: UUID) -> list[dict]:
     ]
 
 
-def _hard(observation: dict) -> bool:
-    status = int(observation.get("http_status") or 0)
-    return observation.get("outcome") in {"captcha", "login_required"} or status in {401, 403}
+DESKTOP_FINDINGS = frozenset({"captcha", "login_required", "waf_block"})
+TEMPLATE_RANK = ("tabular_file", "rest_paged", "bulk_file", "custom_plugin", "html_table")
+
+
+def _note_value(note: str | None, key: str) -> str | None:
+    for part in str(note or "").split(";"):
+        part = part.strip()
+        if part.startswith(f"{key}="):
+            value = part.split("=", 1)[1].strip()
+            return value or None
+    return None
+
+
+def _finding(row: dict) -> str:
+    named = _note_value(row.get("note"), "finding")
+    if named:
+        return named
+    return str(row.get("outcome") or "unfetched")
+
+
+def _latest_observation(observations: list[dict], url: str) -> dict | None:
+    rows = [row for row in observations if row["url"] == url]
+    browser = [row for row in rows if _note_value(row.get("note"), "mode") == "browser"]
+    pool = browser or rows
+    return pool[-1] if pool else None
+
+
+def _gap_why(row: dict | None) -> str:
+    if row is None:
+        return "unfetched"
+    finding = _finding(row)
+    if finding in DESKTOP_FINDINGS and _note_value(row.get("note"), "mode") == "browser":
+        return "needs_desktop_browser"
+    return finding
+
+
+def _primary_urls(seeds: tuple[Seed, ...]) -> set[str]:
+    primary = {seed.url for seed in seeds if seed.role in PRIMARY_ROLES}
+    return primary or {seed.url for seed in seeds}
+
+
+def choose_template(medias: list[str], hint: str | None) -> tuple[str | None, str | None]:
+    """Prefer a data file over the first HTML page. The guess stays inferred."""
+    guesses: list[str] = []
+    for media in medias:
+        guessed, _disagreed = infer_template(media or "", b"", None)
+        if guessed and guessed not in guesses:
+            guesses.append(guessed)
+    chosen = next((name for name in TEMPLATE_RANK if name in guesses), None)
+    clean = hint if hint in TEMPLATES else None
+    if chosen and clean and chosen != clean:
+        return chosen, clean
+    return chosen or clean, None
+
+
+def discover_reason(status: str | None, state: str | None) -> str | None:
+    """`needs_desktop_browser` only when the run stopped on the last automated rung."""
+    if status == "completed":
+        return None
+    if state == "BLOCKED_NEEDS_HUMAN":
+        return "needs_desktop_browser"
+    if status == "failed":
+        return "failed"
+    return status or "incomplete"
 
 
 def _artifact_for(
@@ -407,6 +485,8 @@ def _artifact_for(
     questions: list[str] = []
     recon: list[dict] = []
     gaps: list[dict] = []
+    primary = _primary_urls(seeds)
+    source_blocked = False
     for seed in seeds:
         if seed in overflow or seed.url in {item.url for item in overflow}:
             gaps.append(
@@ -441,7 +521,11 @@ def _artifact_for(
                 EvidenceRef(
                     kind="raw_object",
                     object_sha256=fetched["sha256"],
-                    locator={"http_status": int(fetched["http_status"]), "url": seed.url},
+                    locator={
+                        "http_status": int(fetched["http_status"]),
+                        "media_type": fetched.get("media_type"),
+                        "url": seed.url,
+                    },
                     url=seed.url,
                     retrieved_at=when,
                 ),
@@ -468,14 +552,10 @@ def _artifact_for(
                 docs.append(DocRef(title=seed.label, url=seed.url, kind="api_docs", retrieved_at=when))
             recon.append({"disposition": "fetched", "role": seed.role, "url": seed.url, "why": None})
             continue
-        blocked = next(
-            (row for row in observations if row["url"] == seed.url and row["outcome"] in BARRIERS), None
-        )
-        why = (
-            "needs_desktop_browser"
-            if blocked and _hard(blocked)
-            else (blocked["outcome"] if blocked else "unfetched")
-        )
+        blocked = _latest_observation(observations, seed.url)
+        why = _gap_why(blocked)
+        if why == "needs_desktop_browser" and seed.url in primary:
+            source_blocked = True
         gaps.append(
             {
                 "host": host_of(seed.url),
@@ -503,9 +583,8 @@ def _artifact_for(
         )
         questions.append("index_fetched_without_items")
     medias = [row.get("media_type") or "" for row in by_url.values()]
-    body_media = medias[0] if medias else ""
     hint = next((seed.template for seed in seeds if seed.template), None)
-    template, disagreed = infer_template(body_media, b"", hint)
+    template, disagreed = choose_template(medias, hint)
     if disagreed:
         questions.append(f"template hint {disagreed} differs from sample {template}")
     if template:
@@ -519,9 +598,14 @@ def _artifact_for(
     barrier = "none"
     observed_barriers: list[ObservedBarrier] = []
     for row in observations:
-        if not _hard(row):
+        if row["url"] not in primary or not source_blocked:
             continue
-        outcome = str(row["outcome"])
+        if _note_value(row.get("note"), "mode") != "browser":
+            continue
+        finding = _finding(row)
+        if finding not in DESKTOP_FINDINGS:
+            continue
+        outcome = finding
         if outcome == "captcha":
             barrier = "captcha"
         elif outcome == "login_required" and barrier != "captcha":
@@ -540,7 +624,7 @@ def _artifact_for(
                 status=int(row["http_status"] or 0),
                 egress=egress,  # type: ignore[arg-type]
                 observed_at=_as_utc(row["observed_at"]),
-                note=outcome,
+                note=finding,
             )
         )
     head = seeds[0]
@@ -576,8 +660,8 @@ def _artifact_for(
     payload["template_guess"] = {"basis": "inferred", "template": template} if template else None
     lifecycle = (
         "blocked_needs_human"
-        if any(_hard(row) for row in observations)
-        else ("investigating" if by_url else "proposed")
+        if source_blocked
+        else ("investigating" if by_url or observations else "proposed")
     )
     return payload, gaps, lifecycle, confidence
 
@@ -695,6 +779,7 @@ def execute_discover(
             egress=egress,
             fetched_at=datetime.now(UTC).replace(microsecond=0),
             browser=browser,
+            key_env=seed.key_env,
         )
         done.append(seed.url)
         save_checkpoint(
@@ -815,7 +900,7 @@ def execute_discover(
         {"run_id": str(run_id), "status": desired_status},
     )
     session.commit()
-    reason = "needs_desktop_browser" if blocked else None
+    reason = discover_reason(desired_status, desired_state)
     return {
         "ok": not blocked,
         "reason": reason,
@@ -864,7 +949,7 @@ def render_inventory(session: Session, run_id: UUID) -> str:
                 "  observed {url} status {status} media {media} sha {sha}".format(
                     url=evidence.get("url"),
                     status=(evidence.get("locator") or {}).get("http_status"),
-                    media=next(iter(payload.get("formats") or []), None),
+                    media=(evidence.get("locator") or {}).get("media_type"),
                     sha=evidence.get("object_sha256"),
                 )
             )

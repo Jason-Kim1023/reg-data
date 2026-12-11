@@ -21,7 +21,7 @@ A home-page seed (`role` `home`) and the jurisdiction the orchestrator believes 
 
 ## Stop conditions
 
-If the home page is a CAPTCHA, login wall, or 403, stop. The source becomes `blocked_needs_human`. The same egress does not GET it again. A person may save the page and import it later; that import is the observed copy.
+If the home page is a CAPTCHA, a login wall, or a 403 with a challenge or WAF signature after headless and headed Playwright, the source becomes `blocked_needs_human`. The same rung is not tried again from the same egress. A plain 403 still tries the next rung. A person may save the page and import it later; that import is the observed copy.
 
 ## Lessons
 

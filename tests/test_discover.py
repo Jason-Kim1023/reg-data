@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from sqlalchemy import text
 from regintel.cli.main import main
 from regintel.config import load_settings
 from regintel.fetch.http import FetchResponse
+from regintel.fetch.sample import take_sample
 from regintel.fetch.store import ObjectStore
 from regintel.runtime.worker import Worker
 from regintel.workflow.discover import (
@@ -30,6 +32,7 @@ def _seed(
     role: str = "index_item",
     basis: str = "inferred",
     template: str | None = None,
+    key_env: str | None = None,
 ) -> dict:
     item = {
         "basis": basis,
@@ -41,6 +44,8 @@ def _seed(
     }
     if template:
         item["template"] = template
+    if key_env:
+        item["key_env"] = key_env
     return item
 
 
@@ -168,14 +173,22 @@ def test_second_discover_adds_no_artifact_version(db, tmp_path: Path):
 
 
 def test_block_is_recorded_once_and_the_run_waits(db, tmp_path: Path):
-    calls: list[str] = []
+    calls: list[tuple[str, str]] = []
 
     def transport(url: str) -> FetchResponse:
-        calls.append(url)
-        return FetchResponse(status=403, headers={"content-type": "text/html"}, body=b"Forbidden", url=url)
+        calls.append(("http", url))
+        return FetchResponse(
+            status=403, headers={"content-type": "text/html"}, body=b"Just a moment", url=url
+        )
+
+    def browser(url: str) -> FetchResponse:
+        calls.append(("browser", url))
+        return FetchResponse(
+            status=403, headers={"content-type": "text/html"}, body=b"Just a moment", url=url
+        )
 
     raw = _raw([_seed("https://example.test/blocked", role="index")])
-    prepared, result = _run(db, tmp_path, raw, transport)
+    prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
     assert result["ok"] is False
     assert result["reason"] == "needs_desktop_browser"
     assert result["status"] == "waiting"
@@ -187,19 +200,22 @@ def test_block_is_recorded_once_and_the_run_waits(db, tmp_path: Path):
         store=ObjectStore(f"file://{tmp_path}/objects"),
         egress="vm",
         operator="test",
+        browser=browser,
     )
-    assert calls == ["https://example.test/blocked"]
-    observation = (
+    blocked = "https://example.test/blocked"
+    assert calls == [("http", blocked), ("browser", blocked)]
+    observations = (
         db.execute(
             text(
                 "SELECT outcome, egress FROM registry.access_observation WHERE url = 'https://example.test/blocked'"
             )
         )
         .mappings()
-        .one()
+        .all()
     )
-    assert observation["outcome"] == "http_block"
-    assert observation["egress"] == "vm"
+    assert len(observations) == 2
+    assert {row["outcome"] for row in observations} == {"captcha"}
+    assert {row["egress"] for row in observations} == {"vm"}
     lifecycle = db.execute(
         text("SELECT lifecycle_state FROM registry.source WHERE source_key = 'example.spectrum'")
     ).scalar()
@@ -214,8 +230,11 @@ def test_block_is_recorded_once_and_the_run_waits(db, tmp_path: Path):
 def test_index_items_are_a_row_or_a_gap(db, tmp_path: Path):
     def transport(url: str) -> FetchResponse:
         if url.endswith("/missing"):
-            return FetchResponse(status=403, headers={}, body=b"no", url=url)
+            return FetchResponse(status=404, headers={}, body=b"missing", url=url)
         return _ok(url)
+
+    def browser(url: str) -> FetchResponse:
+        raise AssertionError(url)
 
     raw = _raw(
         [
@@ -224,14 +243,15 @@ def test_index_items_are_a_row_or_a_gap(db, tmp_path: Path):
             _seed("https://example.test/missing"),
         ]
     )
-    _prepared, result = _run(db, tmp_path, raw, transport)
+    _prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
     gaps = db.execute(text("SELECT gaps FROM quality.coverage_report")).scalars().all()
     flat = []
     for group in gaps:
         flat.extend(group)
     reasons = {(gap["what"], gap["why"]) for gap in flat}
-    assert ("https://example.test/missing", "needs_desktop_browser") in reasons
-    assert result["status"] == "waiting"
+    assert ("https://example.test/missing", "not_found") in reasons
+    assert result["status"] == "completed"
+    assert result["reason"] is None
     observed = db.execute(text("SELECT count(*) FROM raw.fetch WHERE http_status = 200")).scalar()
     assert int(observed) == 2
 
@@ -295,3 +315,287 @@ def test_cli_prepares_a_discover_run_without_live_http(db, tmp_path: Path):
     assert dry == 0
     fetch = main(["fetch", "get", "https://example.test/index", "--source", "example.spectrum", "--dry-run"])
     assert fetch == 0
+
+
+def _gap_reasons(db) -> set[tuple[str, str]]:
+    groups = db.execute(text("SELECT gaps FROM quality.coverage_report")).scalars().all()
+    reasons = set()
+    for group in groups:
+        if isinstance(group, str):
+            group = json.loads(group)
+        for gap in group or []:
+            reasons.add((gap.get("what"), gap.get("why")))
+    return reasons
+
+
+def _worker(db, tmp_path: Path, transport):
+    settings = load_settings()
+    settings = settings.__class__(
+        **{**settings.__dict__, "worker_retry_s": 0.0, "object_store_url": f"file://{tmp_path}/objects"}
+    )
+    return Worker(settings, transport=transport, lease_s=30)
+
+
+def test_worker_tries_the_browser_after_a_plain_403(db, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("OBJECT_STORE_URL", f"file://{tmp_path}/objects")
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append("http")
+        return FetchResponse(status=403, headers={}, body=b"Forbidden", url=url)
+
+    def browser(url: str) -> FetchResponse:
+        calls.append("browser")
+        return _ok(url, b"<html>real page</html>")
+
+    db.execute(text("SET TIME ZONE 'UTC'"))
+    prepare_discover(
+        db, "jp.mic", _raw([_seed("https://www.example.test/home", role="home")]), operator="test"
+    )
+    db.commit()
+    worker = _worker(db, tmp_path, transport)
+    worker.discover_browser = browser
+    assert worker.run_once(db) == "ok"
+    assert calls == ["http", "browser"]
+    stored = db.execute(text("SELECT fetch_mode, http_status FROM raw.fetch")).mappings().one()
+    assert stored["fetch_mode"] == "browser"
+    assert int(stored["http_status"]) == 200
+    run = db.execute(text("SELECT status, state FROM workflow.workflow_run")).mappings().one()
+    assert run["status"] == "completed"
+    assert run["state"] == "DISCOVERED"
+
+
+def test_same_rung_does_not_block_a_later_rung(db, tmp_path: Path):
+    calls: list[str] = []
+    url = "https://example.test/file.csv"
+
+    def transport(url: str) -> FetchResponse:
+        calls.append("http")
+        return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Request blocked", url=url)
+
+    _prepared, result = _run(db, tmp_path, _raw([_seed(url, role="index")]), transport)
+    assert calls == ["http"]
+    assert result["status"] == "completed"
+    assert ("https://example.test/file.csv", "waf_block") in _gap_reasons(db)
+    source_id = db.execute(text("SELECT source_id FROM registry.source")).scalar()
+    store = ObjectStore(f"file://{tmp_path}/objects")
+    fetched_at = datetime.now(UTC).replace(microsecond=0)
+    again = take_sample(
+        db,
+        source_id=source_id,
+        source_key="example.spectrum",
+        url=url,
+        transport=transport,
+        store=store,
+        egress="vm",
+        fetched_at=fetched_at,
+        browser=None,
+    )
+    assert calls == ["http"]
+    assert again.outcome == "skipped_blocked"
+
+    def browser_transport(page: str) -> FetchResponse:
+        calls.append("browser")
+        return FetchResponse(
+            status=200, headers={"content-type": "text/html"}, body=b"name,fee\nA,1\n", url=page
+        )
+
+    saved = take_sample(
+        db,
+        source_id=source_id,
+        source_key="example.spectrum",
+        url=url,
+        transport=browser_transport,
+        store=store,
+        egress="vm",
+        fetched_at=datetime.now(UTC).replace(microsecond=0),
+        browser=None,
+        rung="browser",
+    )
+    assert calls == ["http", "browser"]
+    assert saved.media_type == "text/csv"
+    assert saved.fetch_mode == "browser"
+    db.commit()
+
+
+def test_network_error_is_a_gap_and_other_seeds_continue(db, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("OBJECT_STORE_URL", f"file://{tmp_path}/objects")
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        if url.endswith("/bad"):
+            raise ConnectionError("name or service not known")
+        return _ok(url)
+
+    db.execute(text("SET TIME ZONE 'UTC'"))
+    prepare_discover(
+        db,
+        "jp.mic",
+        _raw(
+            [
+                _seed("https://example.test/bad", role="index"),
+                _seed("https://example.test/good", role="index_item"),
+            ]
+        ),
+        operator="test",
+    )
+    db.commit()
+    worker = _worker(db, tmp_path, transport)
+    assert worker.run_once(db) == "ok"
+    assert calls == ["https://example.test/bad", "https://example.test/good"]
+    assert worker.run_once(db) == "idle"
+    assert ("https://example.test/bad", "network_error") in _gap_reasons(db)
+    note = (
+        db.execute(text("SELECT outcome, note FROM registry.access_observation WHERE url LIKE '%/bad'"))
+        .mappings()
+        .one()
+    )
+    assert note["outcome"] == "error"
+    assert "finding=network_error" in note["note"]
+    fetched = db.execute(text("SELECT url FROM raw.fetch WHERE http_status = 200")).scalar()
+    assert fetched == "https://example.test/good"
+    run = db.execute(text("SELECT status FROM workflow.workflow_run")).scalar()
+    assert run == "completed"
+    job = db.execute(text("SELECT status FROM workflow.job WHERE status = 'succeeded'")).scalar()
+    assert job == "succeeded"
+
+
+def test_dead_discover_job_closes_the_run(db, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("OBJECT_STORE_URL", f"file://{tmp_path}/objects")
+
+    def transport(url: str) -> FetchResponse:
+        raise RuntimeError("boom")
+
+    db.execute(text("SET TIME ZONE 'UTC'"))
+    prepare_discover(db, "jp.mic", _raw([_seed("https://example.test/a", role="index")]), operator="test")
+    db.execute(text("UPDATE workflow.job SET max_attempts = 1"))
+    db.commit()
+    worker = _worker(db, tmp_path, transport)
+    assert worker.run_once(db) == "dead"
+    run = db.execute(text("SELECT status, state FROM workflow.workflow_run")).mappings().one()
+    assert run["status"] == "failed"
+    assert run["state"] == "FAILED"
+    assert ("jp.mic", "job_failed") in _gap_reasons(db)
+    artifact = db.execute(text("SELECT count(*) FROM artifact.artifact")).scalar()
+    assert int(artifact) == 0
+
+
+def test_api_key_refusal_is_not_a_desktop_block(db, tmp_path: Path):
+    os.environ["FCC_API_DATA_GOV_KEY"] = "sentinel-secret-value"
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        return FetchResponse(status=403, headers={}, body=b'{"error":{"code":"API_KEY_MISSING"}}', url=url)
+
+    def browser(url: str) -> FetchResponse:
+        raise AssertionError(url)
+
+    try:
+        raw = _raw(
+            [
+                _seed(
+                    "https://api.example.test/auctions",
+                    role="api_docs",
+                    key_env="FCC_API_DATA_GOV_KEY",
+                )
+            ]
+        )
+        _prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
+    finally:
+        os.environ.pop("FCC_API_DATA_GOV_KEY", None)
+    assert calls
+    assert len(calls) == 1
+    assert result["status"] == "completed"
+    assert result["reason"] is None
+    assert ("https://api.example.test/auctions", "needs_api_key") in _gap_reasons(db)
+    payload = db.execute(text("SELECT payload FROM artifact.artifact")).scalar()
+    encoded = json.dumps(payload)
+    assert "FCC_API_DATA_GOV_KEY" in encoded
+    assert "sentinel-secret-value" not in encoded
+    assert "sentinel-secret-value" not in result["inventory"]
+    lifecycle = db.execute(text("SELECT lifecycle_state FROM registry.source")).scalar()
+    assert lifecycle == "investigating"
+
+
+def test_secondary_block_does_not_block_a_fetched_primary(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        if url.endswith("/item"):
+            return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Just a moment", url=url)
+        return _ok(url)
+
+    def browser(url: str) -> FetchResponse:
+        return FetchResponse(status=403, headers={}, body=b"Just a moment", url=url)
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index"),
+            _seed("https://example.test/item", role="index_item"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
+    assert result["status"] == "completed"
+    assert result["reason"] is None
+    assert result["state"] == "DISCOVERED"
+    assert ("https://example.test/item", "needs_desktop_browser") in _gap_reasons(db)
+    lifecycle = db.execute(text("SELECT lifecycle_state FROM registry.source")).scalar()
+    assert lifecycle == "investigating"
+    gate = db.execute(
+        text("SELECT count(*) FROM workflow.workflow_step WHERE step_name = 'gate:access_block'")
+    ).scalar()
+    assert int(gate) == 0
+    fetched = db.execute(text("SELECT count(*) FROM raw.fetch WHERE http_status = 200")).scalar()
+    assert int(fetched) == 1
+
+
+def test_template_uses_every_fetched_page(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        if url.endswith(".csv"):
+            return _ok(url, b"name,fee\nA,1\n", "text/csv")
+        return _ok(url, b"<html>index</html>", "text/html")
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index"),
+            _seed("https://example.test/awards.csv", role="index_item"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport)
+    assert "template tabular_file basis inferred" in result["inventory"]
+    for line in result["inventory"].splitlines():
+        if not line.startswith("  observed"):
+            continue
+        if "awards.csv" in line:
+            assert "media text/csv" in line
+        if "/index " in line:
+            assert "media text/html" in line
+    guess = db.execute(text("SELECT payload->'template_guess'->>'template' FROM artifact.artifact")).scalar()
+    assert guess == "tabular_file"
+
+
+def test_retryable_statuses_do_not_ask_for_a_browser(db, tmp_path: Path):
+    calls: dict[str, int] = {}
+
+    def transport(url: str) -> FetchResponse:
+        calls[url] = calls.get(url, 0) + 1
+        if url.endswith("/slow"):
+            return FetchResponse(status=429, headers={}, body=b"slow", url=url)
+        return FetchResponse(status=503, headers={}, body=b"down", url=url)
+
+    def browser(url: str) -> FetchResponse:
+        raise AssertionError(url)
+
+    raw = _raw(
+        [
+            _seed("https://example.test/down", role="index"),
+            _seed("https://example.test/slow", role="index_item"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
+    assert calls == {"https://example.test/down": 3, "https://example.test/slow": 3}
+    assert result["status"] == "completed"
+    assert result["reason"] is None
+    reasons = _gap_reasons(db)
+    assert ("https://example.test/down", "retryable") in reasons
+    assert ("https://example.test/slow", "rate_limited") in reasons
