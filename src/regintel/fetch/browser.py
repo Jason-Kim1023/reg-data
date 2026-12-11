@@ -185,8 +185,31 @@ def download_public_document(url: str, *, headless: bool) -> tuple[int, bytes, s
             browser.close()
 
 
-def playwright_render(url: str, *, ready_selector: str | None = None):
-    """Render one public page in headless Chromium.
+def page_attempts(url: str) -> tuple[int, bytes, list[dict]]:
+    """Headless page, then headed under a private Xvfb when headless is still blocked.
+
+    A 200 page stops the ladder. This does not set a user agent or hide automation.
+    """
+    from regintel.fetch.display import private_xvfb
+    from regintel.fetch.sample import classify_response
+
+    notes: list[dict] = []
+    status, body = 0, b""
+    for name in browser_modes("headless_then_headed"):
+        if name == "headed":
+            with private_xvfb():
+                status, body, _subs = playwright_render(url, headless=False)
+        else:
+            status, body, _subs = playwright_render(url, headless=True)
+        finding = classify_response(int(status), {}, body)
+        notes.append({"mode": name, "status": int(status), "finding": finding})
+        if finding == "ok" or finding not in {"captcha", "login_required", "waf_block", "http_denied"}:
+            break
+    return int(status), body, notes
+
+
+def playwright_render(url: str, *, ready_selector: str | None = None, headless: bool = True):
+    """Render one public page. Headless unless the caller asks for headed Chromium.
 
     The browser loads whatever the page loads. This function does not call
     an internal table API or type a query. When the spec names a ready
@@ -204,7 +227,7 @@ def playwright_render(url: str, *, ready_selector: str | None = None):
 
     subrequests: list[dict] = []
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(headless=headless)
         try:
             page = browser.new_page()
 

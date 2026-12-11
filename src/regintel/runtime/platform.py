@@ -67,6 +67,7 @@ def put_artifact(
     agent: str = "builder",
     status: str = "approved",
     confidence: float = 1.0,
+    basis: dict | None = None,
 ) -> UUID:
     raw = json.dumps(payload, sort_keys=True, default=str)
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -114,7 +115,7 @@ def put_artifact(
         agent=agent,
         status=status,
         confidence=confidence,
-        basis=json.dumps({"documented": 1}),
+        basis=json.dumps(basis if basis is not None else {"documented": 1}),
         payload=raw,
         sha=digest,
     )

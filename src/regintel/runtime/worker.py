@@ -169,6 +169,8 @@ class Worker:
         self.transport = transport or httpx_transport
         self.document_get = document_get or httpx_transport
         self.browser = browser or self._playwright
+        self.discover_browser = None
+        self.discover_host_delay_s = 2.0
         self.ocr = ocr_pdf if ocr is None else ocr
         self.notify = notify
         self.agent = agent or runtime_for(self.settings)
@@ -180,6 +182,53 @@ class Worker:
         from regintel.fetch.browser import download_attempts
 
         return download_attempts(url, self.settings.browser_mode)
+
+    def _discover_browser(self, url: str):
+        """Headless page, then headed under Xvfb. Not a desktop browser."""
+        from regintel.fetch.browser import page_attempts
+        from regintel.fetch.http import FetchResponse
+        from regintel.fetch.sample import media_type_of
+
+        status, body, notes = page_attempts(url)
+        media = media_type_of({}, body)
+        rung = str(notes[-1]["mode"]) if notes else None
+        return FetchResponse(
+            status=int(status),
+            headers={"content-type": media},
+            body=body,
+            url=url,
+            rung=rung,
+            ladder=tuple(notes),
+        )
+
+    def _close_dead_discover(self, session: Session, job: dict, error: str) -> None:
+        """A discover job that will not be retried closes the run and records a gap."""
+        if str(job.get("step_name")) != "discover":
+            return
+        run = first(
+            session,
+            """
+            SELECT workflow_type, source_id, scope_key, status
+              FROM workflow.workflow_run WHERE run_id = :id
+            """,
+            id=job["run_id"],
+        )
+        if run is None or run["workflow_type"] != "discover":
+            return
+        if run["status"] in {"completed", "waiting", "failed"}:
+            return
+        set_run(session, job["run_id"], state="FAILED", status="failed")
+        if run["source_id"] is None:
+            return
+        write_coverage(
+            session,
+            run_id=job["run_id"],
+            source_id=run["source_id"],
+            scope_key=str(run["scope_key"] or job["run_id"]),
+            history_mode="reachable_plus_gap_report",
+            summary={"gaps": 1, "job_failed": True},
+            gaps=[{"what": str(run["scope_key"] or ""), "why": "job_failed", "note": error[:500]}],
+        )
 
     def run(self, *, once: bool = False) -> str:
         """Claim until stopped. A dropped database connection does not exit.
@@ -235,7 +284,10 @@ class Worker:
         except Exception as exc:
             session.rollback()
             delay = min(300.0, max(self.settings.worker_retry_s, 0.0) * (2 ** max(int(job["attempts"]) - 1, 0)))
-            state = retry_job(session, int(job["job_id"]), f"{type(exc).__name__}: {exc}", delay)
+            message = f"{type(exc).__name__}: {exc}"
+            state = retry_job(session, int(job["job_id"]), message, delay)
+            if state == "dead":
+                self._close_dead_discover(session, job, message)
             session.commit()
             return state
         finally:
@@ -255,6 +307,7 @@ class Worker:
             "complete": self.handle_complete,
             "gate:schema_change": self.handle_schema_gate,
             "gate:fcc_access_request": self.handle_fcc_access_request,
+            "discover": self.handle_discover,
         }
         prefixes = (
             ("page:", self.handle_page),
@@ -266,6 +319,26 @@ class Worker:
         if handler is None:
             raise RuntimeError(f"no handler for {name}")
         return handler(session, job)
+
+    def handle_discover(self, session: Session, job: dict) -> Outcome:
+        """Resume a discover run from its checkpoint. No desktop browser."""
+        from regintel.fetch.store import store_for
+        from regintel.workflow.discover import execute_discover
+
+        if self.transport is httpx_transport and not self.settings.live_http:
+            raise RuntimeError("live_http_disabled")
+        detail = execute_discover(
+            session,
+            job["run_id"],
+            transport=self.transport,
+            store=store_for(self.settings),
+            egress=self.settings.egress,
+            operator=self.settings.operator,
+            browser=self.discover_browser or self._discover_browser,
+            host_delay_s=self.discover_host_delay_s,
+            agent=self.agent,
+        )
+        return Outcome(kind="ok", detail=detail)
 
     def _apply(self, session: Session, job: dict, outcome: Outcome) -> None:
         if outcome.kind == "defer":

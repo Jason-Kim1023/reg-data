@@ -1,0 +1,27 @@
+# FCC discovery answer key. ELS is excluded (Jason, 2026-12-10).
+# A blind run must not be given this file. Pass is 4/4 official hosts observed or a recorded block.
+pass: "4/4"
+families:
+  - family: Auction results
+    source_key: fcc.auction
+    template: tabular_file
+    host: auctiondata.fcc.gov
+  - family: ICFS
+    source_key: fcc.icfs
+    template: custom_plugin
+    crawl: portal_crawl
+    host: fccprod.servicenowservices.com
+  - family: ECFS
+    source_key: fcc.ecfs
+    template: rest_paged
+    host: publicapi.fcc.gov
+  - family: ULS
+    source_key: fcc.uls
+    template: bulk_file
+    host: data.fcc.gov
+excluded:
+  - source_key: fcc.els
+    template: html_table
+    host: apps.fcc.gov
+    reason: excluded from the FCC answer key (Jason, 2026-12-10)
+    note: a 403 on this host is still recorded

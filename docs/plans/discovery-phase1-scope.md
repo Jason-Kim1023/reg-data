@@ -58,26 +58,15 @@ A Phase 1 run is done when all of these hold for the target:
 
 Three runs. The FCC and Ofcom recall runs are blind and start from seed URLs and queries the orchestrator supplies. The run logs those queries on the artifact. The run instruction tells the agent to skip `playbooks/sources/fcc.md` and `playbooks/sources/ofcom.md` when `AGENTS.md` links them, and to skip `docs/history/fcc_source_research.md`. Opening any of those files fails the blind condition. Score recall against the committed key. A URL the key lists counts only when the run fetched it or recorded a block. A URL the run marks `observed` that was not fetched is a fail on its own, before recall.
 
-A run that stops because the index fetch is a recorded block passes the access check and fails the recall check. Phase 1 is not done until one run on a network that can read the index meets the recall line. A file a person saved after that block, loaded with `import --obtained-via browser_download`, supplies the hash and then counts as observed. The agent still does not receive the facts files.
+A run that stops because the index fetch is a recorded block passes the access check and fails the recall check. Phase 1 is not done until one run on a network that can read the index meets the recall line. A file a person saved after that block, loaded with `regintel source import-saved --obtained-via browser_download` and `regintel source discover --resume`, supplies the hash and then counts as observed. The agent still does not receive the facts files.
 
 ### FCC
 
-Recall the four families. Pass is 4/4. Each official host is observed or a recorded block. The template label may be inferred.
-
-| Family | Source key | Template | Host |
-|---|---|---|---|
-| Auction results | `fcc.auction` | `tabular_file` | `auctiondata.fcc.gov` |
-| ICFS | `fcc.icfs` | `custom_plugin` (crawl: `portal_crawl`) | `fccprod.servicenowservices.com` |
-| ECFS | `fcc.ecfs` | `rest_paged` | `publicapi.fcc.gov` |
-| ULS | `fcc.uls` | `bulk_file` | `data.fcc.gov` |
-
-ELS (`fcc.els`, `html_table`, parked, `apps.fcc.gov`) is excluded from this 4/4 (Jason, 2026-12-10). If the run touches that host and gets a 403, the block is still recorded.
+Recall the four families in `tests/golden/discovery/fcc.yml`. Pass is 4/4. Each family in that key is observed or a recorded block. The template label may be inferred. The excluded family is in the same file and is not part of the 4/4 (Jason, 2026-12-10). A block on that excluded family is still recorded.
 
 ### Ofcom
 
-The key is the 17 index rows in `playbooks/sources/ofcom.md` (checked 2026-12-07 against `https://www.ofcom.org.uk/spectrum/spectrum-awards`). Pass, on a run that fetched the index, is 17/17 accounted for. Six have a winners-and-fees file: mmWave 2025, 700 MHz / 3.6-3.8 GHz 2021, 800 MHz / 2.6 GHz 2013, 2.3 / 3.4 GHz 2018, L-band 2008, 3G 2000. The other eleven need the playbook's reason (no retrieved winners-and-fees file, licence-exempt, rounded fee, superseded, or future), not a single "no file" label.
-
-Also account for the published bid files on that same index: 700 MHz principal-stage CSV and assignment-stage CSV; mmWave principal-stage PDF, assignment-stage PDF, and bidding-data notice. Pass is those five accounted for, plus the six results files. An extra award marked `inferred` does not count as recall and does not fail. An extra award marked `observed` fails unless its URL was fetched.
+The key is `tests/golden/discovery/ofcom.yml`. Pass, on a run that fetched the index, is 17/17 accounted for. Six awards have a winners-and-fees file. The other eleven each keep the distinct reason in that key, not a single "no file" label. Also account for the five published bid files in the key, plus the six results files. An extra award marked `inferred` does not count as recall and does not fail. An extra award marked `observed` fails unless its URL was fetched.
 
 ### Japan MIC
 

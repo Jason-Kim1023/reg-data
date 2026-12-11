@@ -477,7 +477,7 @@ def _an_item(rec) -> dict:
         "model": rec.get(14),
         "line": rec.start_line,
         "raw": rec.raw,
-        "key": f"an:{rec.get(2)}:{rec.get(8)}:{rec.get(7)}",
+        "key": f"an:{rec.get(2)}:{rec.get(8)}:{rec.get(7)}:{rec.get(33)}",
     }
 
 

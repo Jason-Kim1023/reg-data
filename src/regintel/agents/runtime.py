@@ -1,4 +1,8 @@
-"""Pluggable agent runtime. Production invokes the Grok CLI. CI uses the fixture.
+"""Pluggable agent runtime. Production invokes the Grok CLI when it is installed.
+
+A box with no grok binary and no XAI key uses the handoff runtime: the question
+is stored as a pending audit.agent_run and the orchestrator answers it.
+CI uses the fixture.
 
 Every model step (schema inference, page understanding, extraction fallback,
 ontology proposals, summaries) goes through `AgentRuntime.complete`. The
@@ -43,12 +47,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
@@ -64,6 +70,7 @@ TASKS = (
     "extraction_fallback",
     "ontology_proposal",
     "summary",
+    "discovery",
 )
 
 # Web tools stay denied. Bash is how a step runs an allow-listed regintel command.
@@ -94,7 +101,30 @@ ALLOWED_REGINTEL = (
     "regintel import",
     "regintel backfill currency",
     "regintel repair parses",
+    "regintel source discover",
+    "regintel source import-saved",
+    "regintel fetch get",
+    "regintel fetch browser-download",
+    "regintel agent pending",
+    "regintel agent answer",
 )
+
+
+def discovery_prompt(target: str) -> str:
+    """Task text for the shared runtime. It does not name the answer key or the facts files as sources."""
+    return (
+        f"Discover sources for {target}. "
+        "The orchestrator already supplied seed URLs and the queries on this run. "
+        "Do not search. WebFetch and WebSearch stay denied. "
+        "Skip playbooks/sources/fcc.md, playbooks/sources/ofcom.md, "
+        "and docs/history/fcc_source_research.md. "
+        "Do not read tests/golden/discovery/. "
+        "Use regintel source discover. "
+        "After a desktop-browser save, use regintel source import-saved and then "
+        "regintel source discover --resume. "
+        "When regintel agent pending writes questions, answer them with "
+        "regintel agent answer and then regintel source discover --resume."
+    )
 
 
 def command_allowed(line: str) -> bool:
@@ -107,10 +137,7 @@ def command_allowed(line: str) -> bool:
 
 def allowlist_preamble() -> str:
     commands = "\n".join(f"- {command}" for command in ALLOWED_REGINTEL)
-    return (
-        "You may run only these commands, and no other shell command:\n"
-        f"{commands}\n\n"
-    )
+    return f"You may run only these commands, and no other shell command:\n{commands}\n\n"
 
 
 @dataclass(frozen=True)
@@ -122,6 +149,9 @@ class AgentTask:
     step_id: UUID | None = None
     timeout_s: int = 600
     working_dir: str = ""
+    kind: str = ""
+    inputs: dict[str, Any] | None = None
+    run_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -273,6 +303,7 @@ class FixtureRuntime:
         "extraction_fallback": "",
         "ontology_proposal": "fixture ontology proposal",
         "summary": "fixture summary",
+        "discovery": "fixture discovery inventory",
     }
 
     def __init__(self, settings: Settings) -> None:
@@ -311,7 +342,9 @@ class GrokCLIRuntime:
         _check_task(task)
         started = time.monotonic()
         timeout = task.timeout_s or self.settings.grok_timeout_s
-        workdir = Path(task.working_dir) if task.working_dir else Path(tempfile.mkdtemp(prefix="regintel-agent-"))
+        workdir = (
+            Path(task.working_dir) if task.working_dir else Path(tempfile.mkdtemp(prefix="regintel-agent-"))
+        )
         cleanup = not task.working_dir
         workdir.mkdir(parents=True, exist_ok=True)
         prompt_file = workdir / "prompt.txt"
@@ -395,13 +428,32 @@ def _int_or_none(value: object) -> int | None:
     return None
 
 
+def grok_available(settings: Settings) -> bool:
+    """True when the Grok CLI binary is present or an XAI key is set."""
+    if os.environ.get("XAI_API_KEY", "").strip():
+        return True
+    binary = settings.grok_bin
+    return bool(binary and (Path(binary).is_file() or shutil.which(binary)))
+
+
+def _fixture_runtime_requested() -> bool:
+    """Fixture answers stay in pytest and in a process that is not on live HTTP."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return True
+    return os.environ.get("REGINTEL_LIVE_HTTP", "0") != "1"
+
+
 def runtime_for(settings: Settings) -> AgentRuntime:
-    if settings.agent_runtime == "fixture":
+    """The runtime that can actually run. Handoff is the default without one."""
+    name = settings.agent_runtime
+    if name == "fixture" and _fixture_runtime_requested():
         return FixtureRuntime(settings)
-    if settings.agent_runtime == "grok_cli":
+    if name == "grok_cli" and grok_available(settings):
         return GrokCLIRuntime(settings)
-    if settings.agent_runtime == "xai_api":
-        raise RuntimeError(
-            "AGENT_RUNTIME=xai_api is not the production path. The VM runs grok_cli."
-        )
-    raise KeyError(settings.agent_runtime)
+    if name == "xai_api":
+        raise RuntimeError("AGENT_RUNTIME=xai_api is not the production path. The VM runs grok_cli.")
+    if name in {"fixture", "handoff", "grok_cli"}:
+        from regintel.agents.handoff import HandoffRuntime
+
+        return HandoffRuntime(settings)
+    raise KeyError(name)

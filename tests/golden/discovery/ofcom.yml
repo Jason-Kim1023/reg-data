@@ -1,0 +1,123 @@
+# Ofcom discovery answer key, from the index checked 2026-12-07.
+# Pass, on a run that fetched the index, is 17/17 plus 6 results files and 5 bid files.
+index_url: https://www.ofcom.org.uk/spectrum/spectrum-awards
+checked: 2026-12-07
+pass: "17/17 plus 6 results files and 5 bid files"
+awards:
+  - id: mmwave-2025
+    name: mmWave (26 GHz and 40 GHz)
+    loaded: true
+    reason: results notice and bid files; bidding-data notice has no bid rows
+    results_files:
+      - https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120-results-of-the-mmwave-auction.pdf?v=406750
+    bid_files:
+      - https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---principal-stage-bids-and-results.pdf?v=407419
+      - https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/mmwave-auction---assignment-stage-bids-and-results.pdf?v=407420
+      - https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/237135-enabling-mmwave-spectrum-for-new-uses/associated-documents/oct-25-updates/regulation-120---auction-bidding-data.pdf?v=407417
+  - id: 700mhz-2021
+    name: 700 MHz and 3.6-3.8 GHz
+    loaded: true
+    reason: regulation 121 notice plus principal and assignment CSVs
+    results_files:
+      - https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/notices/notice-reg-121.pdf?v=326352
+    bid_files:
+      - https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/principal-stage-bid-data.csv?v=191059
+      - https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-management/spectrum-awards/700-mhz-and-3.6-3.8-ghz/auction-data/assignment-stage-bid-data.csv?v=191058
+  - id: 800mhz-2.6ghz-2013
+    name: 800 MHz and 2.6 GHz
+    loaded: true
+    reason: final-results PDF
+    results_files:
+      - https://www.ofcom.org.uk/siteassets/resources/documents/spectrum/spectrum-information/4g-final-results.pdf?v=334392
+    bid_files: []
+  - id: 2.3-3.4ghz-2018
+    name: 2.3 GHz and 3.4-3.6 GHz
+    loaded: true
+    reason: Internet Archive regulation 111; live Ofcom URL returned 404
+    results_files:
+      - https://web.archive.org/web/20180706190941/https://www.ofcom.org.uk/__data/assets/pdf_file/0018/112932/Regulation-111-Final-outcome-of-award.pdf
+    bid_files: []
+  - id: 870-915-2014
+    name: 870-876 MHz and 915-921 MHz
+    loaded: false
+    reason: licence-exempt statement, not an auction of licences
+    results_files: []
+    bid_files: []
+  - id: 600mhz-2013
+    name: 600 MHz
+    loaded: false
+    reason: interim DTT licence statement, not this results layout
+    results_files: []
+    bid_files: []
+  - id: cardiff-manchester-2008
+    name: 542-550 MHz Cardiff and 758-766 MHz Manchester
+    loaded: false
+    reason: regulations notice with no winner and fee table
+    results_files: []
+    bid_files: []
+  - id: 1452-1492mhz-2008
+    name: 1452-1492 MHz (L Band)
+    loaded: true
+    reason: spectrum access licence 309189; Cloudflare 403, loaded via browser_download
+    results_files:
+      - https://www.ofcom.org.uk/siteassets/resources/documents/consultations/7920-licence-variation-1.4ghz/statement/sa_1452_licence_qualcomm_0309189.pdf?v=334701
+    bid_files: []
+  - id: 10-40ghz-2007
+    name: 10, 28, 32 and 40 GHz
+    loaded: false
+    reason: award-design statements; no winners file
+    results_files: []
+    bid_files: []
+  - id: 1785-1805-2007
+    name: 1785-1805 MHz, Northern Ireland
+    loaded: false
+    reason: annual report names the winner and does not state the fee
+    results_files: []
+    bid_files: []
+  - id: 412-424-2006
+    name: 412-414 MHz / 422-424 MHz
+    loaded: false
+    reason: rounded £1.5 million figure, not an exact fee
+    results_files: []
+    bid_files: []
+  - id: 1781-1880-2006
+    name: 1781.7-1785 / 1876.7-1880 MHz
+    loaded: false
+    reason: rounded £3.8 million total, not each fee
+    results_files: []
+    bid_files: []
+  - id: 3.4ghz-fwa-2003
+    name: 3.4 GHz fixed wireless access
+    loaded: false
+    reason: no winners-and-fees file for the 2003 award
+    results_files: []
+    bid_files: []
+  - id: 28ghz-2000
+    name: 28 GHz broadband fixed wireless access
+    loaded: false
+    reason: no winners-and-fees file for the 2000 award
+    # TODO(Jason): review this row. Do not change loaded or reason until then.
+    # The fee statement PDF Table 3 lists 16 awarded 28 GHz licences:
+    # https://www.ofcom.org.uk/siteassets/resources/documents/consultations/7835-fees-spectrum-access-28ghz-licences/statement/28_ghz_fee_statement.pdf?v=334745
+    results_files: []
+    bid_files: []
+  - id: 3g-2000
+    name: Third generation (3G) mobile
+    loaded: true
+    reason: DTI press release plus the frequency schedule in SI 1999/3162
+    results_files:
+      - https://web.archive.org/web/20070930031550/http://www.ofcom.org.uk/static/archive/spectrumauctions/press/200427.htm
+      - https://www.legislation.gov.uk/uksi/1999/3162/made
+    bid_files: []
+  - id: ddr-2009
+    name: 790-862 MHz and the Digital Dividend Review
+    loaded: false
+    reason: superseded by the 2013 award
+    results_files: []
+    bid_files: []
+  - id: 1.4ghz-future
+    name: 1.4 GHz (1492-1517 MHz)
+    loaded: false
+    reason: future award expected in 2027
+    results_files: []
+    bid_files: []

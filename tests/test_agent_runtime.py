@@ -74,6 +74,8 @@ def test_fake_grok_cli_is_limited_to_regintel_commands(db, tmp_path: Path):
     assert prompt.endswith("Summarize the run.")
     assert command_allowed("regintel search --scope icfs.sat xylophone")
     assert command_allowed("regintel audit attachments --scope icfs.sat")
+    assert command_allowed("regintel agent pending --out questions.jsonl")
+    assert command_allowed("regintel agent answer --file answers.jsonl")
     assert command_allowed("curl https://example.test") is False
     assert command_allowed("bash -c regintel status") is False
 
@@ -160,12 +162,183 @@ def test_fixture_runtime_audits_every_task(db):
         "extraction_fallback",
         "ontology_proposal",
         "summary",
+        "discovery",
     ):
         result = runtime.complete(db, AgentTask(task=task, prompt=task))
         assert result.ok is True
         assert result.prompt_hash
     count = db.execute(text("SELECT count(*) FROM audit.llm_call WHERE provider = 'fixture'")).scalar()
-    assert int(count) == 5
+    assert int(count) == 6
+
+
+def test_handoff_is_the_default_without_a_live_runtime(monkeypatch):
+    monkeypatch.delenv("AGENT_RUNTIME", raising=False)
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.delenv("REGINTEL_GROK_BIN", raising=False)
+    monkeypatch.setattr("regintel.config.shutil.which", lambda _name: None)
+    assert load_settings().agent_runtime == "handoff"
+
+
+def test_missing_grok_hands_off_and_pytest_keeps_fixture(monkeypatch, tmp_path: Path):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    missing = str(tmp_path / "missing-grok")
+    grok = replace(load_settings(), agent_runtime="grok_cli", grok_bin=missing)
+    assert runtime_for(grok).runtime == "handoff"
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("REGINTEL_LIVE_HTTP", "1")
+    live_fixture = replace(load_settings(), agent_runtime="fixture", grok_bin=missing, live_http=True)
+    assert runtime_for(live_fixture).runtime == "handoff"
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/test_agent_runtime.py::test (call)")
+    assert runtime_for(live_fixture).runtime == "fixture"
+
+
+def test_handoff_pending_is_one_row_and_a_bad_span_is_cached(db, tmp_path: Path):
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    task = AgentTask(
+        task="page_understanding",
+        prompt="Award: 800 MHz\nThese frequencies are licence-exempt.",
+        kind="award_reason",
+        inputs={
+            "award_name": "800 MHz",
+            "main_text": "These frequencies are licence-exempt.",
+            "hints": ["licence-exempt"],
+        },
+        run_id="run-1",
+    )
+    first = agent.complete(db, task)
+    second = agent.complete(db, task)
+    assert first.error == "pending"
+    assert second.error == "pending"
+    assert second.prompt_hash == first.prompt_hash
+    count = db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()
+    assert int(count) == 1
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id="run-1") == 1
+    assert export_pending(db, tmp_path / "other.jsonl", run_id="run-2") == 0
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert line["kind"] == "award_reason"
+    assert line["inputs"]["award_name"] == "800 MHz"
+    assert "licence-exempt" in line["inputs"]["main_text"]
+    assert "explicit" in line["output_schema"]
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "label": "licence-exempt",
+                "reason": "not on the page",
+                "span": "this span was not on the page",
+                "explicit": True,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    rejected = import_answers(db, settings, bad)
+    assert rejected["ok"] is False
+    assert rejected["applied"] == 0
+    assert rejected["rejected"] == 1
+    assert rejected["results"][0]["status"] == "span_unverified"
+    assert rejected["results"][0]["detail"] == "span_unverified"
+    still = db.execute(
+        text("SELECT error, finished_at FROM audit.agent_run WHERE runtime = 'handoff'")
+    ).mappings().one()
+    assert still["error"] == "pending"
+    assert still["finished_at"] is None
+    assert export_pending(db, tmp_path / "still.jsonl", run_id="run-1") == 1
+    third = agent.complete(db, task)
+    assert third.ok is False
+    assert third.error == "pending"
+    assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1
+    answer = tmp_path / "answer.jsonl"
+    answer.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "label": "licence-exempt",
+                "reason": "not sold as an auction",
+                "span": "licence-exempt",
+                "explicit": True,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    applied = import_answers(db, settings, answer)
+    assert applied["ok"] is True
+    assert applied["applied"] == 1
+    assert applied["results"][0]["status"] == "accepted"
+    assert applied["results"][0]["detail"] == "ok"
+    again = import_answers(db, settings, answer)
+    assert again["idempotent"] == 1
+    assert export_pending(db, tmp_path / "later.jsonl", run_id="run-1") == 0
+    done = agent.complete(db, task)
+    assert done.ok is True
+    assert "not sold as an auction" in done.text
+    assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1
+
+
+def test_a_null_answer_is_completed_and_a_bad_line_stays_pending(db, tmp_path: Path):
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    task = AgentTask(
+        task="page_understanding",
+        prompt="Award: 800 MHz\nNo statement on this page.",
+        kind="award_reason",
+        inputs={"award_name": "800 MHz", "main_text": "No statement on this page.", "hints": []},
+        run_id="run-null",
+    )
+    pending = agent.complete(db, task)
+    assert pending.error == "pending"
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id="run-null") == 1
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    broken = tmp_path / "broken.jsonl"
+    broken.write_text("{not json}\n", encoding="utf-8")
+    invalid = import_answers(db, settings, broken)
+    assert invalid["ok"] is False
+    assert invalid["results"][0]["status"] == "invalid_output"
+    assert export_pending(db, tmp_path / "again.jsonl", run_id="run-null") == 1
+    answer = tmp_path / "null.jsonl"
+    answer.write_text(
+        json.dumps({"request_id": line["request_id"], "label": None, "reason": None, "span": None}) + "\n",
+        encoding="utf-8",
+    )
+    stored = import_answers(db, settings, answer)
+    assert stored["ok"] is True
+    assert stored["applied"] == 1
+    assert stored["results"][0]["status"] == "null"
+    row = db.execute(
+        text(
+            """
+            SELECT r.error, c.status
+              FROM audit.agent_run r
+              JOIN audit.llm_call c ON c.prompt_hash = r.working_dir
+             WHERE r.agent_run_id = CAST(:id AS uuid)
+            """
+        ),
+        {"id": line["request_id"]},
+    ).mappings().one()
+    assert row["error"] is None
+    assert row["status"] == "completed"
+    assert export_pending(db, tmp_path / "later.jsonl", run_id="run-null") == 0
+    done = agent.complete(db, task)
+    assert done.ok is True
+    assert done.error is None
+    assert json.loads(done.text)["reason"] is None
 
 
 def test_browser_mode_is_headless_unless_headed_is_configured(monkeypatch):

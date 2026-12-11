@@ -84,7 +84,7 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 
 | Tool | Purpose | In → Out | Absorbs |
 |---|---|---|---|
-| `source discover <target>` | List the sources for a target | target → candidates with evidence | planned (Grok task, no code today) |
+| `source discover <target>` | List the sources for a target from orchestrator seeds | seeds, queries → `SourceDiscoverySpec` per source, coverage gaps | `workflow/discover.py` (exists) |
 | `spec validate <target>` | Check a spec against the source schema | spec → pass or a list of errors | `connectors/spec_check.py` (exists) |
 | `schema review` | Print concepts, tables, and overlap for a proposed change | proposal → overlap, gate | `validation/schema_review.py` (exists) |
 | `spec probe <target>` | One sample: fixture when live HTTP is off; one GET of the first page or the first CSV when it is on. A live tabular GET writes `registry.access_observation` | spec → reported total, field names, attachment patterns | `connectors/spec_check.py` (exists) |
@@ -93,8 +93,8 @@ Every tool writes to `audit.event`, accepts `--dry-run` when it changes data, an
 
 | Tool | Purpose | In → Out | Absorbs |
 |---|---|---|---|
-| `fetch get <url>` | Guarded GET: allow-list, robots, pacing, 429 `Retry-After`; stores bytes with sha256 and provenance | url → `raw.fetch` row, object | `fetch/guard.py`, `http.py`, `live/common.py` (exists as library; CLI planned) |
-| `fetch browser-download <url>` | Public-UI download via Playwright `expect_download`; the file is bound to the URL when saved | url → file + ledger row, or a gap with reason | `fetch/browser.py`, `crawl_ecfs_docs*.py` (exists as library) |
+| `fetch get <url>` | Guarded GET: allow-list, robots, pacing, 429 `Retry-After`; stores bytes with sha256 | url, source key → `raw.fetch` row, object, or a block | `fetch/sample.py`, `fetch/guard.py`, `http.py` (exists) |
+| `fetch browser-download <url>` | Public-UI download via Playwright; the file is bound to the URL when saved | url, source key → file, or a block | `fetch/browser.py` (exists). A remaining block is the orchestrator's desktop rung, ADR 0011 |
 | `import <target>` | Load already-fetched files, link existing document rows, or load one browser-saved `tabular_file` | raw dir, database, or `--file` + `--source-url` + `--obtained-via browser_download` → source records through the spec parser | `runtime/import_existing.py` (exists) |
 | `harvest plan <scope>` | Enumerate every attachment link from stored records into the ledger | scope → `harvest_item` rows, expected total | `enumerate_attachments.py`, `browser_queue*.json` (exists) |
 | `harvest run <scope>` | Walk the ledger through the access ladder, paced | scope → items stored or gap-with-reason | `document_harvest.py`, `worker.handle_document`, `next_batch.sh` (exists) |
@@ -166,7 +166,7 @@ flowchart LR
 
 **Human gates** open only for: a hard access block (CAPTCHA, login wall, browser-level 403 or challenge), spending money (vision fallback, paid APIs), or a large ontology change. Everything else is automatic, per the policy file.
 
-**Access ladder** (decided 2026-12-06). Plain GET or HEAD, then Playwright (headless, then headed under a private Xvfb), then stop. On a CAPTCHA, login wall, or browser 403 or challenge, record a coverage gap in `registry.access_observation` (per egress) and leave the run waiting on `gate:access_block`. A browser 403 on the FCC VM path also opens `gate:fcc_access_request`. The engine does not drive a desktop browser. A file a person already saved is `regintel import --file --source-url --obtained-via browser_download` (`playbooks/steps/access-blocks.md`). The production target is a headless Linux VM.
+**Access ladder** (decided 2026-12-06, desktop rung 2026-12-10). Plain GET or HEAD, then Playwright (headless, then headed under a private Xvfb), then a real desktop browser used by the orchestrator as a person's action. On a CAPTCHA, login wall, or browser 403 or challenge, record a coverage gap in `registry.access_observation` (per egress) and leave the run waiting on `gate:access_block`. A browser 403 on the FCC VM path also opens `gate:fcc_access_request`. The engine does not drive a desktop browser. It records `needs_desktop_browser`. A file a person already saved is `regintel import --file --source-url --obtained-via browser_download` (`playbooks/steps/access-blocks.md`, ADR 0011). The production target is a headless Linux VM.
 
 Jason has scraped ECFS and ICFS with Playwright from his own network. The Akamai 403s on `www.fcc.gov/ecfs/document` were seen only from the Grok Bot box (datacenter egress), likely IP reputation, not a failure of Playwright. The first step once the worker is on the VM is a re-test of document harvest on a few 23-320 attachment URLs, recorded for egress=`vm`. The 23-320 desktop-browser harvest on the box is a one-time bench exception, documented as history only, not a harvest mode.
 
@@ -256,7 +256,7 @@ CI runs the same flow against recorded fixtures (`AGENT_RUNTIME=fixture`). The l
 Jason decided:
 
 1. **Worker Grok steps may call tools.** They may call an allow-listed set of `regintel` tools. They are not one-shot completions with tools denied. PR 7 does the runtime work (§6, §9).
-2. **No desktop browser.** The production target is a headless Linux VM. The access ladder is GET, then Playwright (headless, then headed under Xvfb), then stop, record a gap, and open `gate:fcc_access_request`. There is no hand-driven or computer-use download rung. The first VM step is a document-harvest re-test on a few 23-320 URLs (`registry.access_observation`, egress=`vm`). The 23-320 desktop harvest is history only. Detail is in §6.
+2. **No desktop browser in the engine.** The production target is a headless Linux VM. The access ladder is GET, then Playwright (headless, then headed under Xvfb), then stop, record a gap, and open `gate:fcc_access_request`. There is no hand-driven or computer-use download rung inside the engine. The first VM step is a document-harvest re-test on a few 23-320 URLs (`registry.access_observation`, egress=`vm`). The 23-320 desktop harvest is history only. Detail is in §6. ADR 0011 (2026-12-10) allows the orchestrator to use a real desktop browser and import with `obtained_via=browser_download`.
 3. **Acceptance docket.** MB Docket 26-302, chosen while executing (§10). CI stays on fixtures.
 4. **Search is Postgres full-text.** The `search` tool starts as Postgres full-text over chunks, with page citations. Embeddings are deferred to a later PR.
 

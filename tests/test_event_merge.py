@@ -121,7 +121,7 @@ def test_duplicate_auction_events_fold_onto_the_oldest(db):
 def test_obtained_via_accepts_import_choices_and_keeps_http(db):
     platform = seed_platform(db)
     source_id = platform.sources["ofcom.spectrum_auction"]
-    for via in ("browser_download", "http", "http_get", "manual"):
+    for via in ("browser_automation", "browser_download", "http", "http_get", "manual"):
         db.execute(
             text(
                 """
@@ -142,4 +142,4 @@ def test_obtained_via_accepts_import_choices_and_keeps_http(db):
         ),
         {"source": source_id},
     ).scalars().all()
-    assert stored == ["browser_download", "http", "http_get", "manual"]
+    assert stored == ["browser_automation", "browser_download", "http", "http_get", "manual"]

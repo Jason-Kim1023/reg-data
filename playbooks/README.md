@@ -19,5 +19,6 @@ Read `AGENTS.md` first, then the playbook for the task. A playbook names the `re
 | FCC hosts and limits | `sources/fcc.md` |
 | Ofcom hosts and the 700 MHz award | `sources/ofcom.md` |
 | Dated lessons | `lessons-learned.md` |
+| Unfamiliar regulator | `discovery/investigation-methodology.md` |
 
 Commands must exist. `regintel tools --json` is the list.

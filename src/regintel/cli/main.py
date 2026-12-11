@@ -372,7 +372,371 @@ def build_parser() -> argparse.ArgumentParser:
     )
     crawl_portal.add_argument("--dry-run", action="store_true")
 
+    source = sub.add_parser(
+        "source",
+        help="discovery for an unfamiliar regulator",
+        description="Record an evidence-backed inventory. The engine does not search and does not open a desktop browser.",
+    )
+    source_sub = source.add_subparsers(dest="source_cmd", required=True)
+    source_discover = source_sub.add_parser(
+        "discover",
+        help="fetch orchestrator seeds and write one SourceDiscoverySpec per source",
+        description=(
+            "Open a discover workflow from seed URLs and queries. "
+            "A block is a coverage gap and gate:access_block. "
+            "The desktop browser rung is the orchestrator's import, obtained_via=browser_download."
+        ),
+    )
+    source_discover.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="scope key for this discovery, for example jp.mic",
+    )
+    source_discover.add_argument(
+        "--resume",
+        default=None,
+        help="continue this discover run id after saved-file imports; does not open a new run",
+    )
+    source_discover.add_argument(
+        "--input", default=None, help="JSON file of jurisdiction, authority, queries, and seeds"
+    )
+    source_discover.add_argument("--seed", action="append", default=None, help="seed URL; repeatable")
+    source_discover.add_argument(
+        "--query", action="append", default=None, help="query the orchestrator used; repeatable"
+    )
+    source_discover.add_argument("--source-key", default=None, help="source key for seeds passed with --seed")
+    source_discover.add_argument(
+        "--authority", default=None, help="authority name when no --input file is given"
+    )
+    source_discover.add_argument(
+        "--jurisdiction", default=None, help="jurisdiction code when no --input file is given"
+    )
+    source_discover.add_argument("--jurisdiction-name", default=None)
+    source_discover.add_argument(
+        "--max-sources", type=int, default=25, help="index fan-out cap; overflow is a gap"
+    )
+    source_discover.add_argument("--dry-run", action="store_true")
+    source_import = source_sub.add_parser(
+        "import-saved",
+        help="store one file saved in a desktop browser on a discover run",
+        description=(
+            "Store one saved file as raw.fetch and raw.raw_object for its original URL. "
+            "Clears that URL's host_challenged or blocked gap. The same URL and sha256 is a no-op. "
+            "Then run regintel source discover --resume."
+        ),
+    )
+    source_import.add_argument("target", help="discover run id, scope key, or source key")
+    source_import.add_argument("--file", required=True, help="file saved in a normal browser")
+    source_import.add_argument("--source-url", required=True, help="original URL of --file")
+    source_import.add_argument(
+        "--obtained-via",
+        required=True,
+        choices=["http_get", "browser_download", "manual"],
+        help="how the file was saved. browser_download is a real browser save, not a second client",
+    )
+
+    agent = sub.add_parser(
+        "agent",
+        help="handoff questions for the orchestrator",
+        description=(
+            "Export pending agent questions and import answers. "
+            "Handoff is the runtime when no grok binary and no XAI key are configured. "
+            "The fixture runtime is for tests."
+        ),
+    )
+    agent_sub = agent.add_subparsers(dest="agent_cmd", required=True)
+    agent_pending = agent_sub.add_parser(
+        "pending",
+        help="write pending handoff questions as JSONL",
+        description="One JSON object per line: request_id, kind, inputs, and output_schema.",
+    )
+    agent_pending.add_argument("--run", default=None, help="only questions for this discover run id")
+    agent_pending.add_argument("--out", required=True, help="JSONL file to write")
+    agent_answer = agent_sub.add_parser(
+        "answer",
+        help="import orchestrator answers and verify spans",
+        description=(
+            "Each line names request_id and the output. "
+            "An award span must be an exact substring of the stored main text."
+        ),
+    )
+    agent_answer.add_argument("--file", required=True, help="JSONL file of answers")
+
+    fetch = sub.add_parser(
+        "fetch",
+        help="one guarded GET or Playwright download",
+        description="Sample one URL. GET, then Playwright when live HTTP is on. A remaining block is not evaded.",
+    )
+    fetch_sub = fetch.add_subparsers(dest="fetch_cmd", required=True)
+    fetch_get = fetch_sub.add_parser(
+        "get",
+        help="guarded GET of one URL for an existing source",
+        description="GET one URL and store the bytes, or record a block. Does not open a desktop browser.",
+    )
+    fetch_get.add_argument("url")
+    fetch_get.add_argument("--source", required=True, help="source key that already exists")
+    fetch_get.add_argument("--dry-run", action="store_true")
+    fetch_browser = fetch_sub.add_parser(
+        "browser-download",
+        help="Playwright download of one public URL",
+        description="Headless, then headed under a private Xvfb when configured. Not a desktop browser.",
+    )
+    fetch_browser.add_argument("url")
+    fetch_browser.add_argument("--source", required=True, help="source key that already exists")
+    fetch_browser.add_argument("--dry-run", action="store_true")
+
     return parser
+
+
+def _discover_input(args) -> dict:
+    raw: dict = {}
+    if args.input:
+        from pathlib import Path
+
+        raw = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    if args.seed:
+        if not args.source_key or not args.authority or not args.jurisdiction:
+            raise ValueError("--seed requires --source-key, --authority, and --jurisdiction")
+        raw.setdefault("seeds", [])
+        for url in args.seed:
+            raw["seeds"].append(
+                {
+                    "basis": "inferred",
+                    "role": "other",
+                    "source_key": args.source_key,
+                    "url": url,
+                }
+            )
+    if args.query:
+        raw.setdefault("queries", [])
+        raw["queries"].extend(args.query)
+    if args.authority:
+        raw["authority_name"] = args.authority
+    if args.jurisdiction:
+        raw["jurisdiction_code"] = args.jurisdiction
+    if args.jurisdiction_name:
+        raw["jurisdiction_name"] = args.jurisdiction_name
+    return raw
+
+
+def _agent_handoff(session, settings, args) -> int:
+    from regintel.agents.handoff import export_pending, import_answers
+
+    if args.agent_cmd == "pending":
+        count = export_pending(session, args.out, run_id=args.run)
+        print(json.dumps({"ok": True, "pending": count, "out": args.out}))
+        return 0
+    payload = import_answers(session, settings, args.file)
+    print(json.dumps(payload))
+    return 0 if payload.get("ok") else 1
+
+
+def _source_discover(session, settings, args) -> int:
+    from uuid import UUID
+
+    from regintel.db import first
+    from regintel.workflow.discover import discover_reason, plan_discover, prepare_discover, render_inventory
+
+    if args.source_cmd == "import-saved":
+        return _source_import_saved(session, settings, args)
+    if args.resume:
+        return _source_resume(session, settings, args.resume)
+    if not args.target:
+        print(json.dumps({"ok": False, "reason": "invalid_input", "detail": "pass a target or --resume"}))
+        return 1
+    try:
+        raw = _discover_input(args)
+        if args.dry_run:
+            payload = plan_discover(raw, max_sources=args.max_sources)
+            print(json.dumps(payload, indent=2))
+            return 0
+        payload = prepare_discover(
+            session,
+            args.target,
+            raw,
+            operator=settings.operator,
+            max_sources=args.max_sources,
+        )
+    except ValueError as exc:
+        print(json.dumps({"ok": False, "reason": "invalid_input", "detail": str(exc)}))
+        return 1
+    session.commit()
+    if not settings.live_http:
+        payload = {
+            **payload,
+            "ok": False,
+            "reason": "live_http_disabled",
+            "status": "running",
+            "state": "ACCEPTED",
+        }
+        print(json.dumps(payload, indent=2))
+        return 1
+    from regintel.runtime.worker import Worker
+
+    Worker(settings).run_until_idle(session)
+    run = first(
+        session,
+        "SELECT status, state FROM workflow.workflow_run WHERE run_id = :id",
+        id=UUID(payload["run_id"]),
+    )
+    body = {
+        "ok": run["status"] == "completed",
+        "reason": discover_reason(run["status"], run["state"]),
+        "run_id": payload["run_id"],
+        "status": run["status"],
+        "state": run["state"],
+        "workflow_type": "discover",
+        "inventory": render_inventory(session, UUID(payload["run_id"])),
+    }
+    print(json.dumps(body, indent=2))
+    return 0 if body["ok"] else 1
+
+
+def _source_resume(session, settings, run_id: str) -> int:
+    from uuid import UUID
+
+    from regintel.db import first
+    from regintel.fetch.store import store_for
+    from regintel.workflow.discover import execute_discover
+
+    try:
+        parsed = UUID(run_id)
+    except ValueError:
+        print(json.dumps({"ok": False, "reason": "invalid_run", "run_id": run_id}))
+        return 1
+    row = first(
+        session,
+        """
+        SELECT run_id FROM workflow.workflow_run
+         WHERE run_id = :id AND workflow_type = 'discover'
+        """,
+        id=parsed,
+    )
+    if row is None:
+        print(json.dumps({"ok": False, "reason": "unknown_run", "run_id": run_id}))
+        return 1
+    transport = None
+    browser = None
+    delay = 0
+    from regintel.agents.runtime import runtime_for
+
+    agent = runtime_for(settings)
+    if settings.live_http:
+        from regintel.runtime.worker import Worker
+
+        worker = Worker(settings)
+        transport = worker.transport
+        browser = worker.discover_browser or worker._discover_browser
+        delay = worker.discover_host_delay_s
+        agent = worker.agent
+    result = execute_discover(
+        session,
+        parsed,
+        transport=transport,
+        store=store_for(settings),
+        egress=settings.egress,
+        operator=settings.operator,
+        browser=browser,
+        host_delay_s=delay,
+        finish_stored=True,
+        agent=agent,
+    )
+    print(json.dumps(result, indent=2, default=str))
+    return 0 if result.get("ok") else 1
+
+
+def _source_import_saved(session, settings, args) -> int:
+    from regintel.fetch.store import store_for
+    from regintel.workflow.saved_import import import_saved
+
+    payload = import_saved(
+        session,
+        args.target,
+        file=args.file,
+        source_url=args.source_url,
+        obtained_via=args.obtained_via,
+        store=store_for(settings),
+        egress=settings.egress,
+        operator=settings.operator,
+    )
+    print(json.dumps(payload, indent=2, default=str))
+    return 0 if payload.get("ok") else 1
+
+
+def _fetch_sample(session, settings, args) -> int:
+    if args.dry_run:
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "dry_run": True,
+                    "command": args.fetch_cmd,
+                    "source": args.source,
+                    "url": args.url,
+                }
+            )
+        )
+        return 0
+    if not settings.live_http:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "reason": "live_http_disabled",
+                    "source": args.source,
+                    "url": args.url,
+                }
+            )
+        )
+        return 1
+    from datetime import UTC, datetime
+
+    from regintel.db import first
+    from regintel.fetch.http import FetchResponse, httpx_transport
+    from regintel.fetch.sample import response_from_download, take_sample
+    from regintel.fetch.store import store_for
+
+    row = first(session, "SELECT source_id FROM registry.source WHERE source_key = :key", key=args.source)
+    if row is None:
+        print(json.dumps({"ok": False, "reason": "unknown_source", "source": args.source}))
+        return 1
+    transport = httpx_transport
+    if args.fetch_cmd == "browser-download":
+        from regintel.fetch.browser import download_attempts
+
+        def transport(url: str) -> FetchResponse:
+            status, data, _challenge, _notes = download_attempts(url, settings.browser_mode)
+            return response_from_download(url, int(status), data)
+
+    try:
+        result = take_sample(
+            session,
+            source_id=row["source_id"],
+            source_key=args.source,
+            url=args.url,
+            transport=transport,
+            store=store_for(settings),
+            egress=settings.egress,
+            fetched_at=datetime.now(UTC).replace(microsecond=0),
+            browser=None,
+            rung="browser" if args.fetch_cmd == "browser-download" else "http",
+        )
+    except Exception as exc:
+        print(json.dumps({"ok": False, "reason": "browser_unavailable", "detail": type(exc).__name__}))
+        return 1
+    session.commit()
+    payload = {
+        "ok": result.outcome == "ok",
+        "reason": result.reason,
+        "outcome": result.outcome,
+        "http_status": result.http_status,
+        "sha256": result.sha256,
+        "media_type": result.media_type,
+        "url": result.url,
+    }
+    print(json.dumps(payload, indent=2))
+    return 0 if payload["ok"] else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -731,6 +1095,12 @@ def main(argv: list[str] | None = None) -> int:
             payload = {"ok": result.status == "completed", "status": result.status, "detail": result.detail}
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload["ok"] else 1
+        if args.cmd == "agent":
+            return _agent_handoff(session, settings, args)
+        if args.cmd == "source":
+            return _source_discover(session, settings, args)
+        if args.cmd == "fetch":
+            return _fetch_sample(session, settings, args)
         from regintel.search.fts import search_chunks
 
         question = args.question if args.cmd == "qa" else args.query

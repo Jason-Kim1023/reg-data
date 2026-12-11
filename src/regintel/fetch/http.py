@@ -19,6 +19,8 @@ class FetchResponse:
     headers: dict
     body: bytes
     url: str
+    rung: str | None = None
+    ladder: tuple = ()
 
 
 Transport = Callable[[str], FetchResponse]
@@ -30,21 +32,43 @@ class HttpStats:
     retries: int = 0
 
 
+_CAPTCHA_HTML = (
+    "just a moment",
+    "challenges.cloudflare.com",
+    "cf-challenge",
+    "recaptcha",
+    "hcaptcha",
+    "g-recaptcha",
+    "awswaf",
+    "aws-waf",
+    "token.awswaf.com",
+)
+
+
+def header_values(headers: dict | None) -> dict[str, str]:
+    return {str(key).lower(): str(value).lower() for key, value in (headers or {}).items()}
+
+
+def challenge_signal(headers: dict | None, body: bytes) -> bool:
+    """WAF action headers, or captcha HTML, on any status."""
+    sample = body[:8000].decode("utf-8", "replace").lower()
+    lowered = header_values(headers)
+    action = lowered.get("x-amzn-waf-action", "")
+    if "captcha" in action or "challenge" in action:
+        return True
+    mitigated = lowered.get("cf-mitigated", "")
+    if "challenge" in mitigated or "captcha" in mitigated:
+        return True
+    return any(marker in sample for marker in _CAPTCHA_HTML)
+
+
 def access_block(status: int, headers: dict | None, body: bytes) -> str | None:
     """Return captcha or http_block when the ladder must stop.
 
-    A Cloudflare challenge page is captcha: the same stop as a CAPTCHA.
+    A Cloudflare or AWS WAF challenge page is captcha: the same stop as a CAPTCHA.
     A bare 401 or 403 is http_block. A normal file returns None.
     """
-    sample = body[:8000].decode("utf-8", "replace").lower()
-    lowered = {str(key).lower(): str(value).lower() for key, value in (headers or {}).items()}
-    challenge = (
-        "challenge" in lowered.get("cf-mitigated", "")
-        or "just a moment" in sample
-        or "challenges.cloudflare.com" in sample
-        or "cf-challenge" in sample
-    )
-    if challenge:
+    if challenge_signal(headers, body):
         return "captcha"
     if status in {401, 403} or status >= 400:
         return "http_block"
@@ -60,11 +84,11 @@ def payload_byte_count(body: bytes, headers: dict | None = None) -> int:
     return len(body)
 
 
-def httpx_transport(url: str) -> FetchResponse:
+def httpx_transport(url: str, headers: dict | None = None) -> FetchResponse:
     import httpx
 
     with httpx.Client(timeout=60.0, follow_redirects=True) as client:
-        response = client.get(url)
+        response = client.get(url, headers=headers)
     return FetchResponse(
         status=response.status_code,
         headers={k.lower(): v for k, v in response.headers.items()},

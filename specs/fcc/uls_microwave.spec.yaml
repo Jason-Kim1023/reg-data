@@ -160,8 +160,8 @@ records:
   - name: AN
     member: AN.dat
     field_count: 38
-    grain: "one antenna at a site"
-    key: [usi, location_number, antenna_number]
+    grain: "one antenna on a path"
+    key: [usi, location_number, antenna_number, path_number]
     fields:
       - {name: usi, pos: 2, type: integer, nullable: false, basis: observed}
       - {name: antenna_number, pos: 7, type: integer, basis: observed}
