@@ -170,6 +170,7 @@ class Worker:
         self.document_get = document_get or httpx_transport
         self.browser = browser or self._playwright
         self.discover_browser = None
+        self.discover_host_delay_s = 2.0
         self.ocr = ocr_pdf if ocr is None else ocr
         self.notify = notify
         self.agent = agent or runtime_for(self.settings)
@@ -188,9 +189,17 @@ class Worker:
         from regintel.fetch.http import FetchResponse
         from regintel.fetch.sample import media_type_of
 
-        status, body, _notes = page_attempts(url)
+        status, body, notes = page_attempts(url)
         media = media_type_of({}, body)
-        return FetchResponse(status=int(status), headers={"content-type": media}, body=body, url=url)
+        rung = str(notes[-1]["mode"]) if notes else None
+        return FetchResponse(
+            status=int(status),
+            headers={"content-type": media},
+            body=body,
+            url=url,
+            rung=rung,
+            ladder=tuple(notes),
+        )
 
     def _close_dead_discover(self, session: Session, job: dict, error: str) -> None:
         """A discover job that will not be retried closes the run and records a gap."""
@@ -326,6 +335,7 @@ class Worker:
             egress=self.settings.egress,
             operator=self.settings.operator,
             browser=self.discover_browser or self._discover_browser,
+            host_delay_s=self.discover_host_delay_s,
         )
         return Outcome(kind="ok", detail=detail)
 

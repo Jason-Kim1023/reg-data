@@ -9,6 +9,8 @@ The same rung is not tried again from the same egress. A later rung still runs.
 
 from __future__ import annotations
 
+import inspect
+import os
 import socket
 import ssl
 from dataclasses import dataclass
@@ -63,6 +65,7 @@ _OUTCOME = {
     "egress_denied": "error",
     "browser_unavailable": "error",
     "http_status": "error",
+    "host_challenged": "error",
 }
 
 
@@ -144,7 +147,7 @@ def policy_for(source_key: str, url: str) -> FetchPolicy:
         robots="unknown",
         override_approved=False,
         max_requests_per_min=30,
-        min_delay_ms=0,
+        min_delay_ms=2000,
     )
 
 
@@ -225,6 +228,107 @@ def _network_types() -> tuple[type[BaseException], ...]:
     return kinds + (httpx.TransportError,)
 
 
+def api_key_headers(key_env: str | None) -> dict[str, str]:
+    """Read the named variable at fetch time. The value is not returned in logs.
+
+    api.data.gov accepts `api_key` in the query or `X-Api-Key`. The header is
+    preferred so the secret never lands in a stored URL.
+    """
+    if not key_env:
+        return {}
+    value = os.environ.get(key_env) or ""
+    if not value:
+        return {}
+    return {"X-Api-Key": value}
+
+
+def _secrets(headers: dict[str, str]) -> tuple[str, ...]:
+    return tuple(value for value in headers.values() if value)
+
+
+def redact_text(text: str, headers: dict[str, str]) -> str:
+    for secret in _secrets(headers):
+        if secret in text:
+            text = text.replace(secret, "REDACTED")
+    return text
+
+
+def redact_bytes(body: bytes, headers: dict[str, str]) -> bytes:
+    for secret in _secrets(headers):
+        raw = secret.encode("utf-8")
+        if raw and raw in body:
+            body = body.replace(raw, b"REDACTED")
+    return body
+
+
+def _accepts_headers(fn) -> bool:
+    try:
+        signature = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    for name, param in signature.parameters.items():
+        if name == "headers":
+            return True
+        if param.kind is inspect.Parameter.VAR_KEYWORD:
+            return True
+    return False
+
+
+def _bind_key(fn, headers: dict[str, str]):
+    """Call `fn` with the key header and strip the secret from anything it returns."""
+    if not headers or fn is None or not _accepts_headers(fn):
+        return fn
+
+    def bound(url: str):
+        value = fn(url, headers=headers)
+        if not isinstance(value, FetchResponse):
+            return value
+        return FetchResponse(
+            status=value.status,
+            headers={key: redact_text(str(item), headers) for key, item in value.headers.items()},
+            body=redact_bytes(value.body, headers),
+            url=redact_text(value.url, headers),
+            rung=value.rung,
+            ladder=value.ladder,
+        )
+
+    return bound
+
+
+def _rung_of(response) -> str | None:
+    rung = getattr(response, "rung", None)
+    return str(rung) if rung else None
+
+
+def _with_rung(note: str, response) -> str:
+    rung = _rung_of(response)
+    if not rung:
+        return note
+    return f"{note}; rung={rung}" if note else f"rung={rung}"
+
+
+def _record_prior_rungs(session, response, *, source_id, url: str, egress: str) -> None:
+    """Headless and headed are separate observations. The last rung is recorded by the caller."""
+    ladder = list(getattr(response, "ladder", None) or ())
+    if len(ladder) < 2:
+        return
+    for step in ladder[:-1]:
+        finding = str(step.get("finding") or "http_denied")
+        outcome = _OUTCOME.get(finding, "error")
+        rung = str(step.get("mode") or "browser")
+        status = step.get("status")
+        _record(
+            session,
+            source_id=source_id,
+            url=url,
+            egress=egress,
+            outcome=outcome,
+            status=int(status) if status is not None else None,
+            mode="browser",
+            note=f"finding={finding}; rung={rung}",
+        )
+
+
 def _record(
     session: Session,
     *,
@@ -272,14 +376,17 @@ def _store(
     store: ObjectStore,
     egress: str,
     fetched_at,
+    headers: dict[str, str] | None = None,
+    note: str | None = None,
 ) -> SampleResult:
+    clean_url = redact_text(url, headers or {})
     media = media_type_of(response.headers, response.body)
     digest, uri = store.put(response.body, media)
     ensure_raw_object(session, digest, uri, len(response.body), media)
     log_fetch(
         session,
         source_id=source_id,
-        url=url,
+        url=clean_url,
         method="GET",
         fetch_mode=fetch_mode,
         fetched_at=fetched_at,
@@ -292,15 +399,16 @@ def _store(
     _record(
         session,
         source_id=source_id,
-        url=url,
+        url=clean_url,
         egress=egress,
         outcome="ok",
         status=response.status,
         mode=fetch_mode,
         sha=digest,
+        note=note,
     )
     return SampleResult(
-        url=url,
+        url=clean_url,
         outcome="ok",
         http_status=response.status,
         sha256=digest,
@@ -320,6 +428,8 @@ def _finish(
     mode: str,
     key_env: str | None,
     detail: str | None = None,
+    rung: str | None = None,
+    headers: dict[str, str] | None = None,
 ) -> SampleResult:
     outcome = _OUTCOME.get(finding, "error")
     note = f"finding={finding}"
@@ -327,11 +437,14 @@ def _finish(
         note = f"{note}; key_env={key_env}"
     if detail:
         note = f"{note}; error={detail}"
+    if rung:
+        note = f"{note}; rung={rung}"
+    clean_url = redact_text(url, headers or {})
     desktop = finding in DESKTOP and mode == "browser"
     _record(
         session,
         source_id=source_id,
-        url=url,
+        url=clean_url,
         egress=egress,
         outcome=outcome,
         status=status,
@@ -339,7 +452,7 @@ def _finish(
         note=note,
     )
     return SampleResult(
-        url=url,
+        url=clean_url,
         outcome=outcome,
         http_status=status,
         reason="needs_desktop_browser" if desktop else finding,
@@ -410,6 +523,9 @@ def take_sample(
     not skip it. Network errors are stored and returned; they do not raise.
     """
     policy = policy_for(source_key, url)
+    key_headers = api_key_headers(key_env)
+    transport = _bind_key(transport, key_headers)
+    browser = _bind_key(browser, key_headers)
     try:
         check_request(policy, "GET", url)
     except EgressDenied as exc:
@@ -423,6 +539,7 @@ def take_sample(
             mode="http" if rung != "browser" else "browser",
             key_env=key_env,
             detail=exc.rule,
+            headers=key_headers,
         )
 
     if rung == "browser":
@@ -441,6 +558,7 @@ def take_sample(
                 mode="browser",
                 key_env=key_env,
                 detail=type(exc).__name__,
+                headers=key_headers,
             )
         if response is None:
             return _finish(
@@ -453,6 +571,9 @@ def take_sample(
                 mode="browser",
                 key_env=key_env,
             )
+        _record_prior_rungs(
+            session, response, source_id=source_id, url=redact_text(url, key_headers), egress=egress
+        )
         finding = classify_response(response.status, response.headers, response.body)
         if finding == "ok":
             return _store(
@@ -464,6 +585,8 @@ def take_sample(
                 store=store,
                 egress=egress,
                 fetched_at=fetched_at,
+                headers=key_headers,
+                note=_with_rung("", response) or None,
             )
         return _finish(
             session,
@@ -474,6 +597,8 @@ def take_sample(
             status=response.status,
             mode="browser",
             key_env=key_env,
+            rung=_rung_of(response),
+            headers=key_headers,
         )
 
     http_prior = prior_block(session, source_id, url, egress, "http")
@@ -492,6 +617,7 @@ def take_sample(
                 mode="http",
                 key_env=key_env,
                 detail=type(exc).__name__,
+                headers=key_headers,
             )
         if response is None:
             raise RuntimeError("transport returned no response")
@@ -506,6 +632,7 @@ def take_sample(
                 store=store,
                 egress=egress,
                 fetched_at=fetched_at,
+                headers=key_headers,
             )
         _finish(
             session,
@@ -516,6 +643,7 @@ def take_sample(
             status=response.status,
             mode="http",
             key_env=key_env,
+            headers=key_headers,
         )
         http_finding = finding
         http_status = response.status
@@ -545,6 +673,7 @@ def take_sample(
                 mode="browser",
                 key_env=key_env,
                 detail=type(exc).__name__,
+                headers=key_headers,
             )
         if exc is not None:
             return _finish(
@@ -557,6 +686,7 @@ def take_sample(
                 mode="browser",
                 key_env=key_env,
                 detail=type(exc).__name__,
+                headers=key_headers,
             )
         if rendered is None:
             return _finish(
@@ -569,6 +699,9 @@ def take_sample(
                 mode="browser",
                 key_env=key_env,
             )
+        _record_prior_rungs(
+            session, rendered, source_id=source_id, url=redact_text(url, key_headers), egress=egress
+        )
         finding = classify_response(rendered.status, rendered.headers, rendered.body)
         if finding == "ok":
             return _store(
@@ -580,6 +713,8 @@ def take_sample(
                 store=store,
                 egress=egress,
                 fetched_at=fetched_at,
+                headers=key_headers,
+                note=_with_rung("", rendered) or None,
             )
         return _finish(
             session,
@@ -590,12 +725,28 @@ def take_sample(
             status=rendered.status,
             mode="browser",
             key_env=key_env,
+            rung=_rung_of(rendered),
+            headers=key_headers,
         )
 
     return SampleResult(
-        url=url,
+        url=redact_text(url, key_headers),
         outcome=_OUTCOME.get(http_finding, "error"),
         http_status=http_status,
         reason=http_finding,
         needs_desktop_browser=False,
+    )
+
+
+def record_unfetched(session: Session, *, source_id, url: str, egress: str, finding: str) -> SampleResult:
+    """A coverage gap for a URL this run did not request."""
+    return _finish(
+        session,
+        source_id=source_id,
+        url=url,
+        egress=egress,
+        finding=finding,
+        status=None,
+        mode="http",
+        key_env=None,
     )

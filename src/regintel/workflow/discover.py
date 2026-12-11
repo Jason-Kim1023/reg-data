@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -28,7 +29,7 @@ from regintel.contracts.artifacts import (
 )
 from regintel.db import all_, exec_, first
 from regintel.fetch.guard import host_of
-from regintel.fetch.sample import TEMPLATES, infer_template, take_sample
+from regintel.fetch.sample import TEMPLATES, infer_template, record_unfetched, take_sample
 from regintel.fetch.store import ObjectStore
 from regintel.runtime.ingest_shared import write_coverage
 from regintel.runtime.platform import put_artifact
@@ -48,6 +49,8 @@ JURISDICTION = re.compile(r"^[A-Z0-9-]{2,16}$")
 KEY_ENV = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 ROLES = ("index", "home", "portal", "api_docs", "other", "index_item")
 PRIMARY_ROLES = ("index", "home", "portal", "api_docs")
+HOST_DELAY_S = 2.0
+HOST_CHALLENGE = frozenset({"captcha", "waf_block"})
 ROLE_RANK = {role: index for index, role in enumerate(ROLES)}
 SOURCE_TYPES = ("licensing_db", "filing_system", "docket_system", "registry", "gazette", "other")
 ACCESS_KIND = {
@@ -110,7 +113,7 @@ class DiscoverRequest:
 
 
 def _key_env_name(value: Any) -> str | None:
-    """Environment variable name only. The value is never read or stored."""
+    """Environment variable name only. The value is read at fetch time and is not stored."""
     if value in (None, ""):
         return None
     name = str(value).strip()
@@ -442,6 +445,42 @@ def _primary_urls(seeds: tuple[Seed, ...]) -> set[str]:
     return primary or {seed.url for seed in seeds}
 
 
+def _site(host: str) -> str:
+    host = host.lower().rstrip(".")
+    if host.startswith("www."):
+        return host[4:]
+    return host
+
+
+def _owned_page(url: str, sites: set[str]) -> bool:
+    site = _site(host_of(url))
+    return any(site == own or site.endswith("." + own) for own in sites)
+
+
+def source_sites(seeds: tuple[Seed, ...]) -> set[str]:
+    """Hosts of the primary seeds. Third-party pages are not in this set."""
+    sites = {_site(host_of(seed.url)) for seed in seeds if seed.role in PRIMARY_ROLES}
+    return sites or {_site(host_of(seed.url)) for seed in seeds}
+
+
+def template_medias(fetches: list[dict], seeds: tuple[Seed, ...]) -> list[str]:
+    """Media types of fetched pages on the source's own hosts."""
+    sites = source_sites(seeds)
+    return [
+        str(row.get("media_type") or "")
+        for row in fetches
+        if row.get("url") and _owned_page(str(row["url"]), sites)
+    ]
+
+
+def _result_finding(note: str | None, reason: str | None) -> str:
+    for part in str(note or "").split(";"):
+        part = part.strip()
+        if part.startswith("finding="):
+            return part.split("=", 1)[1].strip() or "unfetched"
+    return reason or "unfetched"
+
+
 def choose_template(medias: list[str], hint: str | None) -> tuple[str | None, str | None]:
     """Prefer a data file over the first HTML page. The guess stays inferred."""
     guesses: list[str] = []
@@ -486,6 +525,7 @@ def _artifact_for(
     recon: list[dict] = []
     gaps: list[dict] = []
     primary = _primary_urls(seeds)
+    fetched_sites = {_site(host_of(str(url))) for url in by_url}
     source_blocked = False
     for seed in seeds:
         if seed in overflow or seed.url in {item.url for item in overflow}:
@@ -554,7 +594,11 @@ def _artifact_for(
             continue
         blocked = _latest_observation(observations, seed.url)
         why = _gap_why(blocked)
-        if why == "needs_desktop_browser" and seed.url in primary:
+        if (
+            why == "needs_desktop_browser"
+            and seed.url in primary
+            and _site(host_of(seed.url)) not in fetched_sites
+        ):
             source_blocked = True
         gaps.append(
             {
@@ -582,7 +626,7 @@ def _artifact_for(
             }
         )
         questions.append("index_fetched_without_items")
-    medias = [row.get("media_type") or "" for row in by_url.values()]
+    medias = template_medias(list(by_url.values()), seeds)
     hint = next((seed.template for seed in seeds if seed.template), None)
     template, disagreed = choose_template(medias, hint)
     if disagreed:
@@ -724,6 +768,8 @@ def execute_discover(
     egress: str,
     operator: str,
     browser=None,
+    host_delay_s: float | None = None,
+    sleep=time.sleep,
 ) -> dict[str, Any]:
     """Fetch seeds that are not past the cap, write artifacts, and finish the run."""
     run_id = UUID(str(run_id))
@@ -758,6 +804,31 @@ def execute_discover(
     )
     cursor = checkpoint_row(session, checkpoint_id)["cursor"] or {}
     done = list(cursor.get("done") or [])
+    challenged = {_site(str(host)) for host in (cursor.get("challenged_hosts") or [])}
+    delay = HOST_DELAY_S if host_delay_s is None else host_delay_s
+    last_hit: dict[str, float] = {}
+
+    def _pace(host: str) -> None:
+        if delay <= 0:
+            return
+        site = _site(host)
+        previous = last_hit.get(site)
+        now = time.monotonic()
+        if previous is not None:
+            wait = delay - (now - previous)
+            if wait > 0:
+                sleep(wait)
+        last_hit[site] = time.monotonic()
+
+    def _save_done() -> None:
+        save_checkpoint(
+            session,
+            checkpoint_id,
+            cursor={"done": done, "challenged_hosts": sorted(challenged)},
+            records_done=len(done),
+            status="running",
+            last_natural_key=done[-1] if done else None,
+        )
     if transport is None:
         return {
             "ok": False,
@@ -769,7 +840,21 @@ def execute_discover(
     for seed in kept:
         if seed.url in done:
             continue
-        take_sample(
+        site = _site(host_of(seed.url))
+        if site in challenged:
+            record_unfetched(
+                session,
+                source_id=sources[seed.source_key],
+                url=seed.url,
+                egress=egress,
+                finding="host_challenged",
+            )
+            done.append(seed.url)
+            _save_done()
+            session.commit()
+            continue
+        _pace(host_of(seed.url))
+        result = take_sample(
             session,
             source_id=sources[seed.source_key],
             source_key=seed.source_key,
@@ -781,15 +866,11 @@ def execute_discover(
             browser=browser,
             key_env=seed.key_env,
         )
+        finding = _result_finding(result.note, result.reason)
+        if result.needs_desktop_browser and finding in HOST_CHALLENGE:
+            challenged.add(site)
         done.append(seed.url)
-        save_checkpoint(
-            session,
-            checkpoint_id,
-            cursor={"done": done},
-            records_done=len(done),
-            status="running",
-            last_natural_key=seed.url,
-        )
+        _save_done()
         session.commit()
     grouped: dict[str, list[Seed]] = {}
     for seed in request.seeds:
@@ -886,7 +967,7 @@ def execute_discover(
         save_checkpoint(
             session,
             checkpoint_id,
-            cursor={"done": done},
+            cursor={"done": done, "challenged_hosts": sorted(challenged)},
             records_done=len(done),
             status="completed",
             last_natural_key=done[-1] if done else None,
@@ -941,13 +1022,15 @@ def render_inventory(session: Session, run_id: UUID) -> str:
             f"Source {source_key} lifecycle {source['lifecycle_state']} artifact {source['artifact_status']}"
         )
         payload = _obj(source["payload"]) if source["payload"] else {}
+        roles = {seed.get("url"): seed.get("role") for seed in payload.get("seeds") or []}
         for claim in payload.get("known_limitations") or []:
             if claim.get("basis") != "observed":
                 continue
             evidence = (claim.get("evidence") or [{}])[0]
             lines.append(
-                "  observed {url} status {status} media {media} sha {sha}".format(
+                "  observed {url} role {role} status {status} media {media} sha {sha}".format(
                     url=evidence.get("url"),
+                    role=roles.get(evidence.get("url")),
                     status=(evidence.get("locator") or {}).get("http_status"),
                     media=(evidence.get("locator") or {}).get("media_type"),
                     sha=evidence.get("object_sha256"),
@@ -958,7 +1041,7 @@ def render_inventory(session: Session, run_id: UUID) -> str:
                 claim.get("basis") == "observed" and seed["url"] in claim.get("statement", "")
                 for claim in payload.get("known_limitations") or []
             ):
-                lines.append(f"  lead {seed['url']} basis {seed['basis']}")
+                lines.append(f"  lead {seed['url']} role {seed.get('role')} basis {seed['basis']}")
         guess = payload.get("template_guess")
         if guess:
             lines.append(f"  template {guess.get('template')} basis {guess.get('basis')}")

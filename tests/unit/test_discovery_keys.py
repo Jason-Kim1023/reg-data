@@ -9,7 +9,7 @@ import yaml
 from regintel.agents.runtime import command_allowed, discovery_prompt
 from regintel.fetch.browser import page_attempts
 from regintel.fetch.sample import classify_response, infer_template, media_type_of, response_from_download
-from regintel.workflow.discover import choose_template, discover_reason, parse_request
+from regintel.workflow.discover import Seed, choose_template, discover_reason, parse_request, template_medias
 
 ROOT = Path(__file__).resolve().parents[2]
 FORBIDDEN = (
@@ -139,7 +139,54 @@ def test_page_attempts_uses_headed_after_a_headless_403(monkeypatch):
     assert status == 200
     assert b"real" in body
     assert [note["mode"] for note in notes] == ["headless", "headed"]
+    assert notes[0]["finding"] == "http_denied"
+    assert notes[1]["finding"] == "ok"
     assert calls == [True, "xvfb", False]
+
+
+def test_template_medias_skip_legislation_and_hansard():
+    seeds = (
+        Seed(
+            "https://example.test/index",
+            "inferred",
+            "index",
+            "index",
+            "example.spectrum",
+            None,
+            "other",
+            "Example",
+            None,
+        ),
+        Seed(
+            "https://www.legislation.gov.uk/ukpga/2020/1.csv",
+            "inferred",
+            "index_item",
+            "act",
+            "example.spectrum",
+            None,
+            "other",
+            "Example",
+            None,
+        ),
+        Seed(
+            "https://hansard.parliament.uk/commons/1.csv",
+            "inferred",
+            "other",
+            "hansard",
+            "example.spectrum",
+            None,
+            "other",
+            "Example",
+            None,
+        ),
+    )
+    fetches = [
+        {"url": "https://example.test/index", "media_type": "text/html"},
+        {"url": "https://www.legislation.gov.uk/ukpga/2020/1.csv", "media_type": "text/csv"},
+        {"url": "https://hansard.parliament.uk/commons/1.csv", "media_type": "text/csv"},
+    ]
+    assert template_medias(fetches, seeds) == ["text/html"]
+    assert choose_template(template_medias(fetches, seeds), None) == ("html_table", None)
 
 
 def test_scope_doc_does_not_name_the_answer_key_hosts():

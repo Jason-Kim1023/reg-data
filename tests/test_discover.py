@@ -77,6 +77,7 @@ def _run(db, tmp_path: Path, raw: dict, transport, *, max_sources: int = 25, bro
         egress="vm",
         operator="test",
         browser=browser,
+        host_delay_s=0,
     )
     return prepared, result
 
@@ -155,6 +156,7 @@ def test_second_discover_adds_no_artifact_version(db, tmp_path: Path):
         store=ObjectStore(f"file://{tmp_path}/objects"),
         egress="vm",
         operator="test",
+        host_delay_s=0,
     )
     versions = (
         db.execute(text("SELECT version FROM artifact.artifact WHERE artifact_type = 'SourceDiscoverySpec'"))
@@ -201,6 +203,7 @@ def test_block_is_recorded_once_and_the_run_waits(db, tmp_path: Path):
         egress="vm",
         operator="test",
         browser=browser,
+        host_delay_s=0,
     )
     blocked = "https://example.test/blocked"
     assert calls == [("http", blocked), ("browser", blocked)]
@@ -333,7 +336,9 @@ def _worker(db, tmp_path: Path, transport):
     settings = settings.__class__(
         **{**settings.__dict__, "worker_retry_s": 0.0, "object_store_url": f"file://{tmp_path}/objects"}
     )
-    return Worker(settings, transport=transport, lease_s=30)
+    worker = Worker(settings, transport=transport, lease_s=30)
+    worker.discover_host_delay_s = 0
+    return worker
 
 
 def test_worker_tries_the_browser_after_a_plain_403(db, tmp_path: Path, monkeypatch):
@@ -599,3 +604,192 @@ def test_retryable_statuses_do_not_ask_for_a_browser(db, tmp_path: Path):
     reasons = _gap_reasons(db)
     assert ("https://example.test/down", "retryable") in reasons
     assert ("https://example.test/slow", "rate_limited") in reasons
+
+
+def test_api_key_is_sent_as_a_header_and_not_stored(db, tmp_path: Path):
+    secret = "unit-test-key-value-not-for-logs"
+    os.environ["FCC_API_DATA_GOV_KEY"] = secret
+    seen: list[dict | None] = []
+
+    def transport(url: str, headers: dict | None = None) -> FetchResponse:
+        seen.append(headers)
+        return FetchResponse(
+            status=200,
+            headers={"content-type": "application/json", "x-echo": secret},
+            body=f'{{"echo":"{secret}"}}'.encode(),
+            url=url + "?api_key=" + secret,
+        )
+
+    raw = _raw([_seed("https://api.example.test/auctions", role="api_docs", key_env="FCC_API_DATA_GOV_KEY")])
+    try:
+        _prepared, result = _run(db, tmp_path, raw, transport)
+    finally:
+        os.environ.pop("FCC_API_DATA_GOV_KEY", None)
+    assert seen == [{"X-Api-Key": secret}]
+    assert result["status"] == "completed"
+    stored = db.execute(text("SELECT url, response_headers::text AS headers FROM raw.fetch")).mappings().one()
+    assert stored["url"] == "https://api.example.test/auctions"
+    assert "api_key=" not in stored["url"]
+    blob = db.execute(text("SELECT storage_uri FROM raw.raw_object")).scalar()
+    body = Path(str(blob).removeprefix("file://")).read_bytes()
+    text_dump = "\n".join(
+        [
+            result["inventory"],
+            stored["headers"],
+            body.decode(),
+            json.dumps(db.execute(text("SELECT payload FROM artifact.artifact")).scalar()),
+            "\n".join(db.execute(text("SELECT url FROM registry.access_observation")).scalars().all()),
+            "\n".join(
+                note or ""
+                for note in db.execute(text("SELECT note FROM registry.access_observation")).scalars().all()
+            ),
+        ]
+    )
+    assert secret not in text_dump
+
+
+def test_a_challenged_host_is_not_requested_again(db, tmp_path: Path):
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        if "example.test" in url:
+            return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Just a moment", url=url)
+        return _ok(url)
+
+    def browser(url: str) -> FetchResponse:
+        calls.append("browser:" + url)
+        return FetchResponse(
+            status=403,
+            headers={},
+            body=b"Just a moment",
+            url=url,
+            rung="headed",
+            ladder=(
+                {"mode": "headless", "status": 403, "finding": "captcha"},
+                {"mode": "headed", "status": 403, "finding": "captcha"},
+            ),
+        )
+
+    raw = _raw(
+        [
+            _seed("https://example.test/first", role="index"),
+            _seed("https://example.test/second", role="index_item"),
+            _seed("https://other.test/page", role="index_item"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
+    assert calls == [
+        "https://example.test/first",
+        "browser:https://example.test/first",
+        "https://other.test/page",
+    ]
+    reasons = _gap_reasons(db)
+    assert ("https://example.test/first", "needs_desktop_browser") in reasons
+    assert ("https://example.test/second", "host_challenged") in reasons
+    notes = db.execute(
+        text("SELECT note FROM registry.access_observation WHERE url = 'https://example.test/first'")
+    ).scalars().all()
+    assert any("rung=headless" in note for note in notes)
+    assert any("rung=headed" in note for note in notes)
+    assert result["status"] == "waiting"
+
+
+def test_requests_to_one_host_are_spaced(db, tmp_path: Path):
+    slept: list[float] = []
+    db.execute(text("SET TIME ZONE 'UTC'"))
+    prepared = prepare_discover(
+        db,
+        "jp.mic",
+        _raw(
+            [
+                _seed("https://example.test/one", role="index"),
+                _seed("https://example.test/two", role="index_item"),
+                _seed("https://other.test/three", role="index_item"),
+            ]
+        ),
+        operator="test",
+    )
+    db.commit()
+    execute_discover(
+        db,
+        prepared["run_id"],
+        transport=lambda url: _ok(url),
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        host_delay_s=2.0,
+        sleep=slept.append,
+    )
+    assert len(slept) == 1
+    assert abs(slept[0] - 2.0) < 0.5
+
+
+def test_headed_success_records_both_browser_rungs(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        return FetchResponse(status=403, headers={}, body=b"Forbidden", url=url)
+
+    def browser(url: str) -> FetchResponse:
+        return FetchResponse(
+            status=200,
+            headers={"content-type": "text/html"},
+            body=b"<html>real</html>",
+            url=url,
+            rung="headed",
+            ladder=(
+                {"mode": "headless", "status": 403, "finding": "http_denied"},
+                {"mode": "headed", "status": 200, "finding": "ok"},
+            ),
+        )
+
+    _prepared, result = _run(
+        db, tmp_path, _raw([_seed("https://www.example.test/home", role="home")]), transport, browser=browser
+    )
+    assert result["status"] == "completed"
+    notes = db.execute(text("SELECT note, outcome FROM registry.access_observation")).mappings().all()
+    assert any(row["outcome"] == "http_block" and "rung=headless" in row["note"] for row in notes)
+    assert any(row["outcome"] == "ok" and "rung=headed" in row["note"] for row in notes)
+    mode = db.execute(text("SELECT fetch_mode FROM raw.fetch")).scalar()
+    assert mode == "browser"
+
+
+def test_fetched_primary_host_is_not_blocked_by_another_seed(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        if url.endswith("/home"):
+            return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Just a moment", url=url)
+        return _ok(url)
+
+    def browser(url: str) -> FetchResponse:
+        return FetchResponse(status=403, headers={}, body=b"Just a moment", url=url, rung="headed")
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index"),
+            _seed("https://example.test/home", role="home"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport, browser=browser)
+    assert result["status"] == "completed"
+    assert result["reason"] is None
+    assert "role index" in result["inventory"]
+    assert "role home" in result["inventory"]
+    lifecycle = db.execute(text("SELECT lifecycle_state FROM registry.source")).scalar()
+    assert lifecycle == "investigating"
+    assert ("https://example.test/home", "needs_desktop_browser") in _gap_reasons(db)
+
+
+def test_template_ignores_third_party_pages(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        if "legislation.gov.uk" in url or "hansard.parliament.uk" in url:
+            return _ok(url, b"name,fee\nA,1\n", "text/csv")
+        return _ok(url, b"<html>index</html>", "text/html")
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index"),
+            _seed("https://www.legislation.gov.uk/ukpga/2020/1.csv", role="index_item"),
+            _seed("https://hansard.parliament.uk/commons/1.csv", role="other"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport)
+    assert "template html_table basis inferred" in result["inventory"]

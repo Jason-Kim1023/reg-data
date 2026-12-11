@@ -19,6 +19,8 @@ class FetchResponse:
     headers: dict
     body: bytes
     url: str
+    rung: str | None = None
+    ladder: tuple = ()
 
 
 Transport = Callable[[str], FetchResponse]
@@ -60,11 +62,11 @@ def payload_byte_count(body: bytes, headers: dict | None = None) -> int:
     return len(body)
 
 
-def httpx_transport(url: str) -> FetchResponse:
+def httpx_transport(url: str, headers: dict | None = None) -> FetchResponse:
     import httpx
 
     with httpx.Client(timeout=60.0, follow_redirects=True) as client:
-        response = client.get(url)
+        response = client.get(url, headers=headers)
     return FetchResponse(
         status=response.status_code,
         headers={k.lower(): v for k, v in response.headers.items()},

@@ -201,8 +201,8 @@ def page_attempts(url: str) -> tuple[int, bytes, list[dict]]:
                 status, body, _subs = playwright_render(url, headless=False)
         else:
             status, body, _subs = playwright_render(url, headless=True)
-        notes.append({"mode": name, "status": int(status)})
         finding = classify_response(int(status), {}, body)
+        notes.append({"mode": name, "status": int(status), "finding": finding})
         if finding == "ok" or finding not in {"captcha", "login_required", "waf_block", "http_denied"}:
             break
     return int(status), body, notes

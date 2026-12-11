@@ -21,7 +21,7 @@ Every index item is a source row or a gap whose reason cites a fetch or an `acce
 
 ## Stop conditions
 
-A CAPTCHA, a login wall, or a 403 with a challenge or WAF signature, after headless Playwright and headed Playwright under Xvfb, is `needs_desktop_browser`. That blocks the source when the URL is a primary page (index, home, portal, or API docs) or the only seed, and the run waits on `gate:access_block`. A blocked secondary URL is a gap on that URL when its primary was fetched. Do not retry the same rung from the same egress. A later rung still runs. 404, 429, 5xx, a missing API key, and a network error are gaps on that URL.
+A CAPTCHA, a login wall, or a 403 with a challenge or WAF signature, after headless Playwright and headed Playwright under Xvfb, is `needs_desktop_browser`. That blocks the source when that URL is on a primary host that this run did not fetch. A fetched primary host keeps the source investigating when another seed is blocked. After that challenge, later URLs on the same host are `host_challenged` gaps and are not requested. Requests to one host are at least two seconds apart. Do not retry the same rung from the same egress. A later rung still runs. The observation records `rung=headless` or `rung=headed`. 404, 429, 5xx, a missing API key, and a network error are gaps on that URL.
 
 ## Lessons
 
