@@ -476,6 +476,62 @@ def test_related_cards_are_not_part_of_the_award_text():
     assert "Sale announced" not in text
     assert "Cardiff award" not in text
     assert "Related content" not in text
+    heavy = _page(
+        f"<p>{_EXEMPT}</p>"
+        "<div><a href=\"/x\">Cardiff spectrum award headline text</a> note</div>"
+        "<ul>"
+        "<li><a href=\"/a\">Spectrum award results for the 2.6 GHz band</a></li>"
+        "<li><a href=\"/b\">Another linked headline about Manchester</a></li>"
+        "</ul>"
+    )
+    kept = isolate_main(heavy, "text/html")
+    assert _EXEMPT in kept
+    assert "Cardiff spectrum award headline" not in kept
+    assert "Another linked headline" not in kept
+    assert "2.6 GHz band" not in kept
+
+
+def test_title_tokens_ignore_the_archive_host_and_close_scores_do_not_attach():
+    archive = (
+        "https://webarchive.nationalarchives.gov.uk/ukgwa/20160702102655/"
+        "http://www.ofcom.org.uk/spectrum/spectrum-awards/800mhz"
+    )
+    leaf = award_tokens(archive)
+    assert "800mhz" in leaf
+    assert "790-862mhz" in leaf
+    assert not leaf & {"ofcom", "webarchive", "nationalarchives", "http", "https", "www", "uk", "gov"}
+    assert "26" not in award_tokens("band 26")
+    assert {"800mhz", "790-862mhz"} <= award_tokens("790-862 MHz")
+    assert {"800mhz", "790-862mhz"} <= award_tokens("800 MHz")
+    assert {"800mhz", "790-862mhz"} <= award_tokens("Digital Dividend Review")
+    assert "800mhz" in award_tokens("DDR")
+    assert "2100mhz" in award_tokens("3G mobile")
+    assert "2100mhz" in award_tokens("Third generation mobile")
+    ambiguous: list[dict] = []
+    page = "https://example.test/shared-band"
+    body = _page("<h1>2.3 GHz</h1><p>The band was awarded.</p>")
+    mapped = map_award_pages(
+        [
+            {"name": "2.3 GHz", "url": "https://example.test/narrow"},
+            {"name": "2.3 and 3.4 GHz", "url": "https://example.test/wide"},
+        ],
+        [{"url": page, "media_type": "text/html"}],
+        {page: body},
+        seeds=[{"url": page, "label": page, "name": "", "role": "index_item"}],
+        ambiguous=ambiguous,
+    )
+    assert all(not row["pages"] for row in mapped)
+    assert ambiguous and page in ambiguous[0]["url"]
+    assert set(ambiguous[0]["candidates"]) == {"2.3 GHz", "2.3 and 3.4 GHz"}
+    url_only = "https://example.test/spectrum/800mhz"
+    statement = _page("<h1>Award statement</h1><p>No band is named in the title.</p>")
+    untouched = map_award_pages(
+        [{"name": "800 MHz", "url": "https://example.test/eight-hundred"}],
+        [{"url": url_only, "media_type": "text/html"}],
+        {url_only: statement},
+        seeds=[{"url": url_only, "label": url_only, "name": "800 MHz", "role": "index_item"}],
+    )
+    assert untouched[0]["pages"] == []
 
 
 def test_a_span_past_the_old_cutoff_is_in_the_question_and_verifies():

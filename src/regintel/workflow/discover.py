@@ -596,13 +596,18 @@ def _attach_award_reasons(
     seed_rows = [
         {"url": seed.url, "label": seed.label, "name": seed.name, "role": seed.role} for seed in seeds
     ]
-    for award in map_award_pages(awards, list(by_url.values()), bodies, seeds=seed_rows):
+    ambiguous: list[dict] = []
+    for award in map_award_pages(
+        awards, list(by_url.values()), bodies, seeds=seed_rows, ambiguous=ambiguous
+    ):
         attached = list(award["pages"])
         pages = [
             page
             for page in attached
             if not same_url(str(page["url"]), index_url) and page.get("url") in bodies
         ]
+        if pages:
+            _ensure_award_recon(recon, award, pages[0])
         if not attached:
             what = award["url"] or award["name"]
             gaps.append(
@@ -695,11 +700,44 @@ def _attach_award_reasons(
                 ),
             )
         )
+    for item in ambiguous:
+        gaps.append(
+            {
+                "host": host_of(str(item["url"])),
+                "http_status": None,
+                "what": item["url"],
+                "why": "ambiguous_award_match",
+                "detail": ", ".join(str(name) for name in item.get("candidates") or []),
+                "candidates": list(item.get("candidates") or []),
+            }
+        )
     for item in recon:
         if item.get("role") == "index" or is_spectrum_awards_index(str(item.get("url") or "")):
             item["why"] = None
             item["evidence_span"] = None
             item["reason_basis"] = None
+
+
+def _ensure_award_recon(recon: list[dict], award: dict, page: dict) -> dict:
+    """One reconciliation row per named award, including a page shared by several rows."""
+    row = _recon_row(recon, str(award["url"]))
+    if row is not None and row.get("role") != "index":
+        if page.get("sha256") and not row.get("raw_object"):
+            row["raw_object"] = page.get("sha256")
+        row["page_url"] = str(page["url"])
+        return row
+    row = {
+        "disposition": "fetched",
+        "role": "index_item",
+        "url": str(award["url"]),
+        "why": None,
+        "evidence_span": None,
+        "raw_object": page.get("sha256"),
+        "page_url": str(page["url"]),
+        "reason_basis": None,
+    }
+    recon.append(row)
+    return row
 
 
 def _artifact_for(

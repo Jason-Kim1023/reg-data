@@ -1435,3 +1435,45 @@ def test_a_shared_page_clears_award_page_missing(db, tmp_path: Path):
     assert result["status"] == "completed"
     assert (cardiff, "award_page_missing") not in _gap_reasons(db)
     assert (manchester, "award_page_missing") not in _gap_reasons(db)
+    names = {item.get("award") for item in _reconciliation(db)}
+    assert "3.6 GHz Cardiff" in names
+    assert "3.6 GHz Manchester" in names
+    rows = {item.get("award"): item for item in _reconciliation(db) if item.get("award")}
+    assert rows["3.6 GHz Cardiff"].get("page_url") == shared
+    assert rows["3.6 GHz Manchester"].get("page_url") == shared
+
+
+def test_a_cloudflare_410_does_not_stop_the_host(db, tmp_path: Path):
+    missing = "https://cdn.example.test/gone"
+    kept = "https://cdn.example.test/kept"
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        if url == missing:
+            return FetchResponse(
+                status=410,
+                headers={"cf-ray": "abc", "server": "cloudflare"},
+                body=b"gone",
+                url=url,
+            )
+        if url == kept:
+            return _ok(url, b"<html><h1>Kept</h1></html>")
+        return FetchResponse(status=404, headers={"cf-ray": "abc"}, body=b"missing", url=url)
+
+    _prepared, result = _run(
+        db,
+        tmp_path,
+        _raw(
+            [
+                _seed(missing, role="index"),
+                _seed(kept, role="index_item"),
+            ]
+        ),
+        transport,
+    )
+    assert result["status"] == "completed"
+    assert calls[:2] == [missing, kept]
+    assert (missing, "not_found") in _gap_reasons(db)
+    assert (kept, "host_challenged") not in _gap_reasons(db)
+    assert (missing, "host_challenged") not in _gap_reasons(db)

@@ -103,7 +103,14 @@ def test_status_classification_and_csv_sniff():
     assert classify_response(202, {"x-amzn-waf-action": "challenge"}, b"ok") == "captcha"
     assert classify_response(202, {"cf-mitigated": "challenge"}, b"") == "captcha"
     assert classify_response(200, {}, b"<html>awswaf token</html>") == "captcha"
-    assert classify_response(405, {"cf-ray": "abc"}, b"") == "waf_block"
+    assert classify_response(405, {"cf-ray": "abc"}, b"") == "http_status"
+    assert classify_response(404, {"cf-ray": "abc", "server": "cloudflare"}, b"missing") == "not_found"
+    assert classify_response(410, {"cf-ray": "abc"}, b"gone") == "not_found"
+    assert classify_response(503, {"server": "cloudflare"}, b"down") == "retryable"
+    assert classify_response(429, {"cf-ray": "abc"}, b"slow") == "waf_block"
+    assert ladder_stops(410, {"cf-ray": "abc"}, b"gone") is False
+    assert ladder_stops(404, {"server": "cloudflare"}, b"missing") is False
+    assert ladder_stops(503, {"cf-ray": "abc"}, b"down") is False
     assert ladder_stops(405, {"x-amzn-waf-action": "captcha"}, b"") is True
     assert ladder_stops(202, {"x-amzn-waf-action": "challenge"}, b"") is True
     assert ladder_stops(403, {}, b"Just a moment") is False

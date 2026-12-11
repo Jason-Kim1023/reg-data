@@ -84,6 +84,32 @@ _TITLE_STOP = frozenset(
         "with",
     }
 )
+_HOST_TOKENS = frozenset(
+    {
+        "gov",
+        "htm",
+        "html",
+        "http",
+        "https",
+        "index",
+        "main",
+        "nationalarchives",
+        "ofcom",
+        "org",
+        "pdf",
+        "uk",
+        "webarchive",
+        "www",
+    }
+)
+# Phrases and band tokens in one group are the same band. The table is the only
+# special case; matching does not branch on a regulator.
+_BAND_GROUPS: tuple[tuple[tuple[str, ...], frozenset[str]], ...] = (
+    (("digital dividend", "ddr"), frozenset({"790-862mhz", "800mhz"})),
+    (("third generation", "3g"), frozenset({"2100mhz"})),
+)
+_MATCH_MARGIN = 0.15
+_TITLE_TAG = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _UNIT_BAND = re.compile(
     r"(\d+(?:\.\d+)?(?:\s*(?:,|and|to|/|-)\s*\d+(?:\.\d+)?)*)\s*(ghz|mhz)\b",
     re.I,
@@ -293,7 +319,11 @@ class _RegionParser(HTMLParser):
         if frame["tag"] in _HEADINGS and _RELATED_HEADING.match(text) and self.stack:
             self.stack[-1]["drop_rest"] = True
             return
-        if _teaser_card(frame, text):
+        if frame["tag"] in {"p", "article"} and text and _link_fraction(frame, text) <= 0.6 and self.stack:
+            self.stack[-1]["saw_prose"] = True
+        if frame["tag"] in {"ul", "ol"} and self.stack and self.stack[-1].get("saw_prose"):
+            return
+        if _teaser_card(frame, text) or _link_heavy(frame, text):
             return
         if self.stack and not self.stack[-1]["skip"]:
             parent = self.stack[-1]
@@ -329,6 +359,20 @@ class _RegionParser(HTMLParser):
         if self.blocks:
             return max(self.blocks, key=lambda item: len(item[0]))
         return "", []
+
+
+def _link_fraction(frame: dict, text: str) -> float:
+    if not text:
+        return 0.0
+    link_len = sum(len(normalise(str(name))) for name, _href in frame.get("links") or [])
+    return link_len / len(text)
+
+
+def _link_heavy(frame: dict, text: str) -> bool:
+    """A block whose words are mostly the link labels, or a link list after the article."""
+    if frame["tag"] not in {"li", "ul", "ol", "div", "section", "aside"}:
+        return False
+    return bool(text) and _link_fraction(frame, text) > 0.6
 
 
 def _teaser_card(frame: dict, text: str) -> bool:
@@ -506,25 +550,42 @@ def _join_slug_decimals(text: str) -> str:
     return _SLUG_DECIMAL.sub(repl, text)
 
 
+def _url_leaf(url: str) -> str:
+    """Last path segment. An archive URL uses the embedded original, not the archive host."""
+    original = archive_original(url)
+    path = urlsplit(original or url).path
+    leaf = path.rstrip("/").rsplit("/", 1)[-1]
+    leaf = re.sub(r"\.(?:html?|pdf)$", "", leaf, flags=re.I)
+    return leaf.replace("-", " ").replace("_", " ")
+
+
+def _apply_band_groups(text: str, tokens: set[str]) -> None:
+    folded = text.casefold()
+    for phrases, band_tokens in _BAND_GROUPS:
+        mentioned = any(re.search(rf"\b{re.escape(phrase)}\b", folded) for phrase in phrases)
+        if mentioned or tokens & band_tokens:
+            tokens.update(band_tokens)
+
+
 def award_tokens(value: str) -> set[str]:
-    """Comparable tokens: lowercase, punctuation and award/auction/spectrum dropped, bands in MHz."""
+    """Tokens from a title, or from a URL's last path segment. Host words are dropped."""
     raw = normalise(value)
     if not raw:
         return set()
+    source = raw
     if raw.lower().startswith(("http://", "https://")):
-        path = urlsplit(raw).path.replace("-", " ").replace("_", " ")
-        raw = _join_slug_decimals(path)
+        source = _join_slug_decimals(_url_leaf(raw))
     else:
-        raw = raw.casefold()
+        source = raw.casefold()
     tokens: set[str] = set()
-    for number in re.findall(r"\d+\.\d+", raw.casefold()):
+    for number in re.findall(r"\d+\.\d+", source.casefold()):
         tokens.add(number)
 
     def take_band(match: re.Match[str]) -> str:
         tokens.update(_band_tokens(match.group(1), match.group(2)))
         return " "
 
-    without_bands = _UNIT_BAND.sub(take_band, raw.casefold())
+    without_bands = _UNIT_BAND.sub(take_band, source.casefold())
 
     def take_bare(match: re.Match[str]) -> str:
         left = int(match.group(1))
@@ -539,10 +600,13 @@ def award_tokens(value: str) -> set[str]:
     without_ranges = _BARE_RANGE.sub(take_bare, without_bands)
     words = re.sub(r"[^a-z0-9]+", " ", without_ranges).split()
     for word in words:
-        if word in _TITLE_STOP or word.isdigit():
+        if word in _TITLE_STOP or word in _HOST_TOKENS:
+            continue
+        if word.isdigit() and len(word) < 3:
             continue
         if len(word) >= 2:
             tokens.add(word)
+    _apply_band_groups(source, tokens)
     return tokens
 
 
@@ -570,11 +634,24 @@ def _pair_score(left: set[str], right: set[str]) -> float:
     if _band_set(left) and _band_set(right):
         if bands < _MATCH_MIN:
             return 0.0
-        return bands + (0.05 * len(shared_words))
+        return bands + (0.2 * len(shared_words))
     words = _overlap(_word_set(left), _word_set(right))
     if words >= _MATCH_MIN:
         return words
     return bands
+
+
+def page_title_text(body: bytes | None) -> str:
+    """The H1, or the document title when the page has no heading."""
+    if not body or not is_html(body, "text/html"):
+        return ""
+    heading = page_heading(body)
+    if heading:
+        return heading
+    match = _TITLE_TAG.search(body.decode("utf-8", "replace"))
+    if not match:
+        return ""
+    return normalise(re.sub(r"\s+", " ", match.group(1)))
 
 
 def page_heading(body: bytes) -> str:
@@ -655,6 +732,7 @@ def map_award_pages(
     fetched: list[dict],
     bodies: dict[str, bytes],
     seeds: list[dict] | None = None,
+    ambiguous: list[dict] | None = None,
 ) -> list[dict]:
     """Each award's fetched pages, plus a seeded page that matches by title or URL."""
     by_key: dict[str, dict] = {}
@@ -681,7 +759,7 @@ def map_award_pages(
                     seen.add(str(child["url"]))
         mapped.append({"name": award["name"], "url": award["url"], "pages": pages})
     if seeds:
-        _attach_seeds(mapped, seeds, by_key, bodies)
+        _attach_seeds(mapped, seeds, by_key, bodies, ambiguous)
     return mapped
 
 
@@ -705,23 +783,35 @@ def matching_fetch(url: str, fetched: list[dict]) -> dict | None:
     return _page_for(url, by_key)
 
 
-def _seed_tokens(seed: dict, body: bytes | None) -> set[str]:
-    tokens: set[str] = set()
-    for value in (seed.get("label"), seed.get("name"), seed.get("url")):
-        tokens |= award_tokens(str(value or ""))
-    if body and is_html(body, "text/html"):
-        tokens |= award_tokens(page_heading(body))
-    return tokens
-
-
 def _index_awards(mapped: list[dict]) -> list[dict]:
     """Seed matching ignores pages that were themselves unmatched seeds."""
     return [award for award in mapped if not award.get("index_unlisted")]
 
 
-def _match_awards(mapped: list[dict], url: str, tokens: set[str]) -> list[dict]:
-    """Index rows only. Equal top scores all receive the page."""
+def _distinctive_tokens(award: dict, others: list[dict]) -> set[str]:
+    tokens = award_tokens(str(award["name"]))
+    words = _word_set(tokens)
+    bands = _band_set(tokens)
+    other_words: set[str] = set()
+    other_bands: set[str] = set()
+    for other in others:
+        if other is award:
+            continue
+        other_tokens = award_tokens(str(other["name"]))
+        other_words |= _word_set(other_tokens)
+        other_bands |= _band_set(other_tokens)
+    return (words - other_words) | (bands - other_bands)
+
+
+def _title_names(title_tokens: set[str], award: dict, contenders: list[dict]) -> bool:
+    distinctive = _distinctive_tokens(award, contenders)
+    return bool(distinctive) and distinctive <= title_tokens
+
+
+def _match_awards(mapped: list[dict], url: str, title: str) -> tuple[list[dict], list[dict]]:
+    """Index rows only. A close score attaches to none unless the title names each row."""
     rows = _index_awards(mapped)
+    title_tokens = award_tokens(title)
     key = url_key(url)
     original = archive_original(url)
     original_key = url_key(original) if original else ""
@@ -731,24 +821,30 @@ def _match_awards(mapped: list[dict], url: str, tokens: set[str]) -> list[dict]:
         if url_key(str(award["url"])) == key or (original_key and url_key(str(award["url"])) == original_key)
     ]
     scored: list[tuple[float, dict]] = []
-    slug = award_tokens(url)
     for award in rows:
-        award_name = award_tokens(str(award["name"]))
-        award_slug = award_tokens(str(award["url"]))
-        score = max(
-            _pair_score(tokens, award_name),
-            _pair_score(slug, award_name),
-            _pair_score(slug, award_slug),
-        )
+        name_tokens = award_tokens(str(award["name"]))
+        shared = title_tokens & name_tokens
+        if not _band_set(shared) and not _word_set(shared):
+            continue
+        score = _pair_score(title_tokens, name_tokens)
         if score >= _MATCH_MIN:
             scored.append((score, award))
-    chosen = list(exact)
-    if scored:
-        best = max(score for score, _award in scored)
-        for score, award in scored:
-            if score == best and all(award is not item for item in chosen):
-                chosen.append(award)
-    return chosen
+    if not scored:
+        return exact, []
+    best = max(score for score, _award in scored)
+    contenders = [award for score, award in scored if best - score < _MATCH_MARGIN]
+    named = [award for award in contenders if _title_names(title_tokens, award, contenders)]
+    if len(named) >= 2:
+        return named, []
+    if len(named) == 1:
+        return named, []
+    if len(contenders) == 1:
+        return contenders, []
+    if exact and all(award in exact for award in contenders):
+        return exact, []
+    if exact and len(exact) == 1 and exact[0] in contenders and len(contenders) > 1:
+        return exact, []
+    return [], contenders
 
 
 def _display_title(seed: dict, body: bytes | None) -> str:
@@ -764,6 +860,7 @@ def _attach_seeds(
     seeds: list[dict],
     by_key: dict[str, dict],
     bodies: dict[str, bytes],
+    ambiguous: list[dict] | None = None,
 ) -> None:
     for seed in seeds:
         url = str(seed.get("url") or "")
@@ -776,7 +873,17 @@ def _attach_seeds(
             body = bodies.get(str(row["url"]))
         elif url in bodies:
             body = bodies.get(url)
-        matches = _match_awards(mapped, url, _seed_tokens(seed, body))
+        title = page_title_text(body)
+        matches, tied = _match_awards(mapped, url, title)
+        if tied:
+            if ambiguous is not None:
+                ambiguous.append(
+                    {
+                        "url": str(row["url"]) if row is not None else url,
+                        "candidates": [str(award["name"]) for award in tied],
+                    }
+                )
+            continue
         if matches:
             for match in matches:
                 if row is not None and str(row["url"]) not in {str(page["url"]) for page in match["pages"]}:

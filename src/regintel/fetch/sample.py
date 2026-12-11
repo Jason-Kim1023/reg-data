@@ -181,14 +181,16 @@ def classify_response(status: int, headers: dict | None, body: bytes) -> str:
     login = "log in" in sample or "sign in" in sample or "login" in sample
     if status == 401 or (status == 403 and login):
         return "login_required"
-    if status == 404:
+    if status in {404, 410}:
         return "not_found"
-    if status == 429:
-        return "rate_limited"
     if status >= 500:
         return "retryable"
-    if status >= 400 and _cf_or_akamai(lowered, sample):
+    if status == 429 and not _cf_or_akamai(lowered, sample):
+        return "rate_limited"
+    if status in {403, 429} and _cf_or_akamai(lowered, sample):
         return "waf_block"
+    if status == 429:
+        return "rate_limited"
     if status == 403:
         return "http_denied"
     if 200 <= status < 300 and body:
