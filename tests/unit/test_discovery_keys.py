@@ -8,7 +8,13 @@ import yaml
 
 from regintel.agents.runtime import command_allowed, discovery_prompt
 from regintel.fetch.browser import page_attempts
-from regintel.fetch.sample import classify_response, infer_template, media_type_of, response_from_download
+from regintel.fetch.sample import (
+    classify_response,
+    infer_template,
+    ladder_stops,
+    media_type_of,
+    response_from_download,
+)
 from regintel.workflow.discover import Seed, choose_template, discover_reason, parse_request, template_medias
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,6 +99,14 @@ def test_status_classification_and_csv_sniff():
     assert classify_response(403, {}, b"Forbidden") == "http_denied"
     assert classify_response(403, {"cf-ray": "abc"}, b"no") == "waf_block"
     assert classify_response(403, {}, b"Just a moment") == "captcha"
+    assert classify_response(405, {"x-amzn-waf-action": "captcha"}, b"") == "captcha"
+    assert classify_response(202, {"x-amzn-waf-action": "challenge"}, b"ok") == "captcha"
+    assert classify_response(202, {"cf-mitigated": "challenge"}, b"") == "captcha"
+    assert classify_response(200, {}, b"<html>awswaf token</html>") == "captcha"
+    assert classify_response(405, {"cf-ray": "abc"}, b"") == "waf_block"
+    assert ladder_stops(405, {"x-amzn-waf-action": "captcha"}, b"") is True
+    assert ladder_stops(202, {"x-amzn-waf-action": "challenge"}, b"") is True
+    assert ladder_stops(403, {}, b"Just a moment") is False
     assert classify_response(401, {}, b"Please log in") == "login_required"
     assert media_type_of({}, b"name,fee\nA,1\n") == "text/csv"
     assert media_type_of({"content-type": "text/html"}, b"name,fee\nA,1\n") == "text/csv"

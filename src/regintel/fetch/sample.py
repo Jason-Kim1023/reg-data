@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from regintel.connectors.document_harvest import observation_egress, observation_note
 from regintel.db import exec_, first
 from regintel.fetch.guard import EgressDenied, FetchPolicy, check_request, host_of
-from regintel.fetch.http import FetchResponse
+from regintel.fetch.http import FetchResponse, challenge_signal, header_values
 from regintel.fetch.store import ObjectStore
 from regintel.ingest.canonical import ensure_raw_object
 from regintel.runtime.ingest_shared import log_fetch
@@ -80,6 +80,7 @@ class SampleResult:
     reason: str | None = None
     note: str | None = None
     needs_desktop_browser: bool = False
+    stops_host: bool = False
 
 
 def infer_template(media_type: str, body: bytes, hinted: str | None) -> tuple[str | None, str | None]:
@@ -151,20 +152,29 @@ def policy_for(source_key: str, url: str) -> FetchPolicy:
     )
 
 
+def _cf_or_akamai(lowered: dict[str, str], sample: str) -> bool:
+    if "cf-ray" in lowered or "cloudflare" in lowered.get("server", ""):
+        return True
+    if any("akamai" in key or "akamai" in value for key, value in lowered.items()):
+        return True
+    return any(marker in sample for marker in _WAF)
+
+
+def ladder_stops(status: int, headers: dict | None, body: bytes) -> bool:
+    """A WAF challenge other than a 403 does not get another rung on that host."""
+    lowered = header_values(headers)
+    action = lowered.get("x-amzn-waf-action", "")
+    if "captcha" in action or "challenge" in action:
+        return True
+    finding = classify_response(status, headers, body)
+    return finding in {"captcha", "waf_block"} and status != 403
+
+
 def classify_response(status: int, headers: dict | None, body: bytes) -> str:
     """Name the finding. A bare 403 is not a desktop-browser block."""
     sample = body[:8000].decode("utf-8", "replace").lower()
-    lowered = {str(key).lower(): str(value).lower() for key, value in (headers or {}).items()}
-    challenge = (
-        "challenge" in lowered.get("cf-mitigated", "")
-        or "just a moment" in sample
-        or "challenges.cloudflare.com" in sample
-        or "cf-challenge" in sample
-        or "recaptcha" in sample
-        or "hcaptcha" in sample
-        or "g-recaptcha" in sample
-    )
-    if challenge:
+    lowered = header_values(headers)
+    if challenge_signal(headers, body):
         return "captcha"
     if status in {401, 403} and any(marker in sample for marker in _API_KEY):
         return "needs_api_key"
@@ -177,12 +187,7 @@ def classify_response(status: int, headers: dict | None, body: bytes) -> str:
         return "rate_limited"
     if status >= 500:
         return "retryable"
-    waf = status == 403 and (
-        any(marker in sample for marker in _WAF)
-        or "cloudflare" in lowered.get("server", "")
-        or "cf-ray" in lowered
-    )
-    if waf:
+    if status >= 400 and _cf_or_akamai(lowered, sample):
         return "waf_block"
     if status == 403:
         return "http_denied"
@@ -433,6 +438,7 @@ def _finish(
     detail: str | None = None,
     rung: str | None = None,
     headers: dict[str, str] | None = None,
+    stops_host: bool = False,
 ) -> SampleResult:
     outcome = _OUTCOME.get(finding, "error")
     note = f"finding={finding}"
@@ -461,6 +467,7 @@ def _finish(
         reason="needs_desktop_browser" if desktop else finding,
         note=note,
         needs_desktop_browser=desktop,
+        stops_host=stops_host,
     )
 
 
@@ -637,7 +644,8 @@ def take_sample(
                 fetched_at=fetched_at,
                 headers=key_headers,
             )
-        _finish(
+        stopped = ladder_stops(response.status, response.headers, response.body)
+        recorded = _finish(
             session,
             source_id=source_id,
             url=url,
@@ -647,7 +655,10 @@ def take_sample(
             mode="http",
             key_env=key_env,
             headers=key_headers,
+            stops_host=stopped,
         )
+        if stopped:
+            return recorded
         http_finding = finding
         http_status = response.status
     else:

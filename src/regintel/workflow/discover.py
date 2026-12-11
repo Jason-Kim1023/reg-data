@@ -44,6 +44,7 @@ from regintel.workflow.engine import (
     set_run,
 )
 from regintel.workflow.reasons import (
+    archive_fetch_order,
     awards_from_index,
     drop_sentences,
     is_html,
@@ -54,6 +55,7 @@ from regintel.workflow.reasons import (
     reason_for_award,
     repeated_sentences,
     same_url,
+    url_key,
     verify_span,
 )
 
@@ -595,12 +597,13 @@ def _attach_award_reasons(
         {"url": seed.url, "label": seed.label, "name": seed.name, "role": seed.role} for seed in seeds
     ]
     for award in map_award_pages(awards, list(by_url.values()), bodies, seeds=seed_rows):
+        attached = list(award["pages"])
         pages = [
             page
-            for page in award["pages"]
+            for page in attached
             if not same_url(str(page["url"]), index_url) and page.get("url") in bodies
         ]
-        if not pages:
+        if not attached:
             what = award["url"] or award["name"]
             gaps.append(
                 {
@@ -610,6 +613,8 @@ def _attach_award_reasons(
                     "why": "award_page_missing",
                 }
             )
+            continue
+        if not pages:
             continue
         chunks: list[str] = []
         prepared: list[tuple[dict, str]] = []
@@ -748,30 +753,47 @@ def _artifact_for(
             )
             continue
         fetched = by_url.get(seed.url)
+        if not (fetched and fetched.get("sha256")):
+            fetched = next(
+                (
+                    row
+                    for row in by_url.values()
+                    if row.get("sha256") and same_url(str(row["url"]), seed.url)
+                ),
+                None,
+            )
         archive = None if fetched and fetched.get("sha256") else matching_fetch(seed.url, list(by_url.values()))
         if archive and archive.get("sha256") and not same_url(str(archive["url"]), seed.url):
             when = _as_utc(archive["fetched_at"])
-            evidence = (
-                EvidenceRef(
-                    kind="raw_object",
-                    object_sha256=str(archive["sha256"]),
-                    locator={
-                        "http_status": int(archive["http_status"]),
-                        "media_type": archive.get("media_type"),
-                        "url": seed.url,
-                        "archive_url": str(archive["url"]),
-                        "obtained_via": "archive_copy",
-                    },
-                    url=seed.url,
-                    retrieved_at=when,
-                ),
-            )
+            archive_url = str(archive["url"])
+            fetched_statement = f"Fetched {archive_url}"
+            if not any(claim.statement == fetched_statement for claim in claims):
+                claims.append(
+                    Claim(
+                        statement=fetched_statement,
+                        basis=Basis.observed,
+                        confidence=1.0,
+                        evidence=(
+                            EvidenceRef(
+                                kind="raw_object",
+                                object_sha256=str(archive["sha256"]),
+                                locator={
+                                    "http_status": int(archive["http_status"]),
+                                    "media_type": archive.get("media_type"),
+                                    "url": archive_url,
+                                    "obtained_via": "archive_copy",
+                                },
+                                url=archive_url,
+                                retrieved_at=when,
+                            ),
+                        ),
+                    )
+                )
             claims.append(
                 Claim(
-                    statement=f"Obtained {seed.url} via archive copy",
-                    basis=Basis.observed,
-                    confidence=0.9,
-                    evidence=evidence,
+                    statement=f"archive copy of {seed.url}",
+                    basis=Basis.inferred,
+                    confidence=0.6,
                 )
             )
             recon.append(
@@ -1188,49 +1210,69 @@ def execute_discover(
         for source_id in sources.values()
         for row in _load_fetches(session, source_id)
     }
-    for seed in kept:
-        site = _site(host_of(seed.url))
-        if seed.url in stored_urls:
-            if seed.url not in done:
-                done.append(seed.url)
+
+    def _stored(url: str) -> bool:
+        key = url_key(url)
+        return any(url_key(item) == key for item in stored_urls)
+
+    def _stop_host(result, site: str) -> None:
+        finding = _result_finding(result.note, result.reason)
+        if finding in HOST_CHALLENGE and (result.needs_desktop_browser or result.stops_host):
+            challenged.add(site)
+
+    def _fetch_target(url: str, source_key: str, key_env: str | None) -> None:
+        site = _site(host_of(url))
+        if _stored(url):
+            if url not in done:
+                done.append(url)
                 _save_done()
                 session.commit()
-            continue
-        if seed.url in done:
-            continue
+            return
+        if url in done:
+            return
         if site in challenged:
             record_unfetched(
                 session,
-                source_id=sources[seed.source_key],
-                url=seed.url,
+                source_id=sources[source_key],
+                url=url,
                 egress=egress,
                 finding="host_challenged",
             )
-            done.append(seed.url)
+            done.append(url)
             _save_done()
             session.commit()
-            continue
+            return
         if transport is None:
-            continue
-        _pace(host_of(seed.url))
-        result = take_sample(
-            session,
-            source_id=sources[seed.source_key],
-            source_key=seed.source_key,
-            url=seed.url,
-            transport=transport,
-            store=store,
-            egress=egress,
-            fetched_at=datetime.now(UTC).replace(microsecond=0),
-            browser=browser,
-            key_env=seed.key_env,
-        )
-        finding = _result_finding(result.note, result.reason)
-        if result.needs_desktop_browser and finding in HOST_CHALLENGE:
-            challenged.add(site)
-        done.append(seed.url)
+            return
+        for candidate in archive_fetch_order(url):
+            candidate_site = _site(host_of(candidate))
+            if candidate_site in challenged:
+                break
+            _pace(host_of(candidate))
+            result = take_sample(
+                session,
+                source_id=sources[source_key],
+                source_key=source_key,
+                url=candidate,
+                transport=transport,
+                store=store,
+                egress=egress,
+                fetched_at=datetime.now(UTC).replace(microsecond=0),
+                browser=browser,
+                key_env=key_env,
+            )
+            _stop_host(result, candidate_site)
+            if result.sha256:
+                stored_urls.add(result.url or candidate)
+                break
+            if candidate_site in challenged:
+                break
+        done.append(url)
         _save_done()
         session.commit()
+
+    for seed in kept:
+        _fetch_target(seed.url, seed.source_key, seed.key_env)
     stored_urls = {
         row["url"]
         for source_id in sources.values()
@@ -1239,47 +1281,10 @@ def execute_discover(
     for seed in kept:
         if seed.role != "index" or not is_spectrum_awards_index(seed.url):
             continue
-        if seed.url not in stored_urls:
+        if not _stored(seed.url):
             continue
         for url in _award_links(session, sources[seed.source_key], seed.url):
-            if url in stored_urls or url in done:
-                continue
-            site = _site(host_of(url))
-            if site in challenged:
-                record_unfetched(
-                    session,
-                    source_id=sources[seed.source_key],
-                    url=url,
-                    egress=egress,
-                    finding="host_challenged",
-                )
-                done.append(url)
-                _save_done()
-                session.commit()
-                continue
-            if transport is None:
-                continue
-            _pace(host_of(url))
-            result = take_sample(
-                session,
-                source_id=sources[seed.source_key],
-                source_key=seed.source_key,
-                url=url,
-                transport=transport,
-                store=store,
-                egress=egress,
-                fetched_at=datetime.now(UTC).replace(microsecond=0),
-                browser=browser,
-                key_env=seed.key_env,
-            )
-            finding = _result_finding(result.note, result.reason)
-            if result.needs_desktop_browser and finding in HOST_CHALLENGE:
-                challenged.add(site)
-            if result.sha256:
-                stored_urls.add(url)
-            done.append(url)
-            _save_done()
-            session.commit()
+            _fetch_target(url, seed.source_key, seed.key_env)
     grouped: dict[str, list[Seed]] = {}
     for seed in request.seeds:
         grouped.setdefault(seed.source_key, []).append(seed)

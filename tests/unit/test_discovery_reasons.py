@@ -390,7 +390,11 @@ def test_status_words_are_not_the_award_name():
 
 def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
     assert "2600mhz" in award_tokens("2.6 GHz award")
-    assert award_tokens("2.6 GHz") == award_tokens("2600 MHz")
+    assert "2600mhz" in award_tokens("2.6 GHz")
+    assert "2600mhz" in award_tokens("2600 MHz")
+    assert "2.3" in award_tokens("2.3 GHz")
+    assert "statement" not in award_tokens("Award statement")
+    assert "mhz" not in award_tokens("800 MHz")
     wide = award_tokens("10-40 GHz")
     listed = award_tokens("10, 28, 32 and 40 GHz")
     assert {"10000mhz", "40000mhz"} <= wide & listed
@@ -410,18 +414,68 @@ def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
     assert len(mapped) == 1
     assert [row["url"] for row in mapped[0]["pages"]] == [seed_url]
     assert "index_unlisted" not in mapped[0]
-    tied_seed = "https://example.test/tied"
-    tied = map_award_pages(
+    shared = "https://example.test/shared"
+    shared_body = _page("<h1>3.6 GHz Cardiff and Manchester</h1><p>Both cities were awarded.</p>")
+    both = map_award_pages(
         [
-            {"name": "2.6 GHz", "url": "https://example.test/a"},
-            {"name": "2600 MHz", "url": "https://example.test/b"},
+            {"name": "3.6 GHz Cardiff", "url": "https://example.test/cardiff"},
+            {"name": "3.6 GHz Manchester", "url": "https://example.test/manchester"},
         ],
-        [{"url": tied_seed, "media_type": "text/html"}],
-        {tied_seed: body},
-        seeds=[{"url": tied_seed, "label": tied_seed, "name": "2.6 GHz award", "role": "index_item"}],
+        [{"url": shared, "media_type": "text/html"}],
+        {shared: shared_body},
+        seeds=[{"url": shared, "label": "3.6 GHz Cardiff and Manchester", "name": "", "role": "index_item"}],
     )
-    assert len(tied) == 3
-    assert tied[2]["index_unlisted"] is True
+    assert len(both) == 2
+    assert all(shared in [page["url"] for page in row["pages"]] for row in both)
+    assert all(not row.get("index_unlisted") for row in both)
+    fwa_only = "https://example.test/fwa"
+    fwa_body = _page("<h1>3.6 GHz FWA</h1><p>Fixed wireless.</p>")
+    chosen = map_award_pages(
+        [
+            {"name": "3.6 GHz", "url": "https://example.test/plain"},
+            {"name": "3.6 GHz FWA", "url": "https://example.test/wireless"},
+        ],
+        [{"url": fwa_only, "media_type": "text/html"}],
+        {fwa_only: fwa_body},
+        seeds=[{"url": fwa_only, "label": "3.6 GHz FWA", "name": "", "role": "index_item"}],
+    )
+    assert [page["url"] for page in chosen[0]["pages"]] == []
+    assert [page["url"] for page in chosen[1]["pages"]] == [fwa_only]
+    first = "https://example.test/pseudo-a"
+    second = "https://example.test/pseudo-b"
+    pseudo_body = _page("<h1>26 GHz Manchester</h1><p>One city.</p>")
+    unlisted = map_award_pages(
+        [{"name": "10 GHz", "url": "https://example.test/ten"}],
+        [
+            {"url": first, "media_type": "text/html"},
+            {"url": second, "media_type": "text/html"},
+        ],
+        {first: pseudo_body, second: pseudo_body},
+        seeds=[
+            {"url": first, "label": "26 GHz Manchester", "name": "", "role": "index_item"},
+            {"url": second, "label": "26 GHz Manchester", "name": "", "role": "index_item"},
+        ],
+    )
+    extras = [row for row in unlisted if row.get("index_unlisted")]
+    assert len(extras) == 2
+    assert all(len(row["pages"]) == 1 for row in extras)
+
+
+def test_related_cards_are_not_part_of_the_award_text():
+    page = _page(
+        "<h1>800 MHz and 2.6 GHz</h1>"
+        f"<p>{_EXEMPT}</p>"
+        "<h2>Related content</h2>"
+        "<ul><li><a href=\"/other\">2.6 GHz award</a></li></ul>"
+        "<div class=\"teaser\"><h3>More news</h3><a href=\"/n\">Sale announced</a></div>"
+        "<div><a href=\"/card\">Cardiff award</a></div>"
+    )
+    text = isolate_main(page, "text/html")
+    assert _EXEMPT in text
+    assert "2.6 GHz award" not in text
+    assert "Sale announced" not in text
+    assert "Cardiff award" not in text
+    assert "Related content" not in text
 
 
 def test_a_span_past_the_old_cutoff_is_in_the_question_and_verifies():

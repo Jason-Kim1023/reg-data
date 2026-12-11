@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 _SPACE = re.compile(r"\s+")
 _HEURISTICS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -39,6 +39,15 @@ _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 _ROW_TAGS = frozenset({"tr", "li", "article"})
 _COOKIE = re.compile(r"cookie|consent|onetrust|cookiebot", re.I)
 _SITEWIDE = re.compile(r"site[-_ ]?wide|global[-_ ]?(?:footer|banner|nav)|skip[-_ ]?link|breadcrumb", re.I)
+_RELATED_ATTR = re.compile(
+    r"related[-_ ]?content|more[-_ ]?news|related[-_ ]?(?:articles?|news|links)|see[-_ ]also|teaser",
+    re.I,
+)
+_RELATED_HEADING = re.compile(
+    r"^(related content|related articles|related news|related links|more news|see also|"
+    r"you (?:may|might) also like)$",
+    re.I,
+)
 _GENERIC_LINK = re.compile(
     r"^(read more|find out more|more information|more|home|contact|contact us|search|privacy|"
     r"privacy policy|cookies?|skip to content|next|previous|back|download|pdf|completed|"
@@ -59,9 +68,19 @@ _TITLE_STOP = frozenset(
         "in",
         "of",
         "on",
+        "band",
+        "consultation",
+        "decision",
+        "ghz",
+        "information",
+        "mhz",
+        "notice",
+        "results",
         "spectrum",
+        "statement",
         "the",
         "to",
+        "update",
         "with",
     }
 )
@@ -209,8 +228,9 @@ class _RegionParser(HTMLParser):
         parent = self.stack[-1] if self.stack else None
         parent_skip = bool(parent and parent["skip"])
         parent_main = bool(parent and parent.get("in_main"))
-        skip = parent_skip or tag in _DROP_TAGS or role in _ROLE_DROP
-        if not skip and (_COOKIE.search(blob) or _SITEWIDE.search(blob)):
+        skip = parent_skip or bool(parent and parent.get("drop_rest")) or tag in _DROP_TAGS or role in _ROLE_DROP
+        label = " ".join(attr.get(key, "") for key in ("class", "id", "aria-label"))
+        if not skip and (_COOKIE.search(blob) or _SITEWIDE.search(blob) or _RELATED_ATTR.search(label)):
             skip = True
         kind = ""
         if tag == "main":
@@ -270,6 +290,11 @@ class _RegionParser(HTMLParser):
             )
         if frame["skip"]:
             return
+        if frame["tag"] in _HEADINGS and _RELATED_HEADING.match(text) and self.stack:
+            self.stack[-1]["drop_rest"] = True
+            return
+        if _teaser_card(frame, text):
+            return
         if self.stack and not self.stack[-1]["skip"]:
             parent = self.stack[-1]
             if text:
@@ -304,6 +329,20 @@ class _RegionParser(HTMLParser):
         if self.blocks:
             return max(self.blocks, key=lambda item: len(item[0]))
         return "", []
+
+
+def _teaser_card(frame: dict, text: str) -> bool:
+    """A sibling card that is only a title and a link, not the award text."""
+    if frame["tag"] not in {"div", "li", "article", "section"}:
+        return False
+    links = list(frame.get("links") or [])
+    if len(links) != 1 or not text or len(text) > 180 or re.search(r"[.!?]", text):
+        return False
+    link_name = normalise(str(links[0][0]))
+    if not link_name:
+        return False
+    remainder = normalise(re.sub(re.escape(link_name), " ", text, count=1))
+    return len(remainder) <= 40
 
 
 def _join_regions(regions: list[tuple[str, list[tuple[str, str]]]]) -> tuple[str, list[tuple[str, str]]]:
@@ -406,6 +445,20 @@ def archive_original(url: str) -> str | None:
     return original
 
 
+def archive_fetch_order(url: str) -> list[str]:
+    """Archive hosts are requested as https first. A live URL is unchanged."""
+    host = _site_host(url)
+    if host not in _ARCHIVE_HOSTS and "wayback" not in host:
+        return [url]
+    parts = urlsplit(url)
+    if parts.scheme.lower() != "http":
+        return [url]
+    https = urlunsplit(("https", parts.netloc, parts.path, parts.query, ""))
+    if https == url:
+        return [url]
+    return [https, url]
+
+
 def _site_host(url: str) -> str:
     host = urlsplit(url).netloc.lower()
     if host.startswith("www."):
@@ -464,6 +517,8 @@ def award_tokens(value: str) -> set[str]:
     else:
         raw = raw.casefold()
     tokens: set[str] = set()
+    for number in re.findall(r"\d+\.\d+", raw.casefold()):
+        tokens.add(number)
 
     def take_band(match: re.Match[str]) -> str:
         tokens.update(_band_tokens(match.group(1), match.group(2)))
@@ -498,6 +553,28 @@ def _overlap(left: set[str], right: set[str]) -> float:
     if not shared:
         return 0.0
     return len(shared) / min(len(left), len(right))
+
+
+def _band_set(tokens: set[str]) -> set[str]:
+    return {token for token in tokens if token.endswith("mhz")}
+
+
+def _word_set(tokens: set[str]) -> set[str]:
+    return tokens - _band_set(tokens)
+
+
+def _pair_score(left: set[str], right: set[str]) -> float:
+    """Band overlap is the match. Shared distinctive words separate equal bands."""
+    bands = _overlap(_band_set(left), _band_set(right))
+    shared_words = _word_set(left) & _word_set(right)
+    if _band_set(left) and _band_set(right):
+        if bands < _MATCH_MIN:
+            return 0.0
+        return bands + (0.05 * len(shared_words))
+    words = _overlap(_word_set(left), _word_set(right))
+    if words >= _MATCH_MIN:
+        return words
+    return bands
 
 
 def page_heading(body: bytes) -> str:
@@ -637,29 +714,41 @@ def _seed_tokens(seed: dict, body: bytes | None) -> set[str]:
     return tokens
 
 
-def _match_award(mapped: list[dict], url: str, tokens: set[str]) -> dict | None:
-    """Exact URL, embedded archive URL, URL slug, or token overlap. Ties stay unmatched."""
+def _index_awards(mapped: list[dict]) -> list[dict]:
+    """Seed matching ignores pages that were themselves unmatched seeds."""
+    return [award for award in mapped if not award.get("index_unlisted")]
+
+
+def _match_awards(mapped: list[dict], url: str, tokens: set[str]) -> list[dict]:
+    """Index rows only. Equal top scores all receive the page."""
+    rows = _index_awards(mapped)
     key = url_key(url)
     original = archive_original(url)
     original_key = url_key(original) if original else ""
-    for award in mapped:
-        award_key = url_key(str(award["url"]))
-        if award_key == key or (original_key and award_key == original_key):
-            return award
+    exact = [
+        award
+        for award in rows
+        if url_key(str(award["url"])) == key or (original_key and url_key(str(award["url"])) == original_key)
+    ]
     scored: list[tuple[float, dict]] = []
     slug = award_tokens(url)
-    for award in mapped:
+    for award in rows:
         award_name = award_tokens(str(award["name"]))
         award_slug = award_tokens(str(award["url"]))
-        score = max(_overlap(tokens, award_name), _overlap(slug, award_name), _overlap(slug, award_slug))
+        score = max(
+            _pair_score(tokens, award_name),
+            _pair_score(slug, award_name),
+            _pair_score(slug, award_slug),
+        )
         if score >= _MATCH_MIN:
             scored.append((score, award))
-    if not scored:
-        return None
-    scored.sort(key=lambda item: item[0], reverse=True)
-    if len(scored) > 1 and scored[0][0] == scored[1][0]:
-        return None
-    return scored[0][1]
+    chosen = list(exact)
+    if scored:
+        best = max(score for score, _award in scored)
+        for score, award in scored:
+            if score == best and all(award is not item for item in chosen):
+                chosen.append(award)
+    return chosen
 
 
 def _display_title(seed: dict, body: bytes | None) -> str:
@@ -687,10 +776,11 @@ def _attach_seeds(
             body = bodies.get(str(row["url"]))
         elif url in bodies:
             body = bodies.get(url)
-        match = _match_award(mapped, url, _seed_tokens(seed, body))
-        if match is not None:
-            if row is not None and str(row["url"]) not in {str(page["url"]) for page in match["pages"]}:
-                match["pages"].append(row)
+        matches = _match_awards(mapped, url, _seed_tokens(seed, body))
+        if matches:
+            for match in matches:
+                if row is not None and str(row["url"]) not in {str(page["url"]) for page in match["pages"]}:
+                    match["pages"].append(row)
             continue
         if row is None or role != "index_item":
             continue

@@ -1305,11 +1305,17 @@ def test_an_archive_copy_resolves_an_unfetched_lead(db, tmp_path: Path):
         )
     ).scalar()
     statements = [claim.get("statement") for claim in claims]
-    assert f"Obtained {live} via archive copy" in statements
+    assert f"Fetched {archive}" in statements
+    assert f"archive copy of {live}" in statements
     assert f"Unfetched lead {live}" not in statements
-    observed = next(claim for claim in claims if claim.get("statement") == f"Obtained {live} via archive copy")
+    assert f"Obtained {live} via archive copy" not in statements
+    observed = next(claim for claim in claims if claim.get("statement") == f"Fetched {archive}")
+    derived = next(claim for claim in claims if claim.get("statement") == f"archive copy of {live}")
     assert observed["basis"] == "observed"
+    assert observed["evidence"][0]["url"] == archive
     assert observed["evidence"][0]["locator"]["obtained_via"] == "archive_copy"
+    assert derived["basis"] == "inferred"
+    assert not derived.get("evidence")
     notes = db.execute(
         text("SELECT outcome, note FROM registry.access_observation WHERE url = :url"),
         {"url": live},
@@ -1317,3 +1323,115 @@ def test_an_archive_copy_resolves_an_unfetched_lead(db, tmp_path: Path):
     assert notes
     assert any(row["outcome"] != "ok" for row in notes)
     assert (live, "award_page_missing") not in _gap_reasons(db)
+
+
+def test_a_waf_captcha_stops_the_host_without_another_rung(db, tmp_path: Path):
+    first = "https://webarchive.nationalarchives.gov.uk/ukgwa/1/http://example.test/a"
+    second = "https://webarchive.nationalarchives.gov.uk/ukgwa/1/http://example.test/b"
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        if "nationalarchives" in url:
+            return FetchResponse(
+                status=405,
+                headers={"x-amzn-waf-action": "captcha", "content-type": "text/html"},
+                body=b"<html>aws waf</html>",
+                url=url,
+            )
+        return _ok(url, b"<html><h1>Index</h1></html>")
+
+    def browser(url: str) -> FetchResponse:
+        raise AssertionError(url)
+
+    _prepared, result = _run(
+        db,
+        tmp_path,
+        _raw(
+            [
+                _seed("https://example.test/start", role="index"),
+                _seed(first, role="index_item"),
+                _seed(second, role="index_item"),
+            ]
+        ),
+        transport,
+        browser=browser,
+    )
+    assert result["status"] in {"completed", "waiting"}
+    assert calls == ["https://example.test/start", first]
+    assert (first, "captcha") in _gap_reasons(db)
+    assert (second, "host_challenged") in _gap_reasons(db)
+
+
+def test_archive_hosts_try_https_before_http(db, tmp_path: Path):
+    http_url = "http://webarchive.nationalarchives.gov.uk/ukgwa/1/http://example.test/a"
+    https_url = "https://webarchive.nationalarchives.gov.uk/ukgwa/1/http://example.test/a"
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        if url == "https://example.test/start":
+            return _ok(url, b"<html><h1>Index</h1></html>")
+        if url == https_url:
+            return _ok(url, b"<html><h1>Archived award</h1><p>The fee is published.</p>")
+        raise AssertionError(url)
+
+    def browser(url: str) -> FetchResponse:
+        raise AssertionError(url)
+
+    _prepared, result = _run(
+        db,
+        tmp_path,
+        _raw(
+            [
+                _seed("https://example.test/start", role="index"),
+                _seed(http_url, role="index_item"),
+            ]
+        ),
+        transport,
+        browser=browser,
+    )
+    assert result["status"] == "completed"
+    assert calls == ["https://example.test/start", https_url]
+    stored = db.execute(text("SELECT url FROM raw.fetch WHERE sha256 IS NOT NULL")).scalars().all()
+    assert https_url in stored
+    assert http_url not in stored
+
+
+def test_a_shared_page_clears_award_page_missing(db, tmp_path: Path):
+    cardiff = "https://example.test/spectrum/spectrum-awards/cardiff"
+    manchester = "https://example.test/spectrum/spectrum-awards/manchester"
+    shared = "https://example.test/spectrum/shared"
+
+    def transport(url: str) -> FetchResponse:
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _ofcom(
+                    "<table>"
+                    f"<tr><td>3.6 GHz Cardiff</td><td><a href=\"{cardiff}\">Open</a></td></tr>"
+                    f"<tr><td>3.6 GHz Manchester</td><td><a href=\"{manchester}\">Open</a></td></tr>"
+                    "</table>"
+                ),
+            )
+        if url == shared:
+            return _ok(
+                url,
+                _ofcom("<h1>3.6 GHz Cardiff and Manchester</h1><p>Both cities were awarded.</p>"),
+            )
+        return FetchResponse(status=404, headers={}, body=b"missing", url=url)
+
+    _prepared, result = _run(
+        db,
+        tmp_path,
+        _raw(
+            [
+                _seed(_SPECTRUM_INDEX, role="index"),
+                _seed(shared, role="index_item"),
+            ]
+        ),
+        transport,
+    )
+    assert result["status"] == "completed"
+    assert (cardiff, "award_page_missing") not in _gap_reasons(db)
+    assert (manchester, "award_page_missing") not in _gap_reasons(db)
