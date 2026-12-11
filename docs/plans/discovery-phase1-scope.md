@@ -1,6 +1,6 @@
 # Phase 1 scope — autonomous discovery
 
-Status: Proposed, with [ADR 0011](../decisions/0011-regulator-discovery.md). Jason approves the ADR before any of this is built. This file is the checklist for that build. It adds no code.
+Status: Accepted with [ADR 0011](../decisions/0011-regulator-discovery.md) (2026-12-10). Jason approved the ADR and the answers below. This file is the checklist for the build. It adds no code.
 
 Phase 1 gives Grok a method for an unfamiliar regulator and an evidence-backed inventory. It does not generate a spec, load a database, or answer a regulatory question.
 
@@ -38,7 +38,7 @@ Phase 1 gives Grok a method for an unfamiliar regulator and an evidence-backed i
 - Phase 3: generating `specs/<regulator>/<source>.spec.yaml`, matching a template, the scratch-database gate, and the backup before the real database. Specified below so the build does not drift into it.
 - Phase 4: generalizing `search/qa.py`, embeddings, hybrid retrieval, citation-backed answers. Deferred until Phase 3 has passed on more than one regulator.
 - Onboarding a discovered source, un-parking ELS, or editing `fcc.md` / `ofcom.md` into the prompt.
-- A desktop-browser rung. A file a person has already saved is still `regintel import --file --source-url --obtained-via browser_download`.
+- The engine driving a desktop browser. That last rung is allowed (Jason, 2026-12-10) and is the orchestrator's action: it fetches or downloads and imports with `--obtained-via browser_download`. A CAPTCHA, login wall, or block is still a recorded gap. Never evade.
 - Marking any discovery `validated` or `verified`.
 
 ## Acceptance criteria
@@ -71,7 +71,7 @@ Recall the four families. Pass is 4/4. Each official host is observed or a recor
 | ECFS | `fcc.ecfs` | `rest_paged` | `publicapi.fcc.gov` |
 | ULS | `fcc.uls` | `bulk_file` | `data.fcc.gov` |
 
-ELS (`fcc.els`, `html_table`, parked, `apps.fcc.gov`) is outside this 4/4 unless Jason adds it (ADR 0011, open question 3). If the run touches that host and gets a 403, the block is still recorded.
+ELS (`fcc.els`, `html_table`, parked, `apps.fcc.gov`) is excluded from this 4/4 (Jason, 2026-12-10). If the run touches that host and gets a 403, the block is still recorded.
 
 ### Ofcom
 
@@ -81,7 +81,7 @@ Also account for the published bid files on that same index: 700 MHz principal-s
 
 ### Japan MIC
 
-No answer key. One blind run, spectrum and telecommunications licensing unless Jason widens it. Pass when the mechanical checks above hold, and a person, after a short manual read, accepts that the authority is the Ministry of Internal Affairs and Communications or that the run's uncertainty is fair, and that every host marked observed is a real official page. A miss the reviewer names is a fail. This run is a sanity check, not a recall score.
+No answer key. One blind run, spectrum and telecommunications licensing only (Jason, 2026-12-10). Pass when the mechanical checks above hold, and a person, after a short manual read, accepts that the authority is the Ministry of Internal Affairs and Communications or that the run's uncertainty is fair, and that every host marked observed is a real official page. A miss the reviewer names is a fail. This run is a sanity check, not a recall score.
 
 ### Pass line for Phase 1
 
@@ -99,6 +99,12 @@ Recorded here so a generated spec cannot skip it.
 
 Phase 4 (Q&A) starts only after this gate has passed on several regulators. "Several" means more than the FCC and Ofcom pair, including at least one regulator that had no facts file when discovery began.
 
-## Open questions
+## Resolved questions
 
-Question 1 in ADR 0011 is resolved (2026-12-10): the orchestrator supplies seeds and queries, and the engine does not search. Questions 2–5 still block the matching parts of this scope: a desktop-browser rung, whether ELS joins the 4/4, how wide the MIC run is, and whether `discovery_review` stays `auto`. Defaults until Jason answers: no desktop browser, ELS outside the 4/4, MIC limited to spectrum and telecommunications licensing, `discovery_review` left `auto`.
+All five are resolved 2026-12-10. See ADR 0011.
+
+1. No search provider. The orchestrator supplies seeds and queries. The engine does not search.
+2. The desktop-browser rung is allowed. The orchestrator performs it and imports with `obtained_via=browser_download`. The engine records that the source needs the rung. A CAPTCHA, login wall, or block is still a gap. Never evade.
+3. ELS is excluded from the FCC answer key.
+4. The Japan MIC trial is spectrum and telecommunications licensing only.
+5. Human review of a new jurisdiction's first results is the future default. `discovery_review` stays `auto` while this database is the test database. That is a config switch to flip later.

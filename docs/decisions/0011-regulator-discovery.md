@@ -1,6 +1,6 @@
 # ADR 0011 — Regulator discovery reuses the existing platform
 
-Status: Proposed. Jason has not approved this. This file adds no table, migration, command, or package.
+Status: Accepted (2026-12-10). Jason approved this ADR and the answers below. This file adds no table, migration, command, or package.
 
 ## Why
 
@@ -51,7 +51,7 @@ Playbooks today are `playbooks/README.md`, `onboard-source.md`, five `source-typ
 
 4. **Epistemic state uses the existing claim basis.** `documented` means the authority's own page is the source of the statement. On a search lead, that attribution comes from the orchestrator, and the lead stays a lead until this run fetches the page. `observed` means this run fetched the URL through `raw.fetch`: HTTP status, content type, and sha256, stored on `raw.fetch` and `raw.raw_object`. A model-written URL, or a seed the engine has not fetched, is not observed. `inferred` is the existing basis and may cite nothing. `unknown` is `Artifact.open_questions` or a coverage gap, not a claim that reads like a finding. `verified` is not a `Basis` value. Phase 1 leaves `artifact.status` at `submitted`. Phase 3 may set `validated` only after the scratch-database gate below. Nothing in the model path copies `inferred` onto `observed`, `documented`, or `validated`.
 
-5. **A block is a finding.** The discovery ladder is plain GET, then Playwright headless, then headed Chromium under the private Xvfb (`REGINTEL_BROWSER_MODE=headless_then_headed`), then stop. A CAPTCHA, Cloudflare challenge, login wall, or 403 is `registry.access_observation` plus a `quality.coverage_report` gap, and the source stays `blocked_needs_human`. The run waits on `gate:access_block`. The same egress does not retry. No second client, no spoofed user agent, no borrowed cookie, no extra IP. `access_observation.source_id` is not null, so the run inserts `registry.jurisdiction`, `registry.authority`, and a `proposed` source first. A jurisdiction whose regime is not `none` still has to face `new_jurisdiction_pii` on the first source. The regime is `unknown` until a fetched page supports a value. It is not set to `none` to skip the gate (the Ofcom lesson in ADR 0007).
+5. **A block is a finding.** The discovery ladder is plain GET, then Playwright headless, then headed Chromium under the private Xvfb (`REGINTEL_BROWSER_MODE=headless_then_headed`), then a real desktop browser. That last rung is allowed (Jason, 2026-12-10). The engine does not drive it. The engine records the source as needing that rung. The human-in-the-loop orchestrator (Grok Bot) fetches or downloads as a person's action and loads the file with `regintel import --obtained-via browser_download`. A CAPTCHA, Cloudflare challenge, login wall, or 403 is still a stop: `registry.access_observation` plus a `quality.coverage_report` gap, the source stays `blocked_needs_human`, and the run waits on `gate:access_block`. The same egress does not retry. No second client, no spoofed user agent, no borrowed cookie, no extra IP. `access_observation.source_id` is not null, so the run inserts `registry.jurisdiction`, `registry.authority`, and a `proposed` source first. A jurisdiction whose regime is not `none` still has to face `new_jurisdiction_pii` on the first source. The regime is `unknown` until a fetched page supports a value. It is not set to `none` to skip the gate (the Ofcom lesson in ADR 0007). `discovery_review` stays `auto` while this database is the test database. Human review of a new jurisdiction's first results is the future default, a config switch to flip later, not a change to the pilot value now.
 
 6. **Completeness is a required step.** The run finds the regulator's own index (an awards list, a docket list, a dataset catalogue), fetches it, and accounts for every item: a source row, or a stated reason backed by that fetch or by a block. Ofcom's index `https://www.ofcom.org.uk/spectrum/spectrum-awards` was checked on 2026-12-07 (`playbooks/sources/ofcom.md`). That table has 17 rows. Six have a loaded winners-and-fees file (mmWave 2025, 700 MHz / 3.6-3.8 GHz 2021, 800 MHz / 2.6 GHz 2013, 2.3 / 3.4 GHz 2018, L-band 2008, 3G 2000). The other eleven are written down with a reason: no retrieved winners-and-fees file, a licence-exempt statement, a rounded fee, a superseded proceeding, or a future award. The evaluation's shorthand is "11 with no published winners/fees file." The playbook's reasons are the ones a discovery run has to be able to record. An item past `OnboardRequest.max_sources` (the contract default is 25; the worker does not enforce it yet) is `unknown` with that reason. It is not dropped.
 
@@ -59,7 +59,7 @@ Playbooks today are `playbooks/README.md`, `onboard-source.md`, five `source-typ
 
 8. **Playbooks teach the method.** New files live under `playbooks/discovery/` and name `regintel` commands, the evidence that settles a step, and when to stop (`ENGINEERING.md` §5). `fcc.md` and `ofcom.md` stay optional reference. A discovery run does not read them, and it does not read `docs/history/fcc_source_research.md`.
 
-9. **The desktop browser stays a person, until Jason says otherwise.** ADR 0008 and `ENGINEERING.md` §7 stop the engine after headed Playwright. `www.ofcom.org.uk` returned a Cloudflare 403 (`cf-mitigated: challenge`) to curl and to the cloud VM on 2026-12-07. Headless Chrome returned the same interstitial. A person saved the file in a normal desktop browser, with no challenge interaction, and `regintel import --obtained-via browser_download` loaded it. The 2018 award is the exception already recorded: the Internet Archive copy answered a plain GET. That import is how a saved file becomes an observed URL (status, sha256, `obtained_via`, egress). It is not a rung the engine drives.
+9. **The desktop browser is the orchestrator's rung.** Jason approved this on 2026-12-10. It is the last rung of the ladder and a person's action. The engine records that the source needs it. Grok Bot fetches or downloads and imports with `obtained_via=browser_download`. `www.ofcom.org.uk` returned a Cloudflare 403 (`cf-mitigated: challenge`) to curl and to the cloud VM on 2026-12-07. Headless Chrome returned the same interstitial. A person saved the file in a normal desktop browser, with no challenge interaction, and that import loaded it. The 2018 award is the exception already recorded: the Internet Archive copy answered a plain GET. That import is how a saved file becomes an observed URL (status, sha256, `obtained_via`, egress). The engine still does not open the desktop browser. A CAPTCHA, login wall, or block stops the rung and is recorded. Nothing is evaded.
 
 ## Schema review
 
@@ -96,18 +96,19 @@ Payload fields the plan asks for that `SourceDiscoverySpec` does not name yet (i
 - One artifact whose payload is the whole jurisdiction. Rejected. `SourceDiscoverySpec` and `registry.source` are one source. The parent run is the inventory.
 - Store model-invented URLs as observations and let Phase 3 sort them out. Rejected. That is how the typed Ofcom fixtures hid the real PDF layouts.
 - Treat Phase 4 Q&A as part of this roadmap. Rejected until the Phase 3 gate has passed on more than one regulator. The frozen `docs/history/PHASE4_BRIEF.md` is an older slice (ULS, ECFS, ICFS). It is not this Phase 4.
-- Drive a desktop browser as the rung after Xvfb. Not in this proposal. Jason's question below.
+- Have the engine drive the desktop browser. Rejected. Jason approved the rung on 2026-12-10 as the orchestrator's action. The engine only records that the rung is needed.
 
-## Open questions
+## Resolved questions
 
 1. **Resolved 2026-12-10.** No search provider and no search API key. Web search for discovery is the human-in-the-loop orchestrator (Grok Bot, Jason's assistant), which is always in the loop. The regintel runtime keeps WebFetch and WebSearch denied. The orchestrator supplies seed URLs and the queries it used. The engine records them as provenance on `SourceDiscoverySpec`, basis `inferred` or `documented`. Only a page the engine itself fetched through `raw.fetch` is `observed`. Search results are leads, never evidence.
 
-Jason decides the rest before an implementation PR treats them as settled.
+2. **Resolved 2026-12-10.** Yes. The last rung is a real desktop browser. The orchestrator performs it as a person's action. The engine records that the source needs that rung. The orchestrator imports with `obtained_via=browser_download`. A CAPTCHA, login wall, or block is still a recorded gap. Never evade.
 
-2. May discovery drive a real desktop browser after headed Xvfb fails? On 2026-12-07 that was the only client that received the Ofcom PDFs. The standing rule (2026-12-06) is that the engine does not.
-3. Is parked ELS (`fcc.els`) part of the FCC answer key, or only auction results, ICFS, ECFS, and ULS?
-4. How wide is the Japan MIC trial: spectrum and telecommunications licensing, or every MIC bureau?
-5. Should `discovery_review` stay `auto` when the jurisdiction has no spec yet?
+3. **Resolved 2026-12-10.** ELS is excluded from the FCC answer key. The key is auction results, ICFS, ECFS, and ULS.
+
+4. **Resolved 2026-12-10.** The Japan MIC trial is spectrum and telecommunications licensing only.
+
+5. **Resolved 2026-12-10.** Human review of a new jurisdiction's first results is the documented future default. `discovery_review` stays `auto` for now because the current database is a test database. That is a config switch to flip later, not a change to the pilot value in this ADR.
 
 ## What this does not do
 
