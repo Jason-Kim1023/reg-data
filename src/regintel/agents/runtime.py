@@ -96,6 +96,7 @@ ALLOWED_REGINTEL = (
     "regintel backfill currency",
     "regintel repair parses",
     "regintel source discover",
+    "regintel source import-saved",
     "regintel fetch get",
     "regintel fetch browser-download",
 )
@@ -110,7 +111,9 @@ def discovery_prompt(target: str) -> str:
         "Skip playbooks/sources/fcc.md, playbooks/sources/ofcom.md, "
         "and docs/history/fcc_source_research.md. "
         "Do not read tests/golden/discovery/. "
-        "Use regintel source discover."
+        "Use regintel source discover. "
+        "After a desktop-browser save, use regintel source import-saved and then "
+        "regintel source discover --resume."
     )
 
 

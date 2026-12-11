@@ -68,6 +68,11 @@ def test_discovery_prompt_skips_the_facts_files_and_the_answer_key():
     assert command_allowed(
         "regintel fetch browser-download https://example.test/file --source example.spectrum"
     )
+    assert command_allowed(
+        "regintel source import-saved jp.mic --file page.html "
+        "--source-url https://example.test/a --obtained-via browser_download"
+    )
+    assert command_allowed("regintel source discover --resume 00000000-0000-0000-0000-000000000001")
 
 
 def test_template_guess_stays_a_label():

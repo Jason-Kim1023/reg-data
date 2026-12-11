@@ -30,7 +30,7 @@ from regintel.contracts.artifacts import (
 from regintel.db import all_, exec_, first
 from regintel.fetch.guard import host_of
 from regintel.fetch.sample import TEMPLATES, infer_template, record_unfetched, take_sample
-from regintel.fetch.store import ObjectStore
+from regintel.fetch.store import ObjectStore, read_storage_uri
 from regintel.runtime.ingest_shared import write_coverage
 from regintel.runtime.platform import put_artifact
 from regintel.workflow.engine import (
@@ -43,6 +43,7 @@ from regintel.workflow.engine import (
     save_checkpoint,
     set_run,
 )
+from regintel.workflow.reasons import reason_for
 
 SOURCE_KEY = re.compile(r"^[a-z0-9]+(\.[a-z0-9_]+)+$")
 JURISDICTION = re.compile(r"^[A-Z0-9-]{2,16}$")
@@ -377,7 +378,7 @@ def _load_fetches(session: Session, source_id: UUID) -> list[dict]:
         for row in all_(
             session,
             """
-            SELECT f.url, f.http_status, f.sha256, f.fetched_at, o.media_type
+            SELECT f.url, f.http_status, f.sha256, f.fetched_at, o.media_type, o.storage_uri
               FROM raw.fetch f
               LEFT JOIN raw.raw_object o ON o.sha256 = f.sha256
              WHERE f.source_id = :source AND f.sha256 IS NOT NULL
@@ -506,6 +507,21 @@ def discover_reason(status: str | None, state: str | None) -> str | None:
     return status or "incomplete"
 
 
+def _reason_for_fetch(session: Session, fetched: dict, role: str, agent) -> dict | None:
+    uri = fetched.get("storage_uri")
+    body = read_storage_uri(str(uri)) if uri else None
+    if not body:
+        return None
+    return reason_for(
+        body,
+        fetched.get("media_type"),
+        role=role,
+        session=session,
+        agent=agent,
+        url=str(fetched.get("url") or ""),
+    )
+
+
 def _artifact_for(
     session: Session,
     *,
@@ -514,6 +530,7 @@ def _artifact_for(
     fetches: list[dict],
     observations: list[dict],
     overflow: tuple[Seed, ...],
+    agent=None,
 ) -> tuple[dict, list[dict], str, float]:
     by_url = {}
     for row in fetches:
@@ -590,7 +607,35 @@ def _artifact_for(
                 docs.append(DocRef(title=seed.label, url=seed.url, kind="other", retrieved_at=when))
             elif seed.role == "api_docs":
                 docs.append(DocRef(title=seed.label, url=seed.url, kind="api_docs", retrieved_at=when))
-            recon.append({"disposition": "fetched", "role": seed.role, "url": seed.url, "why": None})
+            found = _reason_for_fetch(session, fetched, seed.role, agent)
+            recon.append(
+                {
+                    "disposition": "fetched",
+                    "role": seed.role,
+                    "url": seed.url,
+                    "why": None if found is None else found["why"],
+                    "evidence_span": None if found is None else found["span"],
+                    "raw_object": fetched.get("sha256"),
+                    "reason_basis": None if found is None else found["basis"],
+                }
+            )
+            if found is not None:
+                claims.append(
+                    Claim(
+                        statement=f"{found['why']}: {found['span']}"[:500],
+                        basis=Basis.documented if found["basis"] == "documented" else Basis.inferred,
+                        confidence=0.8 if found["basis"] == "documented" else 0.55,
+                        evidence=(
+                            EvidenceRef(
+                                kind="document_span",
+                                object_sha256=str(fetched["sha256"]),
+                                locator={"span": found["span"], "url": seed.url},
+                                url=seed.url,
+                                retrieved_at=when,
+                            ),
+                        ),
+                    )
+                )
             continue
         blocked = _latest_observation(observations, seed.url)
         why = _gap_why(blocked)
@@ -759,6 +804,79 @@ def _open_gate(session: Session, run_id: UUID, reason: str) -> None:
     )
 
 
+def _close_gate(session: Session, run_id: UUID) -> None:
+    """The blocked URLs were fetched or imported, so the access gate is no longer waiting."""
+    exec_(
+        session,
+        """
+        UPDATE workflow.workflow_step
+           SET status = 'succeeded', decision = 'auto', finished_at = now()
+         WHERE run_id = :run AND step_name = 'gate:access_block' AND status = 'waiting_approval'
+        """,
+        run=run_id,
+    )
+    exec_(
+        session,
+        """
+        UPDATE workflow.job j
+           SET status = 'succeeded', finished_at = now()
+          FROM workflow.workflow_step s
+         WHERE s.step_id = j.step_id
+           AND s.run_id = :run
+           AND s.step_name = 'gate:access_block'
+           AND j.status = 'waiting'
+        """,
+        run=run_id,
+    )
+
+
+def _save_coverage(
+    session: Session,
+    *,
+    run_id: UUID,
+    source_id: UUID,
+    scope_key: str,
+    summary: dict,
+    gaps: list[dict],
+) -> None:
+    """Write the gap list, replacing the one this run already stored."""
+    existing = first(
+        session,
+        """
+        SELECT coverage_report_id FROM quality.coverage_report
+         WHERE run_id = :run AND source_id = :source
+         ORDER BY generated_at DESC
+         LIMIT 1
+        """,
+        run=run_id,
+        source=source_id,
+    )
+    if existing is None:
+        write_coverage(
+            session,
+            run_id=run_id,
+            source_id=source_id,
+            scope_key=scope_key,
+            history_mode="reachable_plus_gap_report",
+            summary=summary,
+            gaps=gaps,
+        )
+        return
+    exec_(
+        session,
+        """
+        UPDATE quality.coverage_report
+           SET reachable_summary = CAST(:summary AS jsonb),
+               gaps = CAST(:gaps AS jsonb),
+               generated_at = now()
+         WHERE coverage_report_id = :id
+        """,
+        summary=json.dumps(summary),
+        gaps=json.dumps(gaps),
+        id=existing["coverage_report_id"],
+    )
+
+
 def execute_discover(
     session: Session,
     run_id: UUID | str,
@@ -770,6 +888,8 @@ def execute_discover(
     browser=None,
     host_delay_s: float | None = None,
     sleep=time.sleep,
+    finish_stored: bool = False,
+    agent=None,
 ) -> dict[str, Any]:
     """Fetch seeds that are not past the cap, write artifacts, and finish the run."""
     run_id = UUID(str(run_id))
@@ -829,7 +949,7 @@ def execute_discover(
             status="running",
             last_natural_key=done[-1] if done else None,
         )
-    if transport is None:
+    if transport is None and not finish_stored:
         return {
             "ok": False,
             "reason": "live_http_disabled",
@@ -837,10 +957,21 @@ def execute_discover(
             "status": run["status"],
             "state": run["state"],
         }
+    stored_urls = {
+        row["url"]
+        for source_id in sources.values()
+        for row in _load_fetches(session, source_id)
+    }
     for seed in kept:
+        site = _site(host_of(seed.url))
+        if seed.url in stored_urls:
+            if seed.url not in done:
+                done.append(seed.url)
+                _save_done()
+                session.commit()
+            continue
         if seed.url in done:
             continue
-        site = _site(host_of(seed.url))
         if site in challenged:
             record_unfetched(
                 session,
@@ -852,6 +983,8 @@ def execute_discover(
             done.append(seed.url)
             _save_done()
             session.commit()
+            continue
+        if transport is None:
             continue
         _pace(host_of(seed.url))
         result = take_sample(
@@ -889,6 +1022,7 @@ def execute_discover(
             fetches=fetches,
             observations=observations,
             overflow=overflow_here,
+            agent=agent,
         )
         assert_phase1_payload(session, payload)
         summary: dict[str, int] = {}
@@ -933,25 +1067,14 @@ def execute_discover(
             )
         if lifecycle == "blocked_needs_human":
             blocked = True
-        existing_coverage = first(
+        _save_coverage(
             session,
-            """
-            SELECT 1 FROM quality.coverage_report
-             WHERE run_id = :run AND source_id = :source
-            """,
-            run=run_id,
-            source=source_id,
+            run_id=run_id,
+            source_id=source_id,
+            scope_key=str(run["scope_key"]),
+            summary={"source_key": source_key, "gaps": len(gaps)},
+            gaps=gaps,
         )
-        if existing_coverage is None:
-            write_coverage(
-                session,
-                run_id=run_id,
-                source_id=source_id,
-                scope_key=str(run["scope_key"]),
-                history_mode="reachable_plus_gap_report",
-                summary={"source_key": source_key, "gaps": len(gaps)},
-                gaps=gaps,
-            )
     desired_status = "waiting" if blocked else "completed"
     desired_state = "BLOCKED_NEEDS_HUMAN" if blocked else "DISCOVERED"
     fresh = first(session, "SELECT status, state FROM workflow.workflow_run WHERE run_id = :id", id=run_id)
@@ -959,6 +1082,8 @@ def execute_discover(
         set_run(session, run_id, state=desired_state, status=desired_status)
     if blocked:
         _open_gate(session, run_id, "needs_desktop_browser")
+    else:
+        _close_gate(session, run_id)
     current_cursor = checkpoint_row(session, checkpoint_id)
     if (
         current_cursor["status"] != "completed"
@@ -1023,19 +1148,26 @@ def render_inventory(session: Session, run_id: UUID) -> str:
         )
         payload = _obj(source["payload"]) if source["payload"] else {}
         roles = {seed.get("url"): seed.get("role") for seed in payload.get("seeds") or []}
+        reasons = {
+            item.get("url"): item.get("why")
+            for item in payload.get("index_reconciliation") or []
+            if item.get("why")
+        }
         for claim in payload.get("known_limitations") or []:
             if claim.get("basis") != "observed":
                 continue
             evidence = (claim.get("evidence") or [{}])[0]
-            lines.append(
-                "  observed {url} role {role} status {status} media {media} sha {sha}".format(
-                    url=evidence.get("url"),
-                    role=roles.get(evidence.get("url")),
-                    status=(evidence.get("locator") or {}).get("http_status"),
-                    media=(evidence.get("locator") or {}).get("media_type"),
-                    sha=evidence.get("object_sha256"),
-                )
+            line = "  observed {url} role {role} status {status} media {media} sha {sha}".format(
+                url=evidence.get("url"),
+                role=roles.get(evidence.get("url")),
+                status=(evidence.get("locator") or {}).get("http_status"),
+                media=(evidence.get("locator") or {}).get("media_type"),
+                sha=evidence.get("object_sha256"),
             )
+            why = reasons.get(evidence.get("url"))
+            if why:
+                line = f"{line} why {why}"
+            lines.append(line)
         for seed in payload.get("seeds") or []:
             if not any(
                 claim.get("basis") == "observed" and seed["url"] in claim.get("statement", "")

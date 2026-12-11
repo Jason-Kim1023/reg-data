@@ -340,11 +340,14 @@ def _record(
     mode: str,
     sha: str | None = None,
     note: str | None = None,
+    obtained_via: str | None = None,
 ) -> None:
     network = observation_egress(egress)
     text = observation_note(egress, mode)
     if note:
         text = f"{text}; {note}"
+    if obtained_via is None and sha:
+        obtained_via = "browser_download" if mode == "browser" else "http"
     exec_(
         session,
         """
@@ -361,7 +364,7 @@ def _record(
         status=status,
         outcome=outcome,
         note=text,
-        via="http" if sha else None,
+        via=obtained_via,
         sha=sha,
     )
 

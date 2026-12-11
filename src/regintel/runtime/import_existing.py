@@ -142,8 +142,6 @@ def _import_obtained_file(
             "source": spec["source"]["key"],
             "template": spec.get("fetch", {}).get("template"),
         }
-    platform = ensure_scope(session, seed_platform(session, specs), spec)
-    source_id = platform.sources[spec["source"]["key"]]
     scope_key = spec["scope"]["key"]
     path = Path(file)
     if not path.is_file():
@@ -167,6 +165,8 @@ def _import_obtained_file(
             "url": source_url,
             "obtained_via": obtained_via,
         }
+    platform = ensure_scope(session, seed_platform(session, specs), spec)
+    source_id = platform.sources[spec["source"]["key"]]
     run_id = _live_or_import_run(session, spec, source_id, scope_key, settings)
     from regintel.ingest.tabular import ingest_obtained_file
 

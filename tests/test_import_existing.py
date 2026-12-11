@@ -600,3 +600,26 @@ def _insert_version(db, source_id, url: str) -> None:
         ),
         {"sha": digest, "url": url},
     )
+
+
+def test_obtained_file_dry_run_writes_no_registry_rows(db, tmp_path):
+    path = tmp_path / "rows.csv"
+    path.write_bytes(b"holder,license\nExample,AAA\n")
+    before = {
+        table: db.execute(text(f"SELECT count(*) FROM {table}")).scalar()
+        for table in ("registry.source", "registry.authority", "workflow.workflow_run")
+    }
+    result = import_existing(
+        db,
+        "fcc.auction:auction=105",
+        file=str(path),
+        source_url="https://example.test/rows.csv",
+        obtained_via="browser_download",
+        dry_run=True,
+    )
+    after = {
+        table: db.execute(text(f"SELECT count(*) FROM {table}")).scalar()
+        for table in before
+    }
+    assert result["dry_run"] is True
+    assert after == before

@@ -336,6 +336,7 @@ class Worker:
             operator=self.settings.operator,
             browser=self.discover_browser or self._discover_browser,
             host_delay_s=self.discover_host_delay_s,
+            agent=self.agent,
         )
         return Outcome(kind="ok", detail=detail)
 

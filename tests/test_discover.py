@@ -746,9 +746,14 @@ def test_headed_success_records_both_browser_rungs(db, tmp_path: Path):
         db, tmp_path, _raw([_seed("https://www.example.test/home", role="home")]), transport, browser=browser
     )
     assert result["status"] == "completed"
-    notes = db.execute(text("SELECT note, outcome FROM registry.access_observation")).mappings().all()
+    notes = db.execute(
+        text("SELECT note, outcome, obtained_via FROM registry.access_observation")
+    ).mappings().all()
     assert any(row["outcome"] == "http_block" and "rung=headless" in row["note"] for row in notes)
-    assert any(row["outcome"] == "ok" and "rung=headed" in row["note"] for row in notes)
+    assert any(
+        row["outcome"] == "ok" and "rung=headed" in row["note"] and row["obtained_via"] == "browser_download"
+        for row in notes
+    )
     mode = db.execute(text("SELECT fetch_mode FROM raw.fetch")).scalar()
     assert mode == "browser"
 
@@ -793,3 +798,157 @@ def test_template_ignores_third_party_pages(db, tmp_path: Path):
     )
     _prepared, result = _run(db, tmp_path, raw, transport)
     assert "template html_table basis inferred" in result["inventory"]
+
+
+def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: Path):
+    from regintel.workflow.saved_import import import_saved
+
+    def transport(url: str) -> FetchResponse:
+        raise AssertionError(url)
+
+    def blocked(url: str) -> FetchResponse:
+        if "example.test" in url:
+            return FetchResponse(status=403, headers={"cf-ray": "abc"}, body=b"Just a moment", url=url)
+        return _ok(url)
+
+    def browser(url: str) -> FetchResponse:
+        return FetchResponse(status=403, headers={}, body=b"Just a moment", url=url, rung="headed")
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index"),
+            _seed("https://example.test/award", role="index_item"),
+            _seed("https://example.test/left", role="index_item"),
+        ]
+    )
+    prepared, waiting = _run(db, tmp_path, raw, blocked, browser=browser)
+    assert waiting["status"] == "waiting"
+    assert ("https://example.test/award", "host_challenged") in _gap_reasons(db)
+    page = tmp_path / "award.html"
+    page.write_bytes(
+        b"<html><body>These frequencies are licence-exempt and are not sold at auction.</body></html>"
+    )
+    store = ObjectStore(f"file://{tmp_path}/objects")
+    saved = import_saved(
+        db,
+        prepared["run_id"],
+        file=str(page),
+        source_url="https://example.test/award",
+        obtained_via="browser_download",
+        store=store,
+        egress="vm",
+        operator="test",
+    )
+    assert saved["ok"] is True
+    assert saved["idempotent"] is False
+    assert saved["media_type"] == "text/html"
+    again = import_saved(
+        db,
+        prepared["run_id"],
+        file=str(page),
+        source_url="https://example.test/award",
+        obtained_via="browser_download",
+        store=store,
+        egress="vm",
+        operator="test",
+    )
+    assert again["idempotent"] is True
+    fetches = db.execute(
+        text("SELECT count(*) FROM raw.fetch WHERE url = 'https://example.test/award'")
+    ).scalar()
+    assert int(fetches) == 1
+    via = db.execute(
+        text(
+            """
+            SELECT obtained_via FROM registry.access_observation
+             WHERE url = 'https://example.test/award' AND outcome = 'ok'
+            """
+        )
+    ).scalar()
+    assert via == "browser_download"
+    assert ("https://example.test/award", "host_challenged") not in _gap_reasons(db)
+    index = tmp_path / "index.html"
+    index.write_bytes(b"<html><body>Award index for the authority.</body></html>")
+    imported_index = import_saved(
+        db,
+        "example.spectrum",
+        file=str(index),
+        source_url="https://example.test/index",
+        obtained_via="browser_download",
+        store=store,
+        egress="vm",
+        operator="test",
+    )
+    assert imported_index["run_id"] == prepared["run_id"]
+    resumed = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=store,
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        finish_stored=True,
+    )
+    assert resumed["status"] == "completed"
+    assert ("https://example.test/left", "host_challenged") in _gap_reasons(db)
+    assert ("https://example.test/award", "host_challenged") not in _gap_reasons(db)
+    recon = db.execute(
+        text(
+            """
+            SELECT a.payload->'index_reconciliation'
+              FROM registry.source s
+              JOIN artifact.artifact a ON a.artifact_id = s.current_discovery_artifact_id
+            """
+        )
+    ).scalar()
+    award = next(item for item in recon if item["url"].endswith("/award"))
+    assert award["why"] == "licence-exempt"
+    assert "licence-exempt" in award["evidence_span"]
+    assert award["reason_basis"] == "inferred"
+    assert award["raw_object"]
+    assert "why licence-exempt" in resumed["inventory"]
+    left = tmp_path / "left.html"
+    left.write_bytes(
+        b"<html><body>The minister published a later notice and this round was superseded.</body></html>"
+    )
+    import_saved(
+        db,
+        prepared["run_id"],
+        file=str(left),
+        source_url="https://example.test/left",
+        obtained_via="browser_download",
+        store=store,
+        egress="vm",
+        operator="test",
+    )
+    done = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=store,
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        finish_stored=True,
+    )
+    assert done["status"] == "completed"
+    assert done["reason"] is None
+    gate = db.execute(
+        text("SELECT status FROM workflow.workflow_step WHERE step_name = 'gate:access_block'")
+    ).scalar()
+    assert gate == "succeeded"
+    reasons = {
+        item["url"]: item["why"]
+        for item in db.execute(
+            text(
+                """
+                SELECT a.payload->'index_reconciliation'
+                  FROM registry.source s
+                  JOIN artifact.artifact a ON a.artifact_id = s.current_discovery_artifact_id
+                """
+            )
+        ).scalar()
+    }
+    assert reasons["https://example.test/left"] == "superseded"
+    assert ("https://example.test/left", "host_challenged") not in _gap_reasons(db)

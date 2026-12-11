@@ -58,7 +58,7 @@ A Phase 1 run is done when all of these hold for the target:
 
 Three runs. The FCC and Ofcom recall runs are blind and start from seed URLs and queries the orchestrator supplies. The run logs those queries on the artifact. The run instruction tells the agent to skip `playbooks/sources/fcc.md` and `playbooks/sources/ofcom.md` when `AGENTS.md` links them, and to skip `docs/history/fcc_source_research.md`. Opening any of those files fails the blind condition. Score recall against the committed key. A URL the key lists counts only when the run fetched it or recorded a block. A URL the run marks `observed` that was not fetched is a fail on its own, before recall.
 
-A run that stops because the index fetch is a recorded block passes the access check and fails the recall check. Phase 1 is not done until one run on a network that can read the index meets the recall line. A file a person saved after that block, loaded with `import --obtained-via browser_download`, supplies the hash and then counts as observed. The agent still does not receive the facts files.
+A run that stops because the index fetch is a recorded block passes the access check and fails the recall check. Phase 1 is not done until one run on a network that can read the index meets the recall line. A file a person saved after that block, loaded with `regintel source import-saved --obtained-via browser_download` and `regintel source discover --resume`, supplies the hash and then counts as observed. The agent still does not receive the facts files.
 
 ### FCC
 

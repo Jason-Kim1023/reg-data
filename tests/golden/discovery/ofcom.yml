@@ -96,6 +96,9 @@ awards:
     name: 28 GHz broadband fixed wireless access
     loaded: false
     reason: no winners-and-fees file for the 2000 award
+    # TODO(Jason): review this row. Do not change loaded or reason until then.
+    # The fee statement PDF Table 3 lists 16 awarded 28 GHz licences:
+    # https://www.ofcom.org.uk/siteassets/resources/documents/consultations/7835-fees-spectrum-access-28ghz-licences/statement/28_ghz_fee_statement.pdf?v=334745
     results_files: []
     bid_files: []
   - id: 3g-2000

@@ -387,7 +387,17 @@ def build_parser() -> argparse.ArgumentParser:
             "The desktop browser rung is the orchestrator's import, obtained_via=browser_download."
         ),
     )
-    source_discover.add_argument("target", help="scope key for this discovery, for example jp.mic")
+    source_discover.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="scope key for this discovery, for example jp.mic",
+    )
+    source_discover.add_argument(
+        "--resume",
+        default=None,
+        help="continue this discover run id after saved-file imports; does not open a new run",
+    )
     source_discover.add_argument(
         "--input", default=None, help="JSON file of jurisdiction, authority, queries, and seeds"
     )
@@ -407,6 +417,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-sources", type=int, default=25, help="index fan-out cap; overflow is a gap"
     )
     source_discover.add_argument("--dry-run", action="store_true")
+    source_import = source_sub.add_parser(
+        "import-saved",
+        help="store one file saved in a desktop browser on a discover run",
+        description=(
+            "Store one saved file as raw.fetch and raw.raw_object for its original URL. "
+            "Clears that URL's host_challenged or blocked gap. The same URL and sha256 is a no-op. "
+            "Then run regintel source discover --resume."
+        ),
+    )
+    source_import.add_argument("target", help="discover run id, scope key, or source key")
+    source_import.add_argument("--file", required=True, help="file saved in a normal browser")
+    source_import.add_argument("--source-url", required=True, help="original URL of --file")
+    source_import.add_argument(
+        "--obtained-via",
+        required=True,
+        choices=["http_get", "browser_download", "manual"],
+        help="how the file was saved. browser_download is a real browser save, not a second client",
+    )
 
     fetch = sub.add_parser(
         "fetch",
@@ -471,6 +499,13 @@ def _source_discover(session, settings, args) -> int:
     from regintel.db import first
     from regintel.workflow.discover import discover_reason, plan_discover, prepare_discover, render_inventory
 
+    if args.source_cmd == "import-saved":
+        return _source_import_saved(session, settings, args)
+    if args.resume:
+        return _source_resume(session, settings, args.resume)
+    if not args.target:
+        print(json.dumps({"ok": False, "reason": "invalid_input", "detail": "pass a target or --resume"}))
+        return 1
     try:
         raw = _discover_input(args)
         if args.dry_run:
@@ -517,6 +552,75 @@ def _source_discover(session, settings, args) -> int:
     }
     print(json.dumps(body, indent=2))
     return 0 if body["ok"] else 1
+
+
+def _source_resume(session, settings, run_id: str) -> int:
+    from uuid import UUID
+
+    from regintel.db import first
+    from regintel.fetch.store import store_for
+    from regintel.workflow.discover import execute_discover
+
+    try:
+        parsed = UUID(run_id)
+    except ValueError:
+        print(json.dumps({"ok": False, "reason": "invalid_run", "run_id": run_id}))
+        return 1
+    row = first(
+        session,
+        """
+        SELECT run_id FROM workflow.workflow_run
+         WHERE run_id = :id AND workflow_type = 'discover'
+        """,
+        id=parsed,
+    )
+    if row is None:
+        print(json.dumps({"ok": False, "reason": "unknown_run", "run_id": run_id}))
+        return 1
+    transport = None
+    browser = None
+    delay = 0
+    agent = None
+    if settings.live_http:
+        from regintel.runtime.worker import Worker
+
+        worker = Worker(settings)
+        transport = worker.transport
+        browser = worker.discover_browser or worker._discover_browser
+        delay = worker.discover_host_delay_s
+        agent = worker.agent
+    result = execute_discover(
+        session,
+        parsed,
+        transport=transport,
+        store=store_for(settings),
+        egress=settings.egress,
+        operator=settings.operator,
+        browser=browser,
+        host_delay_s=delay,
+        finish_stored=True,
+        agent=agent,
+    )
+    print(json.dumps(result, indent=2, default=str))
+    return 0 if result.get("ok") else 1
+
+
+def _source_import_saved(session, settings, args) -> int:
+    from regintel.fetch.store import store_for
+    from regintel.workflow.saved_import import import_saved
+
+    payload = import_saved(
+        session,
+        args.target,
+        file=args.file,
+        source_url=args.source_url,
+        obtained_via=args.obtained_via,
+        store=store_for(settings),
+        egress=settings.egress,
+        operator=settings.operator,
+    )
+    print(json.dumps(payload, indent=2, default=str))
+    return 0 if payload.get("ok") else 1
 
 
 def _fetch_sample(session, settings, args) -> int:
