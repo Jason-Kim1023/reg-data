@@ -9,6 +9,7 @@ the reason, and that span to pass this check. A keyword alone is inferred.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -132,6 +133,21 @@ AWARD_REASON_SCHEMA = {
     ),
     "explicit": "boolean. true only when the span itself states the reason. A keyword is not enough.",
 }
+AWARD_MATCH_SCHEMA = {
+    "row_ids": "array of ids from inputs.rows, or null. Several ids are allowed when the page names each row.",
+    "none": "boolean or null. true when the page is not one of the index rows.",
+    "not_an_award": (
+        "boolean or null. With none true, false means an award the index does not list "
+        "and true means a related document."
+    ),
+    "evidence_span": (
+        "string or null. An exact substring of the title, the URL, or inputs.main_text, "
+        "at most 400 characters."
+    ),
+}
+_TITLE_LIMIT = 300
+_MATCH_TEXT = 1500
+_HEADING_LINE = 100
 _FILE_SUFFIX = re.compile(r"\.(pdf|csv|zip|xlsx?|docx?)$", re.I)
 _SPAN_LIMIT = 400
 _BOILER_MIN = 40
@@ -172,8 +188,42 @@ def _decimal_dot(text: str, index: int) -> bool:
     return prev.isdigit() and nxt.isdigit()
 
 
+def _pdf_command(body: bytes, argv: list[str]) -> str:
+    if not body.startswith(b"%PDF"):
+        return ""
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "page.pdf"
+            path.write_bytes(body)
+            completed = subprocess.run(
+                [*argv, str(path)],
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    if completed.returncode != 0:
+        return ""
+    return completed.stdout.decode("utf-8", "replace")
+
+
 def pdf_text(body: bytes) -> str:
     """Text from pdftotext. An empty string when the tool is missing or the file is not a PDF."""
+    return normalise(_pdf_raw_text(body))
+
+
+def _pdf_metadata_title(body: bytes) -> str:
+    for line in _pdf_command(body, ["pdfinfo"]).splitlines():
+        if not line.lower().startswith("title:"):
+            continue
+        title = normalise(line.split(":", 1)[1])
+        if title and title.casefold() not in {"untitled", "(none)"}:
+            return title
+    return ""
+
+
+def _pdf_raw_text(body: bytes) -> str:
     if not body.startswith(b"%PDF"):
         return ""
     try:
@@ -190,7 +240,24 @@ def pdf_text(body: bytes) -> str:
         return ""
     if completed.returncode != 0:
         return ""
-    return normalise(completed.stdout.decode("utf-8", "replace"))
+    return completed.stdout.decode("utf-8", "replace")
+
+
+def heading_lines(text: str, *, limit: int = _TITLE_LIMIT) -> str:
+    """The first short lines of extracted text, capped at `limit` characters."""
+    chosen: list[str] = []
+    for line in text.splitlines():
+        clean = normalise(line)
+        if not clean:
+            continue
+        if len(clean) > _HEADING_LINE:
+            if chosen:
+                break
+            return clean[:limit]
+        chosen.append(clean)
+        if len(normalise(" ".join(chosen))) >= limit:
+            break
+    return normalise(" ".join(chosen))[:limit]
 
 
 def _kind(media: str | None) -> str:
@@ -468,13 +535,6 @@ def _is_news(url: str) -> bool:
     return bool(_NEWS_PATH.search(urlsplit(url).path))
 
 
-def _title_key(value: str) -> str:
-    text = normalise(value)
-    if not text or text.lower().startswith(("http://", "https://")):
-        return ""
-    return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
-
-
 def archive_original(url: str) -> str | None:
     """The page a Wayback or National Archives URL captured. Empty for a live URL."""
     host = _site_host(url)
@@ -610,48 +670,41 @@ def award_tokens(value: str) -> set[str]:
     return tokens
 
 
-def _overlap(left: set[str], right: set[str]) -> float:
-    if not left or not right:
-        return 0.0
-    shared = left & right
-    if not shared:
-        return 0.0
-    return len(shared) / min(len(left), len(right))
-
-
 def _band_set(tokens: set[str]) -> set[str]:
     return {token for token in tokens if token.endswith("mhz")}
 
 
-def _word_set(tokens: set[str]) -> set[str]:
-    return tokens - _band_set(tokens)
-
-
 def _pair_score(left: set[str], right: set[str]) -> float:
-    """Band overlap is the match. Shared distinctive words separate equal bands."""
-    bands = _overlap(_band_set(left), _band_set(right))
-    shared_words = _word_set(left) & _word_set(right)
-    if _band_set(left) and _band_set(right):
-        if bands < _MATCH_MIN:
-            return 0.0
-        return bands + (0.2 * len(shared_words))
-    words = _overlap(_word_set(left), _word_set(right))
-    if words >= _MATCH_MIN:
-        return words
-    return bands
+    """Intersection over union of band tokens and distinctive words."""
+    union = left | right
+    if not union:
+        return 0.0
+    return len(left & right) / len(union)
 
 
-def page_title_text(body: bytes | None) -> str:
-    """The H1, or the document title when the page has no heading."""
-    if not body or not is_html(body, "text/html"):
+def award_row_id(url: str) -> str:
+    """Stable id for one index row. Answers name these ids."""
+    return hashlib.sha256(url_key(url).encode("utf-8")).hexdigest()[:16]
+
+
+def page_title_text(body: bytes | None, media: str | None = None) -> str:
+    """The H1 or document title. A PDF uses its metadata title, else the first heading lines."""
+    if not body:
         return ""
+    if _is_pdf(body, media):
+        meta = _pdf_metadata_title(body)
+        if meta:
+            return meta[:_TITLE_LIMIT]
+        return heading_lines(_pdf_raw_text(body))
+    if not is_html(body, media or "text/html"):
+        return heading_lines(body.decode("utf-8", "replace"))
     heading = page_heading(body)
     if heading:
-        return heading
+        return heading[:_TITLE_LIMIT]
     match = _TITLE_TAG.search(body.decode("utf-8", "replace"))
     if not match:
         return ""
-    return normalise(re.sub(r"\s+", " ", match.group(1)))
+    return normalise(re.sub(r"\s+", " ", match.group(1)))[:_TITLE_LIMIT]
 
 
 def page_heading(body: bytes) -> str:
@@ -732,9 +785,9 @@ def map_award_pages(
     fetched: list[dict],
     bodies: dict[str, bytes],
     seeds: list[dict] | None = None,
-    ambiguous: list[dict] | None = None,
+    uncertain: list[dict] | None = None,
 ) -> list[dict]:
-    """Each award's fetched pages, plus a seeded page that matches by title or URL."""
+    """Each award's own page, plus a seeded page whose title wins by a clear band score."""
     by_key: dict[str, dict] = {}
     for row in fetched:
         by_key.setdefault(url_key(str(row["url"])), row)
@@ -757,9 +810,16 @@ def map_award_pages(
                         continue
                     pages.append(child)
                     seen.add(str(child["url"]))
-        mapped.append({"name": award["name"], "url": award["url"], "pages": pages})
+        mapped.append(
+            {
+                "id": award_row_id(award["url"]),
+                "name": award["name"],
+                "url": award["url"],
+                "pages": pages,
+            }
+        )
     if seeds:
-        _attach_seeds(mapped, seeds, by_key, bodies, ambiguous)
+        _attach_seeds(mapped, seeds, by_key, bodies, uncertain)
     return mapped
 
 
@@ -788,71 +848,63 @@ def _index_awards(mapped: list[dict]) -> list[dict]:
     return [award for award in mapped if not award.get("index_unlisted")]
 
 
-def _distinctive_tokens(award: dict, others: list[dict]) -> set[str]:
-    tokens = award_tokens(str(award["name"]))
-    words = _word_set(tokens)
-    bands = _band_set(tokens)
-    other_words: set[str] = set()
-    other_bands: set[str] = set()
-    for other in others:
-        if other is award:
-            continue
-        other_tokens = award_tokens(str(other["name"]))
-        other_words |= _word_set(other_tokens)
-        other_bands |= _band_set(other_tokens)
-    return (words - other_words) | (bands - other_bands)
-
-
-def _title_names(title_tokens: set[str], award: dict, contenders: list[dict]) -> bool:
-    distinctive = _distinctive_tokens(award, contenders)
-    return bool(distinctive) and distinctive <= title_tokens
-
-
-def _match_awards(mapped: list[dict], url: str, title: str) -> tuple[list[dict], list[dict]]:
-    """Index rows only. A close score attaches to none unless the title names each row."""
-    rows = _index_awards(mapped)
+def _scored_rows(rows: list[dict], title: str) -> list[dict]:
     title_tokens = award_tokens(title)
-    key = url_key(url)
-    original = archive_original(url)
-    original_key = url_key(original) if original else ""
-    exact = [
-        award
-        for award in rows
-        if url_key(str(award["url"])) == key or (original_key and url_key(str(award["url"])) == original_key)
-    ]
-    scored: list[tuple[float, dict]] = []
+    scored: list[dict] = []
     for award in rows:
         name_tokens = award_tokens(str(award["name"]))
-        shared = title_tokens & name_tokens
-        if not _band_set(shared) and not _word_set(shared):
-            continue
         score = _pair_score(title_tokens, name_tokens)
-        if score >= _MATCH_MIN:
-            scored.append((score, award))
+        scored.append(
+            {
+                "id": str(award.get("id") or award_row_id(str(award["url"]))),
+                "title": str(award["name"]),
+                "link": str(award["url"]),
+                "score": round(score, 4),
+                "shared_band": bool(_band_set(title_tokens) & _band_set(name_tokens)),
+                "award": award,
+            }
+        )
+    scored.sort(key=lambda item: (-float(item["score"]), str(item["id"])))
+    best = float(scored[0]["score"]) if scored else 0.0
+    for item in scored:
+        item["candidate"] = float(item["score"]) > 0 and best - float(item["score"]) < _MATCH_MARGIN
+    return scored
+
+
+def _confident_award(scored: list[dict]) -> dict | None:
+    """One row, and only when it leads by the margin and shares a band token."""
     if not scored:
-        return exact, []
-    best = max(score for score, _award in scored)
-    contenders = [award for score, award in scored if best - score < _MATCH_MARGIN]
-    named = [award for award in contenders if _title_names(title_tokens, award, contenders)]
-    if len(named) >= 2:
-        return named, []
-    if len(named) == 1:
-        return named, []
-    if len(contenders) == 1:
-        return contenders, []
-    if exact and all(award in exact for award in contenders):
-        return exact, []
-    if exact and len(exact) == 1 and exact[0] in contenders and len(contenders) > 1:
-        return exact, []
-    return [], contenders
+        return None
+    best = scored[0]
+    second = float(scored[1]["score"]) if len(scored) > 1 else 0.0
+    if (
+        float(best["score"]) >= _MATCH_MIN
+        and float(best["score"]) - second >= _MATCH_MARGIN
+        and best["shared_band"]
+    ):
+        award = best.get("award")
+        return award if isinstance(award, dict) else None
+    return None
 
 
-def _display_title(seed: dict, body: bytes | None) -> str:
-    heading = page_heading(body) if body and is_html(body, "text/html") else ""
-    for value in (heading, str(seed.get("label") or ""), str(seed.get("name") or "")):
-        if _title_key(value):
-            return normalise(value)
-    return ""
+def _add_page(award: dict, page: dict) -> None:
+    if str(page["url"]) not in {str(item["url"]) for item in award["pages"]}:
+        award["pages"].append(page)
+
+
+def _question_rows(scored: list[dict]) -> list[dict]:
+    rows = [
+        {
+            "id": item["id"],
+            "title": item["title"],
+            "link": item["link"],
+            "score": item["score"],
+            "candidate": item["candidate"],
+        }
+        for item in scored
+    ]
+    rows.sort(key=lambda item: str(item["id"]))
+    return rows
 
 
 def _attach_seeds(
@@ -860,43 +912,38 @@ def _attach_seeds(
     seeds: list[dict],
     by_key: dict[str, dict],
     bodies: dict[str, bytes],
-    ambiguous: list[dict] | None = None,
+    uncertain: list[dict] | None = None,
 ) -> None:
+    rows = _index_awards(mapped)
+    owned = {str(page["url"]) for award in rows for page in award["pages"]}
     for seed in seeds:
         url = str(seed.get("url") or "")
         role = str(seed.get("role") or "")
         if not url or role == "index" or is_spectrum_awards_index(url):
             continue
         row = _page_for(url, by_key)
-        body = None
-        if row is not None:
-            body = bodies.get(str(row["url"]))
-        elif url in bodies:
-            body = bodies.get(url)
-        title = page_title_text(body)
-        matches, tied = _match_awards(mapped, url, title)
-        if tied:
-            if ambiguous is not None:
-                ambiguous.append(
-                    {
-                        "url": str(row["url"]) if row is not None else url,
-                        "candidates": [str(award["name"]) for award in tied],
-                    }
-                )
+        if row is None or str(row["url"]) in owned:
             continue
-        if matches:
-            for match in matches:
-                if row is not None and str(row["url"]) not in {str(page["url"]) for page in match["pages"]}:
-                    match["pages"].append(row)
+        body = bodies.get(str(row["url"]))
+        media = row.get("media_type")
+        title = page_title_text(body, str(media) if media else None)
+        text = isolate_main(body, str(media) if media else None) if body else ""
+        scored = _scored_rows(rows, title)
+        winner = _confident_award(scored)
+        if winner is not None:
+            _add_page(winner, row)
+            owned.add(str(row["url"]))
             continue
-        if row is None or role != "index_item":
+        if uncertain is None:
             continue
-        mapped.append(
+        uncertain.append(
             {
-                "name": _display_title(seed, body) or url,
-                "url": url,
-                "pages": [row],
-                "index_unlisted": True,
+                "url": str(row["url"]),
+                "title": title,
+                "url_leaf": _url_leaf(str(row["url"])),
+                "main_text": text[:_MATCH_TEXT],
+                "page": row,
+                "rows": _question_rows(scored),
             }
         )
 
@@ -1031,6 +1078,136 @@ def classify_reason_output(output: dict, main_text: str) -> dict:
         "span": verified,
         "basis": "documented" if explicit else "inferred",
     }
+
+
+def match_corpus(inputs: dict) -> str:
+    """The title, URL, path leaf, and main text a match span is checked against."""
+    parts = [
+        str(inputs.get("title") or ""),
+        str(inputs.get("url") or ""),
+        str(inputs.get("url_leaf") or ""),
+        str(inputs.get("main_text") or ""),
+    ]
+    return "\n".join(part for part in parts if part)
+
+
+def classify_match_output(output: dict, inputs: dict) -> dict:
+    """A verified choice of rows, a none decision, or {detail}."""
+    if not isinstance(output, dict):
+        return _fail("invalid_output")
+    rows = inputs.get("rows") if isinstance(inputs.get("rows"), list) else []
+    allowed = {str(row.get("id")) for row in rows if isinstance(row, dict) and row.get("id")}
+    none = output.get("none")
+    not_an_award = output.get("not_an_award")
+    row_ids = output.get("row_ids")
+    span = output.get("evidence_span")
+    if none is None and not row_ids and span is None:
+        return _fail("agent_null")
+    if not isinstance(span, str):
+        return _fail("invalid_output")
+    verified = verify_span(span, match_corpus(inputs))
+    if verified is None:
+        return _fail("span_unverified")
+    if none is True:
+        if row_ids or not isinstance(not_an_award, bool):
+            return _fail("invalid_output")
+        return {"none": True, "not_an_award": not_an_award, "evidence_span": verified}
+    if not isinstance(row_ids, list) or not row_ids:
+        return _fail("invalid_output")
+    cleaned: list[str] = []
+    for item in row_ids:
+        if not isinstance(item, str) or item not in allowed or item in cleaned:
+            return _fail("invalid_output")
+        cleaned.append(item)
+    return {"row_ids": cleaned, "evidence_span": verified}
+
+
+def _match_prompt(inputs: dict) -> str:
+    lines = [
+        "Decide which index rows this page belongs to. Do not search.",
+        "WebFetch and WebSearch stay denied.",
+        'Reply with JSON only: {"row_ids": ["..."], "none": false, "not_an_award": false, "evidence_span": "..."}.',
+        "row_ids are ids from the index rows below and may name several rows.",
+        "none true and not_an_award false means an award the index does not list.",
+        "none true and not_an_award true means a related document, not an award.",
+        "evidence_span is copied exactly from the title, the URL, or the page text, at most 400 characters.",
+        'If you cannot tell, reply {"row_ids": null, "none": null, "not_an_award": null, "evidence_span": null}.',
+        f"URL: {inputs.get('url') or ''}",
+        f"Title: {inputs.get('title') or ''}",
+        f"Path: {inputs.get('url_leaf') or ''}",
+        "Index rows:",
+    ]
+    for row in inputs.get("rows") or []:
+        if not isinstance(row, dict):
+            continue
+        mark = " candidate" if row.get("candidate") else ""
+        lines.append(
+            f"- {row.get('id')} score {row.get('score')}{mark}: {row.get('title')} <{row.get('link')}>"
+        )
+    lines.append("")
+    lines.append(str(inputs.get("main_text") or ""))
+    return "\n".join(lines)
+
+
+def match_for_page(
+    inputs: dict,
+    *,
+    session,
+    agent,
+    run_id: str | None = None,
+) -> dict:
+    """Ask which index rows a page belongs to. A pending handoff is {detail: pending}."""
+    if agent is None or session is None:
+        return _fail("not_reached")
+    from regintel.agents.runtime import AgentTask
+
+    completion = agent.complete(
+        session,
+        AgentTask(
+            task="page_understanding",
+            prompt=_match_prompt(inputs),
+            agent="reasoning",
+            kind="award_match",
+            inputs=inputs,
+            run_id=run_id or "",
+        ),
+    )
+    if completion.error == "pending":
+        return _fail("pending")
+    if not completion.ok:
+        if completion.error in REASON_DETAILS:
+            return _fail(str(completion.error))
+        return _fail("invalid_output")
+    payload = _payload(completion.text or "")
+    if payload is None:
+        return _fail("invalid_output")
+    return classify_match_output(payload, inputs)
+
+
+def apply_award_match(mapped: list[dict], item: dict, answer: dict) -> str:
+    """Attach a page to the chosen rows, or record an unlisted award or a related document."""
+    page = item.get("page")
+    if answer.get("row_ids"):
+        by_id = {str(award.get("id")): award for award in mapped}
+        for row_id in answer["row_ids"]:
+            award = by_id.get(str(row_id))
+            if award is not None and isinstance(page, dict):
+                _add_page(award, page)
+        return "attached"
+    if answer.get("none") is True and answer.get("not_an_award") is False and isinstance(page, dict):
+        mapped.append(
+            {
+                "id": award_row_id(str(item.get("url") or "")),
+                "name": str(item.get("title") or item.get("url") or ""),
+                "url": str(item.get("url") or ""),
+                "pages": [page],
+                "index_unlisted": True,
+            }
+        )
+        return "unlisted"
+    if answer.get("none") is True and answer.get("not_an_award") is True:
+        return "related"
+    return "open"
 
 
 def reason_for_award(

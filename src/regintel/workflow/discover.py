@@ -44,6 +44,7 @@ from regintel.workflow.engine import (
     set_run,
 )
 from regintel.workflow.reasons import (
+    apply_award_match,
     archive_fetch_order,
     awards_from_index,
     drop_sentences,
@@ -51,6 +52,7 @@ from regintel.workflow.reasons import (
     is_spectrum_awards_index,
     isolate_main,
     map_award_pages,
+    match_for_page,
     matching_fetch,
     reason_for_award,
     repeated_sentences,
@@ -596,10 +598,52 @@ def _attach_award_reasons(
     seed_rows = [
         {"url": seed.url, "label": seed.label, "name": seed.name, "role": seed.role} for seed in seeds
     ]
+    uncertain: list[dict] = []
+    mapped = map_award_pages(
+        awards, list(by_url.values()), bodies, seeds=seed_rows, uncertain=uncertain
+    )
     ambiguous: list[dict] = []
-    for award in map_award_pages(
-        awards, list(by_url.values()), bodies, seeds=seed_rows, ambiguous=ambiguous
-    ):
+    match_pending = False
+    for item in uncertain:
+        question = {
+            "url": item["url"],
+            "title": item["title"],
+            "url_leaf": item["url_leaf"],
+            "main_text": item["main_text"],
+            "rows": item["rows"],
+        }
+        answer = match_for_page(question, session=session, agent=agent, run_id=run_id)
+        if answer.get("row_ids") or answer.get("none") is True:
+            apply_award_match(mapped, item, answer)
+            continue
+        if answer.get("detail") == "agent_null":
+            ambiguous.append(item)
+            continue
+        match_pending = True
+    if match_pending:
+        for award in mapped:
+            pages = [
+                page
+                for page in award["pages"]
+                if not same_url(str(page["url"]), index_url) and page.get("url") in bodies
+            ]
+            if pages:
+                _ensure_award_recon(recon, award, pages[0])
+                continue
+            what = award["url"] or award["name"]
+            gaps.append(
+                {
+                    "host": host_of(what) if str(what).startswith(("http://", "https://")) else host_of(index_url),
+                    "http_status": None,
+                    "what": what,
+                    "why": "award_page_missing",
+                    "detail": "pending_match",
+                }
+            )
+        _record_match_gaps(gaps, ambiguous)
+        _clear_index_reasons(recon)
+        return
+    for award in mapped:
         attached = list(award["pages"])
         pages = [
             page
@@ -700,6 +744,28 @@ def _attach_award_reasons(
                 ),
             )
         )
+    _record_match_gaps(gaps, ambiguous)
+    _clear_index_reasons(recon)
+
+
+def _match_candidates(item: dict) -> list[dict]:
+    rows = [row for row in item.get("rows") or [] if isinstance(row, dict)]
+    marked = [row for row in rows if row.get("candidate")]
+    if not marked and rows:
+        best = max(float(row.get("score") or 0) for row in rows)
+        marked = [row for row in rows if float(row.get("score") or 0) == best]
+    return [
+        {
+            "id": row.get("id"),
+            "title": row.get("title"),
+            "link": row.get("link"),
+            "score": row.get("score"),
+        }
+        for row in marked
+    ]
+
+
+def _record_match_gaps(gaps: list[dict], ambiguous: list[dict]) -> None:
     for item in ambiguous:
         gaps.append(
             {
@@ -707,10 +773,14 @@ def _attach_award_reasons(
                 "http_status": None,
                 "what": item["url"],
                 "why": "ambiguous_award_match",
-                "detail": ", ".join(str(name) for name in item.get("candidates") or []),
-                "candidates": list(item.get("candidates") or []),
+                "detail": str(item.get("title") or ""),
+                "title": str(item.get("title") or ""),
+                "candidates": _match_candidates(item),
             }
         )
+
+
+def _clear_index_reasons(recon: list[dict]) -> None:
     for item in recon:
         if item.get("role") == "index" or is_spectrum_awards_index(str(item.get("url") or "")):
             item["why"] = None

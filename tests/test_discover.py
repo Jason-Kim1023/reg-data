@@ -1398,7 +1398,12 @@ def test_archive_hosts_try_https_before_http(db, tmp_path: Path):
     assert http_url not in stored
 
 
-def test_a_shared_page_clears_award_page_missing(db, tmp_path: Path):
+def test_a_shared_page_waits_for_the_orchestrator_then_both_rows_get_it(db, tmp_path: Path):
+    from dataclasses import replace
+
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+    from regintel.agents.runtime import AgentTask
+
     cardiff = "https://example.test/spectrum/spectrum-awards/cardiff"
     manchester = "https://example.test/spectrum/spectrum-awards/manchester"
     shared = "https://example.test/spectrum/shared"
@@ -1421,7 +1426,13 @@ def test_a_shared_page_clears_award_page_missing(db, tmp_path: Path):
             )
         return FetchResponse(status=404, headers={}, body=b"missing", url=url)
 
-    _prepared, result = _run(
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    prepared, result = _run(
         db,
         tmp_path,
         _raw(
@@ -1431,16 +1442,245 @@ def test_a_shared_page_clears_award_page_missing(db, tmp_path: Path):
             ]
         ),
         transport,
+        agent=agent,
     )
     assert result["status"] == "completed"
+    assert _gap_detail(db, cardiff, "award_page_missing") == "pending_match"
+    assert _gap_detail(db, manchester, "award_page_missing") == "pending_match"
+    assert (shared, "reason_not_found") not in _gap_reasons(db)
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id=prepared["run_id"]) == 1
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert line["kind"] == "award_match"
+    assert line["inputs"]["title"] == "3.6 GHz Cardiff and Manchester"
+    assert "Both cities were awarded." in line["inputs"]["main_text"]
+    assert {row["title"] for row in line["inputs"]["rows"] if row["candidate"]} == {
+        "3.6 GHz Cardiff",
+        "3.6 GHz Manchester",
+    }
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "row_ids": [row["id"] for row in line["inputs"]["rows"]],
+                "none": False,
+                "not_an_award": False,
+                "evidence_span": "this span was not on the page",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    rejected = import_answers(db, settings, bad)
+    assert rejected["ok"] is False
+    assert rejected["results"][0]["status"] == "span_unverified"
+    answer = tmp_path / "answer.jsonl"
+    answer.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "row_ids": [row["id"] for row in line["inputs"]["rows"]],
+                "none": False,
+                "not_an_award": False,
+                "evidence_span": "Cardiff and Manchester",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    assert import_answers(db, settings, answer)["applied"] == 1
+    done = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        agent=agent,
+    )
+    assert done["status"] == "completed"
     assert (cardiff, "award_page_missing") not in _gap_reasons(db)
     assert (manchester, "award_page_missing") not in _gap_reasons(db)
-    names = {item.get("award") for item in _reconciliation(db)}
-    assert "3.6 GHz Cardiff" in names
-    assert "3.6 GHz Manchester" in names
     rows = {item.get("award"): item for item in _reconciliation(db) if item.get("award")}
     assert rows["3.6 GHz Cardiff"].get("page_url") == shared
     assert rows["3.6 GHz Manchester"].get("page_url") == shared
+    later = tmp_path / "reasons.jsonl"
+    assert export_pending(db, later, run_id=prepared["run_id"]) == 2
+    kinds = [json.loads(raw)["kind"] for raw in later.read_text(encoding="utf-8").splitlines()]
+    assert kinds == ["award_reason", "award_reason"]
+    again = agent.complete(
+        db,
+        AgentTask(
+            task="page_understanding",
+            prompt="cached",
+            kind="award_match",
+            inputs=line["inputs"],
+            run_id=prepared["run_id"],
+        ),
+    )
+    assert again.ok is True
+    assert "Cardiff and Manchester" in again.text
+
+
+def test_a_related_page_is_not_an_award_and_a_null_match_keeps_the_scores(db, tmp_path: Path):
+    from dataclasses import replace
+
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+
+    award = "https://example.test/spectrum/spectrum-awards/800"
+    above = "https://example.test/spectrum/above-5"
+
+    def transport(url: str) -> FetchResponse:
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _ofcom(f'<table><tr><td>800 MHz</td><td><a href="{award}">Closed</a></td></tr></table>'),
+            )
+        if url == award:
+            return _ok(url, _ofcom("<h1>800 MHz</h1><p>The band was awarded.</p>"))
+        if url == above:
+            return _ok(url, _ofcom("<h1>Above 5 GHz</h1><p>This note is about higher frequencies.</p>"))
+        return FetchResponse(status=404, headers={}, body=b"missing", url=url)
+
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    prepared, _result = _run(
+        db,
+        tmp_path,
+        _raw(
+            [
+                _seed(_SPECTRUM_INDEX, role="index"),
+                _seed(award, role="index_item"),
+                _seed(above, role="index_item"),
+            ]
+        ),
+        transport,
+        agent=agent,
+    )
+    assert _gap_detail(db, award, "award_page_missing") is None
+    assert (award, "reason_not_found") not in _gap_reasons(db)
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id=prepared["run_id"]) == 1
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert line["kind"] == "award_match"
+    assert line["inputs"]["url"] == above
+    answer = tmp_path / "answer.jsonl"
+    answer.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "row_ids": None,
+                "none": True,
+                "not_an_award": True,
+                "evidence_span": "Above 5 GHz",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    assert import_answers(db, settings, answer)["applied"] == 1
+    done = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        agent=agent,
+    )
+    assert done["status"] == "completed"
+    names = {item.get("award") for item in _reconciliation(db)}
+    assert "Above 5 GHz" not in names
+    assert not any(item.get("index_unlisted") for item in _reconciliation(db))
+    reasons = tmp_path / "reasons.jsonl"
+    assert export_pending(db, reasons, run_id=prepared["run_id"]) == 1
+    exported = [json.loads(raw) for raw in reasons.read_text(encoding="utf-8").splitlines()]
+    assert exported[0]["kind"] == "award_reason"
+    assert exported[0]["inputs"]["award_name"] == "800 MHz"
+
+
+def test_a_null_match_records_the_title_and_the_candidate_scores(db, tmp_path: Path):
+    from dataclasses import replace
+
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+
+    award = "https://example.test/spectrum/spectrum-awards/800"
+    note = "https://example.test/spectrum/note"
+
+    def transport(url: str) -> FetchResponse:
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _ofcom(f'<table><tr><td>800 MHz</td><td><a href="{award}">Closed</a></td></tr></table>'),
+            )
+        if url == award:
+            return _ok(url, _ofcom("<h1>800 MHz</h1><p>The band was awarded.</p>"))
+        if url == note:
+            return _ok(url, _ofcom("<h1>Award statement</h1><p>No band is named in the title.</p>"))
+        return FetchResponse(status=404, headers={}, body=b"missing", url=url)
+
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    prepared, _result = _run(
+        db,
+        tmp_path,
+        _raw(
+            [
+                _seed(_SPECTRUM_INDEX, role="index"),
+                _seed(award, role="index_item"),
+                _seed(note, role="index_item"),
+            ]
+        ),
+        transport,
+        agent=agent,
+    )
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id=prepared["run_id"]) == 1
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    answer = tmp_path / "null.jsonl"
+    answer.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "row_ids": None,
+                "none": None,
+                "not_an_award": None,
+                "evidence_span": None,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    stored = import_answers(db, settings, answer)
+    assert stored["results"][0]["status"] == "null"
+    execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        agent=agent,
+    )
+    gap = next(item for item in _gap_groups(db) if item.get("why") == "ambiguous_award_match")
+    assert gap["what"] == note
+    assert gap["title"] == "Award statement"
+    assert gap["detail"] == "Award statement"
+    assert gap["candidates"]
+    assert all("score" in row and "title" in row for row in gap["candidates"])
+    assert not any(item.get("index_unlisted") for item in _reconciliation(db))
 
 
 def test_a_cloudflare_410_does_not_stop_the_host(db, tmp_path: Path):

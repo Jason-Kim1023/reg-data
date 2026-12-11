@@ -21,7 +21,12 @@ from regintel.config import Settings
 from regintel.db import all_, exec_, first
 from regintel.fetch.store import read_storage_uri, store_for
 from regintel.ingest.canonical import ensure_raw_object
-from regintel.workflow.reasons import AWARD_REASON_SCHEMA, classify_reason_output
+from regintel.workflow.reasons import (
+    AWARD_MATCH_SCHEMA,
+    AWARD_REASON_SCHEMA,
+    classify_match_output,
+    classify_reason_output,
+)
 
 _GENERIC_SCHEMA = {"text": "string"}
 
@@ -49,6 +54,8 @@ def _inputs(task: AgentTask) -> dict[str, Any]:
 def _schema(kind: str) -> dict[str, str]:
     if kind == "award_reason":
         return dict(AWARD_REASON_SCHEMA)
+    if kind == "award_match":
+        return dict(AWARD_MATCH_SCHEMA)
     return dict(_GENERIC_SCHEMA)
 
 
@@ -298,6 +305,8 @@ def _judge(blob: dict[str, Any], output: Any) -> tuple[str, dict[str, Any] | Non
         return "invalid_output", None
     kind = str(blob.get("kind") or "")
     inputs = blob.get("inputs") if isinstance(blob.get("inputs"), dict) else {}
+    if kind == "award_match":
+        return _judge_match(inputs, output)
     if kind == "award_reason" or "main_text" in inputs:
         classified = classify_reason_output(output, str(inputs.get("main_text") or ""))
         explicit = output.get("explicit")
@@ -323,6 +332,32 @@ def _judge(blob: dict[str, Any], output: Any) -> tuple[str, dict[str, Any] | Non
     if isinstance(output.get("text"), str) or "text" in output:
         return "ok", {"text": output.get("text")}
     return "invalid_output", None
+
+
+def _judge_match(inputs: dict[str, Any], output: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+    classified = classify_match_output(output, inputs)
+    if classified.get("detail") == "agent_null":
+        return "null", {
+            "row_ids": None,
+            "none": None,
+            "not_an_award": None,
+            "evidence_span": None,
+        }
+    if classified.get("detail"):
+        return str(classified["detail"]), None
+    if classified.get("none") is True:
+        return "ok", {
+            "row_ids": [],
+            "none": True,
+            "not_an_award": classified["not_an_award"],
+            "evidence_span": classified["evidence_span"],
+        }
+    return "ok", {
+        "row_ids": list(classified["row_ids"]),
+        "none": False,
+        "not_an_award": False,
+        "evidence_span": classified["evidence_span"],
+    }
 
 
 def _cached(session: Session, digest: str) -> AgentCompletion | None:

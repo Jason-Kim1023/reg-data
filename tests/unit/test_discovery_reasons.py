@@ -2,12 +2,16 @@
 
 from regintel.agents.runtime import AgentCompletion
 from regintel.workflow.reasons import (
+    apply_award_match,
     award_tokens,
     awards_from_index,
+    classify_match_output,
     drop_sentences,
     isolate_main,
     map_award_pages,
+    match_for_page,
     normalise,
+    page_title_text,
     reason_for,
     reason_for_award,
     repeated_sentences,
@@ -363,6 +367,7 @@ def test_a_seeded_page_matches_an_award_by_title_when_the_index_does_not_link_it
     assert [row["url"] for row in mapped[0]["pages"]] == [saved]
     extra = "https://example.test/unlisted"
     extra_body = _page("<h1>412-414 MHz</h1><p>The fee is rounded.</p>")
+    uncertain: list[dict] = []
     both = map_award_pages(
         awards,
         fetched + [{"url": extra, "media_type": "text/html"}],
@@ -371,11 +376,11 @@ def test_a_seeded_page_matches_an_award_by_title_when_the_index_does_not_link_it
             {"url": saved, "label": "870-876 MHz and 915-921 MHz", "name": "", "role": "index_item"},
             {"url": extra, "label": extra, "name": "", "role": "index_item"},
         ],
+        uncertain=uncertain,
     )
-    assert both[1]["name"] == "412-414 MHz"
-    assert both[1]["url"] == extra
-    assert both[1]["index_unlisted"] is True
+    assert len(both) == 1
     assert "index_unlisted" not in both[0]
+    assert [item["url"] for item in uncertain] == [extra]
 
 
 def test_status_words_are_not_the_award_name():
@@ -404,18 +409,31 @@ def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
     index_url = "https://www.ofcom.org.uk/spectrum/spectrum-awards/800-2600"
     seed_url = "https://example.test/spectrum/2-6-ghz-auction"
     awards = [{"name": "800 MHz and 2.6 GHz", "url": index_url}]
-    body = _page("<h1>2.6 GHz auction</h1><p>The band was awarded.</p>")
-    mapped = map_award_pages(
+    partial = _page("<h1>2.6 GHz auction</h1><p>The band was awarded.</p>")
+    waiting: list[dict] = []
+    held = map_award_pages(
         awards,
         [{"url": seed_url, "media_type": "text/html"}],
-        {seed_url: body},
+        {seed_url: partial},
         seeds=[{"url": seed_url, "label": seed_url, "name": "2.6 GHz award", "role": "index_item"}],
+        uncertain=waiting,
+    )
+    assert held[0]["pages"] == []
+    assert waiting and waiting[0]["url"] == seed_url
+    exact_url = "https://example.test/spectrum/800-and-2-6"
+    exact = _page("<h1>800 MHz and 2.6 GHz</h1><p>The band was awarded.</p>")
+    mapped = map_award_pages(
+        awards,
+        [{"url": exact_url, "media_type": "text/html"}],
+        {exact_url: exact},
+        seeds=[{"url": exact_url, "label": exact_url, "name": "", "role": "index_item"}],
     )
     assert len(mapped) == 1
-    assert [row["url"] for row in mapped[0]["pages"]] == [seed_url]
+    assert [row["url"] for row in mapped[0]["pages"]] == [exact_url]
     assert "index_unlisted" not in mapped[0]
     shared = "https://example.test/shared"
     shared_body = _page("<h1>3.6 GHz Cardiff and Manchester</h1><p>Both cities were awarded.</p>")
+    tied: list[dict] = []
     both = map_award_pages(
         [
             {"name": "3.6 GHz Cardiff", "url": "https://example.test/cardiff"},
@@ -424,10 +442,15 @@ def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
         [{"url": shared, "media_type": "text/html"}],
         {shared: shared_body},
         seeds=[{"url": shared, "label": "3.6 GHz Cardiff and Manchester", "name": "", "role": "index_item"}],
+        uncertain=tied,
     )
     assert len(both) == 2
-    assert all(shared in [page["url"] for page in row["pages"]] for row in both)
-    assert all(not row.get("index_unlisted") for row in both)
+    assert all(not row["pages"] for row in both)
+    assert tied and tied[0]["title"] == "3.6 GHz Cardiff and Manchester"
+    assert {row["title"] for row in tied[0]["rows"] if row["candidate"]} == {
+        "3.6 GHz Cardiff",
+        "3.6 GHz Manchester",
+    }
     fwa_only = "https://example.test/fwa"
     fwa_body = _page("<h1>3.6 GHz FWA</h1><p>Fixed wireless.</p>")
     chosen = map_award_pages(
@@ -444,6 +467,7 @@ def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
     first = "https://example.test/pseudo-a"
     second = "https://example.test/pseudo-b"
     pseudo_body = _page("<h1>26 GHz Manchester</h1><p>One city.</p>")
+    queued: list[dict] = []
     unlisted = map_award_pages(
         [{"name": "10 GHz", "url": "https://example.test/ten"}],
         [
@@ -455,10 +479,10 @@ def test_normalised_titles_and_slugs_match_without_a_duplicate_award():
             {"url": first, "label": "26 GHz Manchester", "name": "", "role": "index_item"},
             {"url": second, "label": "26 GHz Manchester", "name": "", "role": "index_item"},
         ],
+        uncertain=queued,
     )
-    extras = [row for row in unlisted if row.get("index_unlisted")]
-    assert len(extras) == 2
-    assert all(len(row["pages"]) == 1 for row in extras)
+    assert not any(row.get("index_unlisted") for row in unlisted)
+    assert {item["url"] for item in queued} == {first, second}
 
 
 def test_related_cards_are_not_part_of_the_award_text():
@@ -507,7 +531,6 @@ def test_title_tokens_ignore_the_archive_host_and_close_scores_do_not_attach():
     assert "800mhz" in award_tokens("DDR")
     assert "2100mhz" in award_tokens("3G mobile")
     assert "2100mhz" in award_tokens("Third generation mobile")
-    ambiguous: list[dict] = []
     page = "https://example.test/shared-band"
     body = _page("<h1>2.3 GHz</h1><p>The band was awarded.</p>")
     mapped = map_award_pages(
@@ -518,20 +541,39 @@ def test_title_tokens_ignore_the_archive_host_and_close_scores_do_not_attach():
         [{"url": page, "media_type": "text/html"}],
         {page: body},
         seeds=[{"url": page, "label": page, "name": "", "role": "index_item"}],
-        ambiguous=ambiguous,
     )
-    assert all(not row["pages"] for row in mapped)
-    assert ambiguous and page in ambiguous[0]["url"]
-    assert set(ambiguous[0]["candidates"]) == {"2.3 GHz", "2.3 and 3.4 GHz"}
+    assert [row["url"] for row in mapped[0]["pages"]] == [page]
+    assert mapped[1]["pages"] == []
+    tied_page = "https://example.test/east-west"
+    tied_body = _page("<h1>2.3 GHz</h1><p>The band was awarded.</p>")
+    tied: list[dict] = []
+    map_award_pages(
+        [
+            {"name": "2.3 GHz east", "url": "https://example.test/east"},
+            {"name": "2.3 GHz west", "url": "https://example.test/west"},
+        ],
+        [{"url": tied_page, "media_type": "text/html"}],
+        {tied_page: tied_body},
+        seeds=[{"url": tied_page, "label": tied_page, "name": "", "role": "index_item"}],
+        uncertain=tied,
+    )
+    assert tied and {row["title"] for row in tied[0]["rows"] if row["candidate"]} == {
+        "2.3 GHz east",
+        "2.3 GHz west",
+    }
     url_only = "https://example.test/spectrum/800mhz"
     statement = _page("<h1>Award statement</h1><p>No band is named in the title.</p>")
+    open_pages: list[dict] = []
     untouched = map_award_pages(
         [{"name": "800 MHz", "url": "https://example.test/eight-hundred"}],
         [{"url": url_only, "media_type": "text/html"}],
         {url_only: statement},
         seeds=[{"url": url_only, "label": url_only, "name": "800 MHz", "role": "index_item"}],
+        uncertain=open_pages,
     )
     assert untouched[0]["pages"] == []
+    assert not any(row.get("index_unlisted") for row in untouched)
+    assert open_pages and open_pages[0]["url"] == url_only
 
 
 def test_a_span_past_the_old_cutoff_is_in_the_question_and_verifies():
@@ -560,3 +602,87 @@ def test_a_span_past_the_old_cutoff_is_in_the_question_and_verifies():
     assert found["span"] == tail
     assert tail in seen[0]
     assert len(seen[0]) > 16000
+
+
+def test_a_pdf_title_uses_metadata_then_the_first_heading_lines(monkeypatch):
+    body = b"%PDF-1.4\n"
+    monkeypatch.setattr("regintel.workflow.reasons._pdf_metadata_title", lambda raw: "Above 5 GHz")
+    assert page_title_text(body, "application/pdf") == "Above 5 GHz"
+    monkeypatch.setattr("regintel.workflow.reasons._pdf_metadata_title", lambda raw: "")
+    monkeypatch.setattr(
+        "regintel.workflow.reasons._pdf_raw_text",
+        lambda raw: "\n\nAbove 5 GHz\nThis paragraph is far too long to be a heading and keeps going well past one hundred characters so it is not the title.\n",
+    )
+    assert page_title_text(body, "application/pdf") == "Above 5 GHz"
+
+
+def test_a_match_answer_attaches_named_rows_and_a_related_page_is_not_an_award():
+    page = "https://example.test/shared"
+    body = _page("<h1>3.6 GHz Cardiff and Manchester</h1><p>Both cities were awarded.</p>")
+    uncertain: list[dict] = []
+    mapped = map_award_pages(
+        [
+            {"name": "3.6 GHz Cardiff", "url": "https://example.test/cardiff"},
+            {"name": "3.6 GHz Manchester", "url": "https://example.test/manchester"},
+        ],
+        [{"url": page, "media_type": "text/html"}],
+        {page: body},
+        seeds=[{"url": page, "label": page, "name": "", "role": "index_item"}],
+        uncertain=uncertain,
+    )
+    question = {key: uncertain[0][key] for key in ("url", "title", "url_leaf", "main_text", "rows")}
+    ids = [row["id"] for row in question["rows"]]
+    seen: list[str] = []
+
+    class _MatchAgent:
+        def complete(self, session, task):
+            del session
+            seen.append(task.kind)
+            assert task.kind == "award_match"
+            assert "Cardiff and Manchester" in task.inputs["title"]
+            assert task.inputs["main_text"].startswith("3.6 GHz Cardiff and Manchester")
+            assert len(task.inputs["main_text"]) <= 1500
+            return AgentCompletion(
+                ok=True,
+                text=(
+                    '{"row_ids": ' + str(ids).replace("'", '"') + ', "none": false, '
+                    '"not_an_award": false, "evidence_span": "Cardiff and Manchester"}'
+                ),
+                error=None,
+                exit_code=0,
+                duration_ms=1,
+                tokens_in=None,
+                tokens_out=None,
+                prompt_hash="abc",
+                output_sha256=None,
+            )
+
+    answer = match_for_page(question, session=object(), agent=_MatchAgent())
+    assert seen == ["award_match"]
+    assert apply_award_match(mapped, uncertain[0], answer) == "attached"
+    assert all(page in [item["url"] for item in row["pages"]] for row in mapped)
+    related = {
+        "url": "https://example.test/above",
+        "title": "Above 5 GHz",
+        "page": {"url": "https://example.test/above"},
+    }
+    related_answer = classify_match_output(
+        {"row_ids": None, "none": True, "not_an_award": True, "evidence_span": "Above 5 GHz"},
+        {"title": "Above 5 GHz", "url": related["url"], "url_leaf": "above", "main_text": "Above 5 GHz", "rows": []},
+    )
+    assert apply_award_match(mapped, related, related_answer) == "related"
+    assert not any(row.get("index_unlisted") for row in mapped)
+    unlisted_answer = classify_match_output(
+        {"row_ids": None, "none": True, "not_an_award": False, "evidence_span": "Above 5 GHz"},
+        {"title": "Above 5 GHz", "url": related["url"], "url_leaf": "above", "main_text": "Above 5 GHz", "rows": []},
+    )
+    assert apply_award_match([], related, unlisted_answer) == "unlisted"
+    missed = classify_match_output(
+        {"evidence_span": "not on the page"},
+        question,
+    )
+    assert missed["detail"] == "span_unverified"
+    assert classify_match_output(
+        {"row_ids": None, "none": None, "not_an_award": None, "evidence_span": None},
+        question,
+    )["detail"] == "agent_null"
