@@ -436,6 +436,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="how the file was saved. browser_download is a real browser save, not a second client",
     )
 
+    agent = sub.add_parser(
+        "agent",
+        help="handoff questions for the orchestrator",
+        description=(
+            "Export pending agent questions and import answers. "
+            "Handoff is the runtime when no grok binary and no XAI key are configured. "
+            "The fixture runtime is for tests."
+        ),
+    )
+    agent_sub = agent.add_subparsers(dest="agent_cmd", required=True)
+    agent_pending = agent_sub.add_parser(
+        "pending",
+        help="write pending handoff questions as JSONL",
+        description="One JSON object per line: request_id, kind, inputs, and output_schema.",
+    )
+    agent_pending.add_argument("--run", default=None, help="only questions for this discover run id")
+    agent_pending.add_argument("--out", required=True, help="JSONL file to write")
+    agent_answer = agent_sub.add_parser(
+        "answer",
+        help="import orchestrator answers and verify spans",
+        description=(
+            "Each line names request_id and the output. "
+            "An award span must be an exact substring of the stored main text."
+        ),
+    )
+    agent_answer.add_argument("--file", required=True, help="JSONL file of answers")
+
     fetch = sub.add_parser(
         "fetch",
         help="one guarded GET or Playwright download",
@@ -491,6 +518,18 @@ def _discover_input(args) -> dict:
     if args.jurisdiction_name:
         raw["jurisdiction_name"] = args.jurisdiction_name
     return raw
+
+
+def _agent_handoff(session, settings, args) -> int:
+    from regintel.agents.handoff import export_pending, import_answers
+
+    if args.agent_cmd == "pending":
+        count = export_pending(session, args.out, run_id=args.run)
+        print(json.dumps({"ok": True, "pending": count, "out": args.out}))
+        return 0
+    payload = import_answers(session, settings, args.file)
+    print(json.dumps(payload))
+    return 0 if payload.get("ok") else 1
 
 
 def _source_discover(session, settings, args) -> int:
@@ -580,7 +619,9 @@ def _source_resume(session, settings, run_id: str) -> int:
     transport = None
     browser = None
     delay = 0
-    agent = None
+    from regintel.agents.runtime import runtime_for
+
+    agent = runtime_for(settings)
     if settings.live_http:
         from regintel.runtime.worker import Worker
 
@@ -1054,6 +1095,8 @@ def main(argv: list[str] | None = None) -> int:
             payload = {"ok": result.status == "completed", "status": result.status, "detail": result.detail}
             print(json.dumps(payload, indent=2, default=str))
             return 0 if payload["ok"] else 1
+        if args.cmd == "agent":
+            return _agent_handoff(session, settings, args)
         if args.cmd == "source":
             return _source_discover(session, settings, args)
         if args.cmd == "fetch":

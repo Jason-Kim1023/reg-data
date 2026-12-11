@@ -73,6 +73,8 @@ def test_discovery_prompt_skips_the_facts_files_and_the_answer_key():
         "--source-url https://example.test/a --obtained-via browser_download"
     )
     assert command_allowed("regintel source discover --resume 00000000-0000-0000-0000-000000000001")
+    assert command_allowed("regintel agent pending --run 00000000-0000-0000-0000-000000000001 --out q.jsonl")
+    assert command_allowed("regintel agent answer --file q.jsonl")
 
 
 def test_template_guess_stays_a_label():

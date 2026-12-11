@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +47,19 @@ class Settings:
         return not self.live_http
 
 
+def _agent_runtime() -> str:
+    """fixture is tests and CI. grok_cli needs a binary or a key. Otherwise handoff."""
+    chosen = os.environ.get("AGENT_RUNTIME", "").strip()
+    if chosen:
+        return chosen
+    if os.environ.get("XAI_API_KEY", "").strip():
+        return "grok_cli"
+    binary = os.environ.get("REGINTEL_GROK_BIN", "grok")
+    if Path(binary).is_file() or shutil.which(binary):
+        return "grok_cli"
+    return "handoff"
+
+
 def load_settings() -> Settings:
     root = repo_root()
     history = os.environ.get("REGINTEL_HISTORY_MODE", "sample")
@@ -59,7 +73,7 @@ def load_settings() -> Settings:
             "postgresql+psycopg://regintel:regintel@127.0.0.1:5432/regintel",
         ),
         object_store_url=os.environ.get("OBJECT_STORE_URL", f"file://{root / '.data' / 'objects'}"),
-        agent_runtime=os.environ.get("AGENT_RUNTIME", "fixture"),
+        agent_runtime=_agent_runtime(),
         history_mode=history,
         live_http=live,
         allow_demo_key=allow_demo,

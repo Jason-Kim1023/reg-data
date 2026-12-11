@@ -322,15 +322,25 @@ def test_cli_prepares_a_discover_run_without_live_http(db, tmp_path: Path):
     assert fetch == 0
 
 
-def _gap_reasons(db) -> set[tuple[str, str]]:
+def _gap_groups(db) -> list[dict]:
     groups = db.execute(text("SELECT gaps FROM quality.coverage_report")).scalars().all()
-    reasons = set()
+    found: list[dict] = []
     for group in groups:
         if isinstance(group, str):
             group = json.loads(group)
-        for gap in group or []:
-            reasons.add((gap.get("what"), gap.get("why")))
-    return reasons
+        found.extend(group or [])
+    return found
+
+
+def _gap_reasons(db) -> set[tuple[str, str]]:
+    return {(gap.get("what"), gap.get("why")) for gap in _gap_groups(db)}
+
+
+def _gap_detail(db, what: str, why: str) -> str | None:
+    for gap in _gap_groups(db):
+        if gap.get("what") == what and gap.get("why") == why:
+            return gap.get("detail")
+    return None
 
 
 def _worker(db, tmp_path: Path, transport):
@@ -840,9 +850,9 @@ class _ReasonAgent:
         del session
         self.prompts.append(task.prompt)
         if "870-876 MHz" in task.prompt:
-            payload = {"label": "licence-exempt", "reason": _EXEMPT, "span": _EXEMPT}
+            payload = {"label": "licence-exempt", "reason": _EXEMPT, "span": _EXEMPT, "explicit": True}
         elif "1785-1805 MHz" in task.prompt:
-            payload = {"label": "superseded", "reason": _LATER, "span": _LATER}
+            payload = {"label": "superseded", "reason": _LATER, "span": _LATER, "explicit": True}
         elif "412-414 MHz" in task.prompt:
             payload = {"label": "online safety", "reason": "regulated services", "span": _FOOTER}
         else:
@@ -1056,9 +1066,111 @@ def test_reasons_attach_to_awards_and_a_bad_span_is_a_gap(db, tmp_path: Path):
     assert reasons[_EXEMPT_URL]["reason_basis"] == "documented"
     assert reasons[_ROUNDED_URL]["why"] is None
     assert (_ROUNDED_URL, "reason_not_found") in _gap_reasons(db)
+    assert _gap_detail(db, _ROUNDED_URL, "reason_not_found") == "span_unverified"
     assert (_EXEMPT_URL, "reason_not_found") not in _gap_reasons(db)
     for line in result["inventory"].splitlines():
         if f"observed {_SPECTRUM_INDEX} role" in line:
             assert " why " not in line
         if f"observed {_EXEMPT_URL} role" in line:
             assert f"why {_EXEMPT}" in line
+
+
+def test_handoff_asks_once_and_a_missing_award_page_is_a_gap(db, tmp_path: Path):
+    from dataclasses import replace
+
+    from regintel.agents.handoff import HandoffRuntime, export_pending, import_answers
+
+    archive = "https://webarchive.nationalarchives.gov.uk/ukgwa/2016/exempt"
+    missing = "https://www.ofcom.org.uk/spectrum/frequencies/rounded"
+    news = "https://www.ofcom.org.uk/news/2024/sale"
+
+    def transport(url: str) -> FetchResponse:
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _ofcom(
+                    "<table>"
+                    f"<tr><td>870-876 MHz and 915-921 MHz</td><td><a href=\"{archive}\">Completed</a></td></tr>"
+                    f"<tr><td>412-414 MHz rounded fee</td><td><a href=\"{missing}\">Completed</a></td></tr>"
+                    "</table>"
+                    f"<ul><li><a href=\"{news}\">Ofcom announces a sale</a></li></ul>"
+                ),
+            )
+        if url == archive:
+            return _ok(url, _ofcom(f"<h1>870-876 MHz and 915-921 MHz</h1><p>{_EXEMPT}</p>"))
+        raise AssertionError(url)
+
+    settings = replace(
+        load_settings(),
+        object_store_url=f"file://{tmp_path}/objects",
+        agent_runtime="handoff",
+    )
+    agent = HandoffRuntime(settings)
+    raw = _raw(
+        [
+            _seed(_SPECTRUM_INDEX, role="index"),
+            _seed(archive, role="index_item"),
+        ]
+    )
+    prepared, result = _run(db, tmp_path, raw, transport, agent=agent)
+    assert result["status"] == "completed"
+    assert (archive, "reason_not_found") in _gap_reasons(db)
+    assert _gap_detail(db, archive, "reason_not_found") == "pending"
+    assert (missing, "award_page_missing") in _gap_reasons(db)
+    assert all(news not in str(gap.get("what")) for gap in _gap_groups(db))
+    assert "detail pending" in result["inventory"]
+    count = db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()
+    assert int(count) == 1
+    retried = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        agent=agent,
+    )
+    assert retried["status"] == "completed"
+    assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1
+    out = tmp_path / "pending.jsonl"
+    assert export_pending(db, out, run_id=prepared["run_id"]) == 1
+    line = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert line["inputs"]["award_name"] == "870-876 MHz and 915-921 MHz"
+    assert _EXEMPT in line["inputs"]["main_text"]
+    assert _FOOTER not in line["inputs"]["main_text"]
+    assert _COOKIE not in line["inputs"]["main_text"]
+    answer = tmp_path / "answer.jsonl"
+    answer.write_text(
+        json.dumps(
+            {
+                "request_id": line["request_id"],
+                "label": "licence-exempt",
+                "reason": _EXEMPT,
+                "span": _EXEMPT,
+                "explicit": True,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    imported = import_answers(db, settings, answer)
+    assert imported["applied"] == 1
+    done = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        host_delay_s=0,
+        agent=agent,
+    )
+    assert done["status"] == "completed"
+    reasons = {item["url"]: item for item in _reconciliation(db)}
+    assert reasons[archive]["why"] == _EXEMPT
+    assert reasons[archive]["reason_basis"] == "documented"
+    assert reasons[_SPECTRUM_INDEX]["why"] is None
+    assert (archive, "reason_not_found") not in _gap_reasons(db)
+    assert (missing, "award_page_missing") in _gap_reasons(db)
+    assert int(db.execute(text("SELECT count(*) FROM audit.agent_run WHERE runtime = 'handoff'")).scalar()) == 1

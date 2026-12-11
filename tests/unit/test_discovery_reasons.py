@@ -91,6 +91,25 @@ class _Agent:
         )
 
 
+class _Status:
+    def __init__(self, error: str) -> None:
+        self.error = error
+
+    def complete(self, session, task):
+        del session, task
+        return AgentCompletion(
+            ok=False,
+            text="",
+            error=self.error,
+            exit_code=1,
+            duration_ms=1,
+            tokens_in=None,
+            tokens_out=None,
+            prompt_hash="abc",
+            output_sha256=None,
+        )
+
+
 def test_main_content_drops_nav_footer_cookies_and_the_online_safety_block():
     text = isolate_main(_page(f"<p>{_EXEMPT}</p>"), "text/html")
     assert _EXEMPT in text
@@ -208,7 +227,7 @@ def test_the_agent_sees_the_award_name_and_main_text_only():
         + _EXEMPT
         + '", "span": "'
         + _EXEMPT
-        + '"}'
+        + '", "explicit": true}'
     )
     found = reason_for_award(text, "870-876 MHz and 915-921 MHz", session=object(), agent=agent)
     assert found == {"label": "licence-exempt", "why": _EXEMPT, "span": _EXEMPT, "basis": "documented"}
@@ -230,16 +249,33 @@ def test_a_footer_span_or_a_missing_agent_is_not_a_reason():
         session=object(),
         agent=_Agent('{"label": "online safety", "reason": "regulated services", "span": "' + _FOOTER + '"}'),
     )
-    assert quoted is None
-    assert reason_for_award(text, "870-876 MHz", session=object(), agent=None) is None
-    assert reason_for_award(text, "870-876 MHz", session=None, agent=_Agent("{}")) is None
+    assert quoted["detail"] == "span_unverified"
+    assert "why" not in quoted
+    assert reason_for_award(text, "870-876 MHz", session=object(), agent=None)["detail"] == "not_reached"
+    assert reason_for_award(text, "870-876 MHz", session=None, agent=_Agent("{}"))["detail"] == "not_reached"
     invented = reason_for_award(
         text,
         "870-876 MHz",
         session=object(),
         agent=_Agent('{"label": "no fee", "reason": "no fee", "span": "this span was not on the page"}'),
     )
-    assert invented is None
+    assert invented["detail"] == "span_unverified"
+    pending = reason_for_award(
+        text,
+        "870-876 MHz",
+        session=object(),
+        agent=_Status("pending"),
+    )
+    assert pending["detail"] == "pending"
+    invalid = reason_for_award(text, "870-876 MHz", session=object(), agent=_Agent("not json"))
+    assert invalid["detail"] == "invalid_output"
+    empty = reason_for_award(
+        text,
+        "870-876 MHz",
+        session=object(),
+        agent=_Agent('{"label": null, "reason": null, "span": null}'),
+    )
+    assert empty["detail"] == "agent_null"
     assert reason_for(_page(f"<p>{_EXEMPT}</p>"), "text/html", role="index", session=object(), agent=_Agent("{}")) is None
 
 
@@ -258,7 +294,7 @@ def test_a_paraphrase_is_inferred_and_an_explicit_span_is_documented():
     assert inferred is not None
     assert inferred["basis"] == "inferred"
     assert inferred["why"] == "the notice does not state the fee"
-    explicit = reason_for_award(
+    keyword = reason_for_award(
         _EXEMPT,
         "870 MHz",
         session=object(),
@@ -266,6 +302,73 @@ def test_a_paraphrase_is_inferred_and_an_explicit_span_is_documented():
             '{"label": "licence-exempt", "reason": "not sold as an auction", "span": "' + _EXEMPT + '"}'
         ),
     )
-    assert explicit is not None
+    assert keyword is not None
+    assert keyword["basis"] == "inferred"
+    assert keyword["why"] == "not sold as an auction"
+    explicit = reason_for_award(
+        _EXEMPT,
+        "870 MHz",
+        session=object(),
+        agent=_Agent(
+            '{"label": "licence-exempt", "reason": "not sold as an auction", "span": "'
+            + _EXEMPT
+            + '", "explicit": true}'
+        ),
+    )
     assert explicit["basis"] == "documented"
     assert explicit["why"] == "not sold as an auction"
+
+
+def test_index_rows_use_the_award_title_and_accept_archive_links():
+    archive = (
+        "https://webarchive.nationalarchives.gov.uk/ukgwa/20160702102655/"
+        "http://stakeholders.ofcom.org.uk/spectrum/spectrum-awards/800mhz/"
+    )
+    other = "https://www.ofcom.org.uk/spectrum/frequencies/above-5ghz"
+    main = f"""
+<table>
+  <tr>
+    <td>800 MHz and 2.6 GHz</td>
+    <td><a href="{archive}">Completed</a></td>
+  </tr>
+  <tr>
+    <td><a href="{other}">26 GHz and 40 GHz</a></td>
+  </tr>
+  <tr>
+    <td><a href="/news/2024/spectrum-sale">Ofcom announces a sale</a></td>
+  </tr>
+</table>
+"""
+    awards = awards_from_index(_page(main), _INDEX)
+    assert awards == [
+        {"name": "800 MHz and 2.6 GHz", "url": archive},
+        {"name": "26 GHz and 40 GHz", "url": other},
+    ]
+
+
+def test_a_seeded_page_matches_an_award_by_title_when_the_index_does_not_link_it():
+    award_url = "https://www.ofcom.org.uk/spectrum/spectrum-awards/870-915"
+    saved = "https://example.test/saved-award"
+    awards = [{"name": "870-876 MHz and 915-921 MHz", "url": award_url}]
+    body = _page("<h1>870-876 MHz and 915-921 MHz</h1><p>These frequencies are licence-exempt.</p>")
+    fetched = [{"url": saved, "media_type": "text/html"}]
+    mapped = map_award_pages(
+        awards,
+        fetched,
+        {saved: body},
+        seeds=[{"url": saved, "label": saved, "name": "", "role": "index_item"}],
+    )
+    assert [row["url"] for row in mapped[0]["pages"]] == [saved]
+    extra = "https://example.test/unlisted"
+    extra_body = _page("<h1>412-414 MHz</h1><p>The fee is rounded.</p>")
+    both = map_award_pages(
+        awards,
+        fetched + [{"url": extra, "media_type": "text/html"}],
+        {saved: body, extra: extra_body},
+        seeds=[
+            {"url": saved, "label": "870-876 MHz and 915-921 MHz", "name": "", "role": "index_item"},
+            {"url": extra, "label": extra, "name": "", "role": "index_item"},
+        ],
+    )
+    assert both[1]["name"] == "412-414 MHz"
+    assert both[1]["url"] == extra

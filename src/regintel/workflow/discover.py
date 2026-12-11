@@ -546,6 +546,7 @@ def _attach_award_reasons(
     gaps: list[dict],
     claims: list[Claim],
     agent,
+    run_id: str | None = None,
 ) -> None:
     """One reason per award listed on a spectrum awards index. The index row stays empty."""
     index_url = next(
@@ -575,13 +576,25 @@ def _attach_award_reasons(
         isolated[url] = text
         host_pages.append((_site(host_of(url)), text))
     banned = repeated_sentences(host_pages)
-    for award in map_award_pages(awards, list(by_url.values()), bodies):
+    seed_rows = [
+        {"url": seed.url, "label": seed.label, "name": seed.name, "role": seed.role} for seed in seeds
+    ]
+    for award in map_award_pages(awards, list(by_url.values()), bodies, seeds=seed_rows):
         pages = [
             page
             for page in award["pages"]
             if not same_url(str(page["url"]), index_url) and page.get("url") in bodies
         ]
         if not pages:
+            what = award["url"] or award["name"]
+            gaps.append(
+                {
+                    "host": host_of(what) if str(what).startswith(("http://", "https://")) else host_of(index_url),
+                    "http_status": None,
+                    "what": what,
+                    "why": "award_page_missing",
+                }
+            )
             continue
         chunks: list[str] = []
         prepared: list[tuple[dict, str]] = []
@@ -598,7 +611,9 @@ def _attach_award_reasons(
                 chunks.append(text)
         combined = "\n\n".join(chunks)
         found = (
-            reason_for_award(combined, award["name"], session=session, agent=agent) if combined else None
+            reason_for_award(combined, award["name"], session=session, agent=agent, run_id=run_id)
+            if combined
+            else {"detail": "not_reached"}
         )
         target = _recon_row(recon, award["url"])
         if target is None or target.get("role") == "index":
@@ -610,14 +625,16 @@ def _attach_award_reasons(
                 ),
                 None,
             )
-        if found is None:
+        if not found.get("why"):
             what = award["url"] if target is None else str(target["url"])
+            detail = str(found.get("detail") or "not_reached")
             gaps.append(
                 {
                     "host": host_of(what),
                     "http_status": 200,
                     "what": what,
                     "why": "reason_not_found",
+                    "detail": detail,
                 }
             )
             if target is not None:
@@ -670,6 +687,7 @@ def _artifact_for(
     observations: list[dict],
     overflow: tuple[Seed, ...],
     agent=None,
+    run_id: str | None = None,
 ) -> tuple[dict, list[dict], str, float]:
     by_url = {}
     for row in fetches:
@@ -787,6 +805,7 @@ def _artifact_for(
         gaps=gaps,
         claims=claims,
         agent=agent,
+        run_id=run_id,
     )
     index_fetched = any(seed.role == "index" and seed.url in by_url for seed in seeds)
     any_item = any(seed.role == "index_item" for seed in request.seeds)
@@ -1153,6 +1172,7 @@ def execute_discover(
             observations=observations,
             overflow=overflow_here,
             agent=agent,
+            run_id=str(run_id),
         )
         assert_phase1_payload(session, payload)
         summary: dict[str, int] = {}
@@ -1322,7 +1342,9 @@ def render_inventory(session: Session, run_id: UUID) -> str:
         if isinstance(gap_rows, str):
             gap_rows = json.loads(gap_rows)
         for gap in gap_rows or []:
-            lines.append(f"  gap {gap.get('why')} {gap.get('what')}")
+            detail = gap.get("detail")
+            suffix = f" detail {detail}" if detail else ""
+            lines.append(f"  gap {gap.get('why')} {gap.get('what')}{suffix}")
     return "\n".join(lines)
 
 

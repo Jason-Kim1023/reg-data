@@ -14,7 +14,8 @@ An `index` seed for the regulator's list, and one `index_item` seed for each ite
 2. Confirm the inventory has one line per item: `observed` with status, media type, and sha256, or `gap` with a reason.
 3. If the index was fetched and no `index_item` seeds were supplied, the gap reason is `index_fetched_without_items`. Add the items and run the command again with a new input.
 4. A second run of the same input adds no artifact version. Resume after a crash is the same command; the worker continues from `workflow.backfill_checkpoint`.
-5. On a spectrum awards index, read each award's name and link from the page. A reason is quoted from the main text of that award's own pages. The index row has no reason. A span that is not in that text is a gap `reason_not_found`.
+5. On a spectrum awards index, read each award from a table or list row. The title is the row's title, not generic link text such as Completed. The link may be `webarchive.nationalarchives.gov.uk` or another Ofcom path. A news or article URL is not an award. A seeded page whose title or URL matches an award is that award's page even when the index does not link it. An award with no fetched page is a gap `award_page_missing`. The index row has no reason.
+6. A reason is quoted from that award's main text. The answer is `label`, `reason`, `span`, and `explicit`. `documented` requires `explicit` true and a span that is in the text. A keyword is only a hint. When no grok binary and no XAI key are configured, export the question with `regintel agent pending --run <id> --out questions.jsonl`, answer it with `regintel agent answer --file answers.jsonl`, then `regintel source discover --resume`. A resume does not ask a question that already has an answer. A missing reason is a gap `reason_not_found` with detail `not_reached`, `pending`, `invalid_output`, `span_unverified`, or `agent_null`.
 
 ## Done
 
@@ -29,3 +30,4 @@ A CAPTCHA, a login wall, or a 403 with a challenge or WAF signature, after headl
 - 2026-12-10: Completeness means every index item is accounted for, with its own reason. ADR 0011 and `docs/plans/discovery-phase1-scope.md`.
 - 2026-12-11: One blocked secondary URL does not block a source whose primary page was fetched.
 - 2026-12-11: Award reasons are quoted from main text. Headless and headed fetches are `obtained_via=browser_automation`.
+- 2026-12-11: With no grok binary and no XAI key, award questions are a handoff. `regintel agent pending`, then `regintel agent answer`, then `source discover --resume`.

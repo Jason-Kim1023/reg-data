@@ -3,7 +3,8 @@
 The agent sees the isolated text and the award name. A keyword hit is only a
 hint in that prompt. The span is kept when it is a whitespace-normalised
 substring of that text, at most 400 characters, and it does not cut a decimal
-such as 2.6 GHz. Otherwise the award has no reason.
+such as 2.6 GHz. basis documented requires the agent to say the span states
+the reason, and that span to pass this check. A keyword alone is inferred.
 """
 
 from __future__ import annotations
@@ -35,13 +36,29 @@ _VOID_TAGS = frozenset(
 _ROLE_DROP = frozenset({"navigation", "banner", "contentinfo"})
 _BLOCK_TAGS = frozenset({"div", "section"})
 _HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+_ROW_TAGS = frozenset({"tr", "li", "article"})
 _COOKIE = re.compile(r"cookie|consent|onetrust|cookiebot", re.I)
 _SITEWIDE = re.compile(r"site[-_ ]?wide|global[-_ ]?(?:footer|banner|nav)|skip[-_ ]?link|breadcrumb", re.I)
 _GENERIC_LINK = re.compile(
     r"^(read more|find out more|more information|more|home|contact|contact us|search|privacy|"
-    r"privacy policy|cookies?|skip to content|next|previous|back|download|pdf)$",
+    r"privacy policy|cookies?|skip to content|next|previous|back|download|pdf|completed|"
+    r"in progress|view|here|click here)$",
     re.I,
 )
+_NEWS_PATH = re.compile(
+    r"/(?:news(?:-and-updates)?|press(?:-releases?)?|articles?)(?:/|$)",
+    re.I,
+)
+REASON_DETAILS = frozenset({"not_reached", "pending", "invalid_output", "span_unverified", "agent_null"})
+AWARD_REASON_SCHEMA = {
+    "label": "string or null",
+    "reason": "string or null",
+    "span": (
+        "string or null. An exact substring of inputs.main_text, at most 400 characters, "
+        "that does not bisect a decimal."
+    ),
+    "explicit": "boolean. true only when the span itself states the reason. A keyword is not enough.",
+}
 _FILE_SUFFIX = re.compile(r"\.(pdf|csv|zip|xlsx?|docx?)$", re.I)
 _SPAN_LIMIT = 400
 _BOILER_MIN = 40
@@ -125,6 +142,9 @@ class _RegionParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.stack: list[dict] = []
         self.heading = ""
+        self.first_heading = ""
+        self.saw_main = False
+        self.rows: list[dict] = []
         self.mains: list[tuple[str, list[tuple[str, str]]]] = []
         self.roles: list[tuple[str, list[tuple[str, str]]]] = []
         self.articles: list[tuple[str, list[tuple[str, str]]]] = []
@@ -158,7 +178,9 @@ class _RegionParser(HTMLParser):
         attr = {key.lower(): (value or "") for key, value in attrs}
         role = attr.get("role", "").lower().strip()
         blob = " ".join(f"{key} {value}" for key, value in attr.items())
-        parent_skip = bool(self.stack and self.stack[-1]["skip"])
+        parent = self.stack[-1] if self.stack else None
+        parent_skip = bool(parent and parent["skip"])
+        parent_main = bool(parent and parent.get("in_main"))
         skip = parent_skip or tag in _DROP_TAGS or role in _ROLE_DROP
         if not skip and (_COOKIE.search(blob) or _SITEWIDE.search(blob)):
             skip = True
@@ -169,14 +191,19 @@ class _RegionParser(HTMLParser):
             kind = "role"
         elif tag == "article":
             kind = "article"
+        if kind in {"main", "role"}:
+            self.saw_main = True
         self.stack.append(
             {
                 "tag": tag,
                 "skip": skip,
                 "kind": kind,
+                "in_main": parent_main or kind in {"main", "role"},
                 "href": attr.get("href", "") if tag == "a" else "",
                 "chunks": [],
                 "links": [],
+                "row_links": [],
+                "row_heading": "",
             }
         )
 
@@ -193,12 +220,26 @@ class _RegionParser(HTMLParser):
     def _finish(self, frame: dict) -> None:
         text = normalise(" ".join(frame["chunks"]))
         if frame["tag"] == "a" and not frame["skip"]:
+            href = str(frame.get("href") or "").strip()
+            if href:
+                for ancestor in reversed(self.stack):
+                    if ancestor["tag"] in _ROW_TAGS and not ancestor["skip"]:
+                        ancestor["row_links"].append((text, href))
+                        break
             name = text
             if _GENERIC_LINK.match(name) and self.heading:
                 name = self.heading
-            href = str(frame.get("href") or "").strip()
             if name and href:
                 frame["links"].append((name, href))
+        if frame["tag"] in _ROW_TAGS and not frame["skip"]:
+            self.rows.append(
+                {
+                    "in_main": bool(frame.get("in_main")),
+                    "heading": frame.get("row_heading") or "",
+                    "text": text,
+                    "links": list(frame.get("row_links") or []),
+                }
+            )
         if frame["skip"]:
             return
         if self.stack and not self.stack[-1]["skip"]:
@@ -218,6 +259,12 @@ class _RegionParser(HTMLParser):
             self.blocks.append(region)
         if frame["tag"] in _HEADINGS and text:
             self.heading = text
+            if not self.first_heading and (frame.get("in_main") or not self.saw_main):
+                self.first_heading = text
+            for ancestor in reversed(self.stack):
+                if ancestor["tag"] in _ROW_TAGS and not ancestor.get("row_heading"):
+                    ancestor["row_heading"] = text
+                    break
 
     def chosen(self) -> tuple[str, list[tuple[str, str]]]:
         if self.mains:
@@ -302,23 +349,69 @@ def _resolve(base: str, href: str) -> str | None:
     return absolute
 
 
-def _host(url: str) -> str:
-    host = urlsplit(url).netloc.lower()
-    if host.startswith("www."):
-        return host[4:]
-    return host
-
-
 def _is_file(url: str) -> bool:
     return bool(_FILE_SUFFIX.search(urlsplit(url).path))
 
 
-def _award_link(index_url: str, href: str) -> bool:
-    """An award page on the same host, under the spectrum awards path."""
-    if _is_file(href) or same_url(href, index_url) or _host(href) != _host(index_url):
-        return False
-    path = urlsplit(href).path.lower()
-    return "spectrum-awards" in path or "/spectrum/awards" in path
+def _is_news(url: str) -> bool:
+    return bool(_NEWS_PATH.search(urlsplit(url).path))
+
+
+def _title_key(value: str) -> str:
+    text = normalise(value)
+    if not text or text.lower().startswith(("http://", "https://")):
+        return ""
+    return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
+
+
+def page_heading(body: bytes) -> str:
+    """First heading in the isolated region. Empty for a non-HTML body."""
+    if not body or not is_html(body, "text/html"):
+        return ""
+    parser = _RegionParser()
+    parser.feed(body.decode("utf-8", "replace"))
+    parser.close()
+    return parser.first_heading
+
+
+def _index_rows(body: bytes) -> list[dict]:
+    parser = _RegionParser()
+    parser.feed(body.decode("utf-8", "replace"))
+    parser.close()
+    if parser.saw_main:
+        return [row for row in parser.rows if row["in_main"]]
+    return list(parser.rows)
+
+
+def _row_title(heading: str, text: str, link_names: list[str]) -> str:
+    clean_heading = normalise(heading)
+    if len(clean_heading) >= 3 and not _GENERIC_LINK.match(clean_heading):
+        return clean_heading
+    for name in link_names:
+        clean = normalise(name)
+        if len(clean) >= 3 and not _GENERIC_LINK.match(clean):
+            return clean
+    remainder = text
+    for name in link_names:
+        clean = normalise(name)
+        if clean and _GENERIC_LINK.match(clean):
+            remainder = re.sub(rf"\b{re.escape(clean)}\b", " ", remainder, count=1, flags=re.I)
+    remainder = normalise(remainder)
+    if len(remainder) >= 3 and not _GENERIC_LINK.match(remainder):
+        return remainder
+    return ""
+
+
+def _row_href(links: list[tuple[str, str]], page_url: str) -> str | None:
+    usable: list[str] = []
+    for _name, href in links:
+        absolute = _resolve(page_url, href)
+        if absolute is None or _is_news(absolute) or same_url(absolute, page_url):
+            continue
+        usable.append(absolute)
+    pages = [href for href in usable if not _is_file(href)]
+    chosen = pages or usable
+    return chosen[0] if chosen else None
 
 
 def is_spectrum_awards_index(url: str) -> bool:
@@ -328,17 +421,19 @@ def is_spectrum_awards_index(url: str) -> bool:
 
 
 def awards_from_index(body: bytes, page_url: str) -> list[dict[str, str]]:
-    """Award name and absolute link from the index main content."""
+    """Award title and link from each table or list row. The title is not the link text Completed."""
     awards: list[dict[str, str]] = []
     seen: set[str] = set()
-    for name, href in links_in_main(body, page_url):
-        if len(name) < 3 or _GENERIC_LINK.match(name) or not _award_link(page_url, href):
+    for row in _index_rows(body):
+        href = _row_href(row["links"], page_url)
+        title = _row_title(row["heading"], row["text"], [name for name, _href in row["links"]])
+        if href is None or len(title) < 3 or _GENERIC_LINK.match(title):
             continue
         key = url_key(href)
         if key in seen:
             continue
         seen.add(key)
-        awards.append({"name": name, "url": href})
+        awards.append({"name": title, "url": href})
     return awards
 
 
@@ -346,8 +441,9 @@ def map_award_pages(
     awards: list[dict[str, str]],
     fetched: list[dict],
     bodies: dict[str, bytes],
+    seeds: list[dict] | None = None,
 ) -> list[dict]:
-    """Each award's own fetched pages: its link, plus documents that page links to."""
+    """Each award's fetched pages, plus a seeded page that matches by title or URL."""
     by_key: dict[str, dict] = {}
     for row in fetched:
         by_key.setdefault(url_key(str(row["url"])), row)
@@ -363,7 +459,7 @@ def map_award_pages(
             raw = bodies.get(str(primary["url"]))
             if raw and is_html(raw, primary.get("media_type")):
                 for _name, href in links_in_main(raw, str(primary["url"])):
-                    if url_key(href) in award_keys or is_spectrum_awards_index(href):
+                    if url_key(href) in award_keys or is_spectrum_awards_index(href) or _is_news(href):
                         continue
                     child = by_key.get(url_key(href))
                     if child is None or str(child["url"]) in seen:
@@ -371,7 +467,75 @@ def map_award_pages(
                     pages.append(child)
                     seen.add(str(child["url"]))
         mapped.append({"name": award["name"], "url": award["url"], "pages": pages})
+    if seeds:
+        _attach_seeds(mapped, seeds, by_key, bodies)
     return mapped
+
+
+def _seed_titles(seed: dict, body: bytes | None) -> set[str]:
+    found: set[str] = set()
+    for value in (seed.get("label"), seed.get("name")):
+        key = _title_key(str(value or ""))
+        if len(key) >= 6:
+            found.add(key)
+    if body and is_html(body, "text/html"):
+        key = _title_key(page_heading(body))
+        if len(key) >= 6:
+            found.add(key)
+    return found
+
+
+def _match_award(mapped: list[dict], url: str, titles: set[str]) -> dict | None:
+    key = url_key(url)
+    for award in mapped:
+        if url_key(str(award["url"])) == key:
+            return award
+    for award in mapped:
+        award_key = _title_key(str(award["name"]))
+        if award_key and award_key in titles:
+            return award
+    return None
+
+
+def _display_title(seed: dict, body: bytes | None) -> str:
+    heading = page_heading(body) if body and is_html(body, "text/html") else ""
+    for value in (heading, str(seed.get("label") or ""), str(seed.get("name") or "")):
+        if _title_key(value):
+            return normalise(value)
+    return ""
+
+
+def _attach_seeds(
+    mapped: list[dict],
+    seeds: list[dict],
+    by_key: dict[str, dict],
+    bodies: dict[str, bytes],
+) -> None:
+    for seed in seeds:
+        url = str(seed.get("url") or "")
+        role = str(seed.get("role") or "")
+        if not url or role == "index" or is_spectrum_awards_index(url):
+            continue
+        row = by_key.get(url_key(url))
+        body = None
+        if row is not None:
+            body = bodies.get(str(row["url"]))
+        elif url in bodies:
+            body = bodies.get(url)
+        match = _match_award(mapped, url, _seed_titles(seed, body))
+        if match is not None:
+            if row is not None and str(row["url"]) not in {str(page["url"]) for page in match["pages"]}:
+                match["pages"].append(row)
+            continue
+        if row is None or role != "index_item":
+            continue
+        mapped.append(
+            {
+                "name": _display_title(seed, body) or url,
+                "url": url,
+                "pages": [row],
+            }
+        )
 
 
 def repeated_sentences(pages: list[tuple[str, str]]) -> dict[str, set[str]]:
@@ -437,31 +601,18 @@ def keyword_hints(text: str) -> list[str]:
     return [label for label, pattern in _HEURISTICS if pattern.search(text)]
 
 
-def _basis(label: str, reason: str, span: str) -> str:
-    """documented when the span itself states the reason. A paraphrase is inferred."""
-    reason_n = normalise(reason).casefold()
-    span_n = normalise(span).casefold()
-    label_n = normalise(label).casefold()
-    if reason_n and reason_n in span_n:
-        return "documented"
-    for name, pattern in _HEURISTICS:
-        named = name.casefold()
-        if pattern.search(span) and (named == label_n or named in reason_n):
-            return "documented"
-    return "inferred"
-
-
 def _prompt(award_name: str, text: str) -> str:
     hints = keyword_hints(text)
     lines = [
         f"Award: {award_name}",
         "Read only the page text below. Do not search. WebFetch and WebSearch stay denied.",
-        'Reply with JSON only: {"label": "...", "reason": "...", "span": "..."}.',
+        'Reply with JSON only: {"label": "...", "reason": "...", "span": "...", "explicit": false}.',
         "span must be copied exactly from the page text, at most 400 characters,",
         "and must not split a number such as 2.6 GHz.",
+        "explicit is true only when that span itself states the reason. A keyword is not enough.",
         "label is a short category. reason is one sentence on how this award was made,",
         "or why it has no winners-and-fees file.",
-        'If the page text does not state a reason, reply {"label": null, "reason": null, "span": null}.',
+        'If the page text does not state a reason, reply {"label": null, "reason": null, "span": null, "explicit": false}.',
     ]
     if hints:
         lines.append("Keyword hints, not reasons: " + "; ".join(hints) + ".")
@@ -484,41 +635,77 @@ def _payload(completion_text: str) -> dict | None:
     return payload
 
 
-def reason_for_award(text: str, award_name: str, *, session, agent) -> dict | None:
-    """Ask the agent. None when the span is not in the text or the agent finds nothing.
+def _fail(detail: str) -> dict[str, str]:
+    if detail not in REASON_DETAILS:
+        detail = "invalid_output"
+    return {"detail": detail}
 
-    The return is {label, why, span, basis}. why is the agent's reason.
-    """
+
+def classify_reason_output(output: dict, main_text: str) -> dict:
+    """{label, why, span, basis} when the span verifies. Otherwise {detail}."""
+    if not isinstance(output, dict):
+        return _fail("invalid_output")
+    label = output.get("label")
+    reason = output.get("reason")
+    span = output.get("span")
+    explicit = output.get("explicit", False)
+    if not isinstance(explicit, bool):
+        explicit = False
+    if reason is None or span is None:
+        return _fail("agent_null")
+    if not isinstance(reason, str) or not isinstance(span, str) or (label is not None and not isinstance(label, str)):
+        return _fail("invalid_output")
+    reason_n = normalise(reason)
+    if not reason_n:
+        return _fail("agent_null")
+    verified = verify_span(span, main_text)
+    if verified is None:
+        return _fail("span_unverified")
+    label_n = normalise(label or "") or "reason"
+    return {
+        "label": label_n[:120],
+        "why": reason_n[:500],
+        "span": verified,
+        "basis": "documented" if explicit else "inferred",
+    }
+
+
+def reason_for_award(
+    text: str,
+    award_name: str,
+    *,
+    session,
+    agent,
+    run_id: str | None = None,
+) -> dict:
+    """Ask the agent. A failure is {detail}; a reason is {label, why, span, basis}."""
     page = normalise(text)
     if not page or agent is None or session is None or not normalise(award_name):
-        return None
+        return _fail("not_reached")
     from regintel.agents.runtime import AgentTask
 
+    hints = keyword_hints(page)
     completion = agent.complete(
         session,
-        AgentTask(task="page_understanding", prompt=_prompt(award_name, page), agent="reasoning"),
+        AgentTask(
+            task="page_understanding",
+            prompt=_prompt(award_name, page),
+            agent="reasoning",
+            kind="award_reason",
+            inputs={"award_name": award_name, "main_text": page, "hints": hints},
+            run_id=run_id or "",
+        ),
     )
-    if not completion.ok or not completion.text:
-        return None
-    payload = _payload(completion.text)
+    if completion.error == "pending":
+        return _fail("pending")
+    if not completion.ok:
+        if completion.error in REASON_DETAILS:
+            return _fail(str(completion.error))
+        return _fail("invalid_output")
+    payload = _payload(completion.text or "")
     if payload is None:
-        return None
-    label = payload.get("label")
-    reason = payload.get("reason")
-    span = payload.get("span")
-    if not isinstance(label, str) or not isinstance(reason, str) or not isinstance(span, str):
-        return None
-    label = normalise(label)
-    reason = normalise(reason)
-    verified = verify_span(span, page)
-    if not label or not reason or verified is None:
-        return None
-    return {
-        "label": label[:120],
-        "why": reason[:500],
-        "span": verified,
-        "basis": _basis(label, reason, verified),
-    }
+        return _fail("invalid_output")
+    return classify_reason_output(payload, page)
 
 
 # Kept so a caller that still imports the old name fails closed instead of quoting chrome.
