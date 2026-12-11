@@ -1,0 +1,297 @@
+"""Discovery writes the existing artifact, fetch, and coverage rows."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+from sqlalchemy import text
+
+from regintel.cli.main import main
+from regintel.config import load_settings
+from regintel.fetch.http import FetchResponse
+from regintel.fetch.store import ObjectStore
+from regintel.runtime.worker import Worker
+from regintel.workflow.discover import (
+    assert_phase1_payload,
+    execute_discover,
+    prepare_discover,
+)
+
+os.environ["PGTZ"] = "UTC"
+
+
+def _seed(
+    url: str,
+    *,
+    source_key: str = "example.spectrum",
+    role: str = "index_item",
+    basis: str = "inferred",
+    template: str | None = None,
+) -> dict:
+    item = {
+        "basis": basis,
+        "label": url,
+        "name": "Example spectrum",
+        "role": role,
+        "source_key": source_key,
+        "url": url,
+    }
+    if template:
+        item["template"] = template
+    return item
+
+
+def _raw(seeds: list[dict], **extra) -> dict:
+    body = {
+        "authority_name": "Example Authority",
+        "jurisdiction_code": "JP",
+        "jurisdiction_name": "Japan",
+        "queries": ["example spectrum licences"],
+        "seeds": seeds,
+    }
+    body.update(extra)
+    return body
+
+
+def _ok(url: str, body: bytes = b"<html>listed</html>", media: str = "text/html") -> FetchResponse:
+    return FetchResponse(status=200, headers={"content-type": media}, body=body, url=url)
+
+
+def _run(db, tmp_path: Path, raw: dict, transport, *, max_sources: int = 25, browser=None):
+    db.execute(text("SET TIME ZONE 'UTC'"))
+    prepared = prepare_discover(db, "jp.mic", raw, operator="test", max_sources=max_sources)
+    db.commit()
+    result = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+        browser=browser,
+    )
+    return prepared, result
+
+
+def test_fetched_url_is_observed_and_a_lead_is_not(db, tmp_path: Path):
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        return _ok(url)
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index", basis="documented"),
+            _seed("https://example.test/later", source_key="example.later", basis="documented"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport, max_sources=1)
+    assert calls == ["https://example.test/index"]
+    assert result["ok"] is True
+    later = (
+        db.execute(
+            text(
+                """
+            SELECT a.status, a.version, a.payload
+              FROM artifact.artifact a
+              JOIN registry.source s ON s.current_discovery_artifact_id = a.artifact_id
+             WHERE s.source_key = 'example.later'
+            """
+            )
+        )
+        .mappings()
+        .one()
+    )
+    assert later["status"] == "submitted"
+    assert int(later["version"]) == 1
+    payload = later["payload"]
+    seed = next(item for item in payload["seeds"] if item["url"].endswith("/later"))
+    assert seed["basis"] == "documented"
+    assert all(claim["basis"] != "observed" for claim in payload["known_limitations"])
+    assert any(claim["basis"] == "inferred" for claim in payload["known_limitations"])
+    observed = (
+        db.execute(
+            text(
+                """
+            SELECT f.http_status, o.media_type, o.sha256
+              FROM raw.fetch f
+              JOIN raw.raw_object o ON o.sha256 = f.sha256
+             WHERE f.url = 'https://example.test/index'
+            """
+            )
+        )
+        .mappings()
+        .one()
+    )
+    assert int(observed["http_status"]) == 200
+    assert observed["media_type"] == "text/html"
+    assert observed["sha256"]
+    regime = db.execute(
+        text("SELECT data_protection_regime FROM registry.jurisdiction WHERE jurisdiction_code = 'JP'")
+    ).scalar()
+    assert regime == "unknown"
+
+
+def test_second_discover_adds_no_artifact_version(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        return _ok(url, b"name,fee\nA,1\n", "text/csv")
+
+    raw = _raw([_seed("https://example.test/awards.csv", template="tabular_file")])
+    prepared, first = _run(db, tmp_path, raw, transport)
+    assert "template tabular_file basis inferred" in first["inventory"]
+    second = execute_discover(
+        db,
+        prepared["run_id"],
+        transport=lambda url: pytest.fail(f"fetched again {url}"),
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+    )
+    versions = (
+        db.execute(text("SELECT version FROM artifact.artifact WHERE artifact_type = 'SourceDiscoverySpec'"))
+        .scalars()
+        .all()
+    )
+    assert versions == [1]
+    assert second["status"] == "completed"
+    guess = db.execute(
+        text(
+            "SELECT payload->'template_guess' FROM artifact.artifact WHERE artifact_type = 'SourceDiscoverySpec'"
+        )
+    ).scalar()
+    assert guess["basis"] == "inferred"
+    assert guess["template"] == "tabular_file"
+
+
+def test_block_is_recorded_once_and_the_run_waits(db, tmp_path: Path):
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        return FetchResponse(status=403, headers={"content-type": "text/html"}, body=b"Forbidden", url=url)
+
+    raw = _raw([_seed("https://example.test/blocked", role="index")])
+    prepared, result = _run(db, tmp_path, raw, transport)
+    assert result["ok"] is False
+    assert result["reason"] == "needs_desktop_browser"
+    assert result["status"] == "waiting"
+    assert result["state"] == "BLOCKED_NEEDS_HUMAN"
+    execute_discover(
+        db,
+        prepared["run_id"],
+        transport=transport,
+        store=ObjectStore(f"file://{tmp_path}/objects"),
+        egress="vm",
+        operator="test",
+    )
+    assert calls == ["https://example.test/blocked"]
+    observation = (
+        db.execute(
+            text(
+                "SELECT outcome, egress FROM registry.access_observation WHERE url = 'https://example.test/blocked'"
+            )
+        )
+        .mappings()
+        .one()
+    )
+    assert observation["outcome"] == "http_block"
+    assert observation["egress"] == "vm"
+    lifecycle = db.execute(
+        text("SELECT lifecycle_state FROM registry.source WHERE source_key = 'example.spectrum'")
+    ).scalar()
+    assert lifecycle == "blocked_needs_human"
+    gate = db.execute(
+        text("SELECT status FROM workflow.workflow_step WHERE step_name = 'gate:access_block'")
+    ).scalar()
+    assert gate == "waiting_approval"
+    assert "needs_desktop_browser" in result["inventory"]
+
+
+def test_index_items_are_a_row_or_a_gap(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        if url.endswith("/missing"):
+            return FetchResponse(status=403, headers={}, body=b"no", url=url)
+        return _ok(url)
+
+    raw = _raw(
+        [
+            _seed("https://example.test/index", role="index"),
+            _seed("https://example.test/kept"),
+            _seed("https://example.test/missing"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport)
+    gaps = db.execute(text("SELECT gaps FROM quality.coverage_report")).scalars().all()
+    flat = []
+    for group in gaps:
+        flat.extend(group)
+    reasons = {(gap["what"], gap["why"]) for gap in flat}
+    assert ("https://example.test/missing", "needs_desktop_browser") in reasons
+    assert result["status"] == "waiting"
+    observed = db.execute(text("SELECT count(*) FROM raw.fetch WHERE http_status = 200")).scalar()
+    assert int(observed) == 2
+
+
+def test_writer_rejects_an_observed_claim_without_a_stored_object(db):
+    sha = "ab" * 32
+    with pytest.raises(ValueError, match="raw.raw_object"):
+        assert_phase1_payload(
+            db,
+            {"known_limitations": [{"basis": "observed", "evidence": [{"object_sha256": sha}]}]},
+        )
+    with pytest.raises(ValueError, match="verified"):
+        assert_phase1_payload(db, {"known_limitations": [{"basis": "verified", "evidence": []}]})
+
+
+def test_worker_resumes_from_the_checkpoint(db, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("OBJECT_STORE_URL", f"file://{tmp_path}/objects")
+    calls: list[str] = []
+
+    def transport(url: str) -> FetchResponse:
+        calls.append(url)
+        if url.endswith("/b") and calls.count(url) == 1:
+            raise RuntimeError("boom")
+        return _ok(url)
+
+    raw = _raw(
+        [
+            _seed("https://example.test/a"),
+            _seed("https://example.test/b"),
+        ]
+    )
+    db.execute(text("SET TIME ZONE 'UTC'"))
+    prepare_discover(db, "jp.mic", raw, operator="test")
+    db.commit()
+    settings = load_settings()
+    settings = settings.__class__(
+        **{**settings.__dict__, "worker_retry_s": 0.0, "object_store_url": f"file://{tmp_path}/objects"}
+    )
+    worker = Worker(settings, transport=transport, lease_s=30)
+    first = worker.run_once(db)
+    assert first == "ready"
+    assert calls == ["https://example.test/a", "https://example.test/b"]
+    second = worker.run_once(db)
+    assert second == "ok"
+    assert calls.count("https://example.test/a") == 1
+    assert calls.count("https://example.test/b") == 2
+    run = db.execute(text("SELECT workflow_type, status FROM workflow.workflow_run")).mappings().one()
+    assert run["workflow_type"] == "discover"
+    assert run["status"] == "completed"
+
+
+def test_cli_prepares_a_discover_run_without_live_http(db, tmp_path: Path):
+    path = tmp_path / "seeds.json"
+    path.write_text(json.dumps(_raw([_seed("https://example.test/index", role="index")])), encoding="utf-8")
+    code = main(["source", "discover", "jp.mic", "--input", str(path)])
+    assert code == 1
+    row = db.execute(text("SELECT workflow_type, status FROM workflow.workflow_run")).mappings().one()
+    assert row["workflow_type"] == "discover"
+    assert row["status"] == "running"
+    dry = main(["source", "discover", "jp.mic", "--input", str(path), "--dry-run"])
+    assert dry == 0
+    fetch = main(["fetch", "get", "https://example.test/index", "--source", "example.spectrum", "--dry-run"])
+    assert fetch == 0

@@ -42,6 +42,8 @@ repair:
 profiles:
   pilot:
     gates:
+      # Future default is human review of a new jurisdiction's first results.
+      # Stays auto while this database is the test database (Jason, 2026-12-10). Flip the switch later.
       discovery_review:        {default: auto}
       access_policy:           {default: auto}    # GET, then browser_download. No prompt.
       spec_acceptance:         {default: auto_if_validator_pass}
@@ -57,6 +59,7 @@ profiles:
     human_quick_sla_hours: 24          # medium ontology extension: one sign-off, then it proceeds
   mature:
     gates:
+      # Same switch as the pilot profile. Stays auto on this test database.
       discovery_review:        {default: auto}
       access_policy:           {default: auto}
       spec_acceptance:         {default: auto_if_validator_pass}

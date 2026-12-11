@@ -255,6 +255,7 @@ class Worker:
             "complete": self.handle_complete,
             "gate:schema_change": self.handle_schema_gate,
             "gate:fcc_access_request": self.handle_fcc_access_request,
+            "discover": self.handle_discover,
         }
         prefixes = (
             ("page:", self.handle_page),
@@ -266,6 +267,24 @@ class Worker:
         if handler is None:
             raise RuntimeError(f"no handler for {name}")
         return handler(session, job)
+
+    def handle_discover(self, session: Session, job: dict) -> Outcome:
+        """Resume a discover run from its checkpoint. No desktop browser."""
+        from regintel.fetch.store import store_for
+        from regintel.workflow.discover import execute_discover
+
+        if self.transport is httpx_transport and not self.settings.live_http:
+            raise RuntimeError("live_http_disabled")
+        detail = execute_discover(
+            session,
+            job["run_id"],
+            transport=self.transport,
+            store=store_for(self.settings),
+            egress=self.settings.egress,
+            operator=self.settings.operator,
+            browser=None,
+        )
+        return Outcome(kind="ok", detail=detail)
 
     def _apply(self, session: Session, job: dict, outcome: Outcome) -> None:
         if outcome.kind == "defer":

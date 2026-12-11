@@ -1,0 +1,30 @@
+# Investigation methodology
+
+## When to use it
+
+Use this when the regulator is unfamiliar and no spec exists yet. The other files in `playbooks/discovery/` are the steps. This file is the order.
+
+## Inputs
+
+The orchestrator (Grok Bot) supplies seed URLs and the queries it used. Seeds are a regulator home page, data portals, API docs, and auction or result indexes, plus one seed per index item. The engine does not search and has no search API key.
+
+## Steps
+
+1. Read `AGENTS.md`, then this directory. Skip `playbooks/sources/fcc.md`, `playbooks/sources/ofcom.md`, and `docs/history/fcc_source_research.md`. Do not read `tests/golden/discovery/`.
+2. Put the seeds and queries in a JSON file. Each seed has `url`, `basis` (`inferred`, or `documented` when the orchestrator attributes it to the authority's own page), `role` (`home`, `portal`, `api_docs`, `index`, `index_item`, `other`), and `source_key`.
+3. Run `regintel source discover <target> --input seeds.json`. It opens `workflow.workflow_run` with `workflow_type` `discover` and writes one `SourceDiscoverySpec` per source.
+4. A page is `observed` only after this run's `raw.fetch` row has a status, a content type, and a sha256. A seed that was not fetched stays a lead.
+5. Follow `regulator-identification.md`, `source-discovery.md`, `api-investigation.md`, `data-model-inference.md`, and `discovery-completion.md` in that order.
+
+## Done
+
+The run status is `completed`, or `waiting` on `gate:access_block` when a block remains. The inventory printed by the command lists every seed as observed or as a gap. This is not the onboard `definition_of_done` in `policy/autonomy_policy.yaml`. Do not call `regintel report` as the discovery pass check.
+
+## Stop conditions
+
+Stop on a CAPTCHA, a login wall, or an HTTP 403 or challenge. The command records `registry.access_observation` and a coverage gap and leaves the run `waiting`. Do not GET that URL again from the same egress. Do not evade. The desktop browser rung is the orchestrator's own action; load a saved file with `regintel import --file --source-url --obtained-via browser_download`.
+
+## Lessons
+
+- 2026-12-10: Search results are leads. Only `raw.fetch` makes a URL observed. ADR 0011.
+- 2026-12-10: The engine does not drive a desktop browser. It records `needs_desktop_browser`. ADR 0011.

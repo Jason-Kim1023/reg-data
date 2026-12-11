@@ -64,6 +64,7 @@ TASKS = (
     "extraction_fallback",
     "ontology_proposal",
     "summary",
+    "discovery",
 )
 
 # Web tools stay denied. Bash is how a step runs an allow-listed regintel command.
@@ -94,7 +95,23 @@ ALLOWED_REGINTEL = (
     "regintel import",
     "regintel backfill currency",
     "regintel repair parses",
+    "regintel source discover",
+    "regintel fetch get",
+    "regintel fetch browser-download",
 )
+
+
+def discovery_prompt(target: str) -> str:
+    """Task text for the shared runtime. It does not name the answer key or the facts files as sources."""
+    return (
+        f"Discover sources for {target}. "
+        "The orchestrator already supplied seed URLs and the queries on this run. "
+        "Do not search. WebFetch and WebSearch stay denied. "
+        "Skip playbooks/sources/fcc.md, playbooks/sources/ofcom.md, "
+        "and docs/history/fcc_source_research.md. "
+        "Do not read tests/golden/discovery/. "
+        "Use regintel source discover."
+    )
 
 
 def command_allowed(line: str) -> bool:
@@ -107,10 +124,7 @@ def command_allowed(line: str) -> bool:
 
 def allowlist_preamble() -> str:
     commands = "\n".join(f"- {command}" for command in ALLOWED_REGINTEL)
-    return (
-        "You may run only these commands, and no other shell command:\n"
-        f"{commands}\n\n"
-    )
+    return f"You may run only these commands, and no other shell command:\n{commands}\n\n"
 
 
 @dataclass(frozen=True)
@@ -273,6 +287,7 @@ class FixtureRuntime:
         "extraction_fallback": "",
         "ontology_proposal": "fixture ontology proposal",
         "summary": "fixture summary",
+        "discovery": "fixture discovery inventory",
     }
 
     def __init__(self, settings: Settings) -> None:
@@ -311,7 +326,9 @@ class GrokCLIRuntime:
         _check_task(task)
         started = time.monotonic()
         timeout = task.timeout_s or self.settings.grok_timeout_s
-        workdir = Path(task.working_dir) if task.working_dir else Path(tempfile.mkdtemp(prefix="regintel-agent-"))
+        workdir = (
+            Path(task.working_dir) if task.working_dir else Path(tempfile.mkdtemp(prefix="regintel-agent-"))
+        )
         cleanup = not task.working_dir
         workdir.mkdir(parents=True, exist_ok=True)
         prompt_file = workdir / "prompt.txt"
@@ -401,7 +418,5 @@ def runtime_for(settings: Settings) -> AgentRuntime:
     if settings.agent_runtime == "grok_cli":
         return GrokCLIRuntime(settings)
     if settings.agent_runtime == "xai_api":
-        raise RuntimeError(
-            "AGENT_RUNTIME=xai_api is not the production path. The VM runs grok_cli."
-        )
+        raise RuntimeError("AGENT_RUNTIME=xai_api is not the production path. The VM runs grok_cli.")
     raise KeyError(settings.agent_runtime)

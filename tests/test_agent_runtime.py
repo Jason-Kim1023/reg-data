@@ -160,12 +160,13 @@ def test_fixture_runtime_audits_every_task(db):
         "extraction_fallback",
         "ontology_proposal",
         "summary",
+        "discovery",
     ):
         result = runtime.complete(db, AgentTask(task=task, prompt=task))
         assert result.ok is True
         assert result.prompt_hash
     count = db.execute(text("SELECT count(*) FROM audit.llm_call WHERE provider = 'fixture'")).scalar()
-    assert int(count) == 5
+    assert int(count) == 6
 
 
 def test_browser_mode_is_headless_unless_headed_is_configured(monkeypatch):

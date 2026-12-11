@@ -27,8 +27,11 @@ The playbooks are written. Start at `playbooks/README.md`. FCC hosts, limits, an
 | Attachments, extraction, validation, blocks, repair | `playbooks/steps/*.md` |
 | FCC facts and past lessons | `playbooks/sources/fcc.md`, `playbooks/lessons-learned.md` |
 | Ofcom facts. Each results notice is `ofcom.spectrum_auction:auction=<id>` | `playbooks/sources/ofcom.md` |
+| Discovery of an unfamiliar regulator | `playbooks/discovery/investigation-methodology.md` |
 
 Source recipes: `specs/<regulator>/<source>.spec.yaml`.
+
+A discovery run reads this file and `playbooks/discovery/`. It skips `playbooks/sources/fcc.md`, `playbooks/sources/ofcom.md`, and `docs/history/fcc_source_research.md`.
 
 ## Tools
 
@@ -37,6 +40,7 @@ Run `regintel tools --json` to list every command.
 | Command | Status |
 |---|---|
 | `regintel onboard <target>`, `enqueue`, `worker`, `status` | exists. `--limit` caps a `tabular_file` or portal onboard. A header-row CSV is the `tabular_file` template. See `playbooks/source-types/tabular-file.md` |
+| `regintel source discover <target>` | exists. Seeds and queries come from the orchestrator. Writes `SourceDiscoverySpec` on `workflow_type` `discover`. See `playbooks/discovery/` |
 | `regintel qa`, `regintel search` | exists. Postgres full-text over `document_text_chunk`, with page and box. `qa` is the same command |
 | `regintel spec validate <target>`, `spec probe <target>` | exists. `validate` checks the spec file. `probe` reports one sample (fixtures unless `REGINTEL_LIVE_HTTP=1`). A `tabular_file` probe reads the fixture, or one GET of the file URL. HTML is `unexpected_media`. A Cloudflare challenge is `captcha` |
 | `regintel import <target> --raw-dir DIR` and `--from-database` | exists. Idempotent load of already-fetched files and existing `doc` rows. Empty captures are gaps. The import closes its workflow run, and closes a stale `import-run` left running, so a later onboard of that scope can start. See `playbooks/steps/import-existing.md` |
@@ -44,7 +48,7 @@ Run `regintel tools --json` to list every command.
 | `regintel backfill currency --scope <target>` | exists. Sets the spec's `price_currency` on current authorizations that have none, without reading the file again. See `playbooks/sources/fcc.md` |
 | `regintel repair parses` | exists. Restores facts a parser version bump superseded without reading their file, and drops that version stamp. A second run changes nothing. See `playbooks/sources/ofcom.md` |
 | `regintel schema review` | exists. Prints concepts, tables, and overlap for a proposed change. `--record` writes `ontology.schema_proposal` and `ontology.adr` |
-| `regintel fetch get`, `fetch browser-download` | PLANNED (library code exists in `fetch/`) |
+| `regintel fetch get`, `fetch browser-download` | exists. One guarded GET, or one Playwright download. A remaining block is `needs_desktop_browser`. The engine does not open a desktop browser |
 | `regintel harvest plan`, `harvest run` | exists. The ledger is `workflow.harvest_item` (migration `0004`). See `playbooks/steps/attachment-harvest.md` |
 | `regintel ingest document` | exists. Pass the harvest item id; the URL on that row is the link. There is no separate `ingest records` command; `onboard` writes the records |
 | `regintel crawl portal` | exists for any `browser_portal` spec. `--limit` caps the walk. Full history is `fetch.enumeration.strategy: follow_rendered_links`. Public UI only. See `playbooks/source-types/filing-portal.md` |
@@ -58,7 +62,7 @@ Run `regintel tools --json` to list every command.
 ## Rules you always follow
 
 - **Tools only.** If no tool does what you need, stop and say which tool is missing. Do not write a script. Do not patch around the repo.
-- **Access ladder** (decided 2026-12-06): plain GET, then Playwright (headless, then headed under a private Xvfb), then stop. On a CAPTCHA, login wall, or browser 403 or challenge: record `registry.access_observation`, leave the run `waiting` on `gate:access_block` (`BLOCKED_NEEDS_HUMAN`), and do not GET that URL again from the same egress. A browser 403 on the FCC VM path still opens `gate:fcc_access_request`. Never evade a block, spoof a client, or reuse someone's cookies. Stay within published rate limits; honor 429 and `Retry-After`. The engine does not drive a desktop browser. When a person has already saved the file in a normal browser, with no challenge interaction and no changed client, load it with `regintel import '<target>' --file <path> --source-url <original URL> --obtained-via browser_download`. That is the same parser and mapping as the GET. The 23-320 desktop-browser harvest is history only, not a harvest mode.
+- **Access ladder** (decided 2026-12-06, desktop rung 2026-12-10): plain GET, then Playwright (headless, then headed under a private Xvfb), then a real desktop browser. On a CAPTCHA, login wall, or browser 403 or challenge: record `registry.access_observation`, leave the run `waiting` on `gate:access_block` (`BLOCKED_NEEDS_HUMAN`), and do not GET that URL again from the same egress. A browser 403 on the FCC VM path still opens `gate:fcc_access_request`. Never evade a block, spoof a client, or reuse someone's cookies. Stay within published rate limits; honor 429 and `Retry-After`. The engine does not drive a desktop browser. It records that the source needs that rung. The orchestrator (Grok Bot) fetches or downloads as a person's action and loads the file with `regintel import '<target>' --file <path> --source-url <original URL> --obtained-via browser_download`. That is the same parser and mapping as the GET. The 23-320 desktop-browser harvest is history only, not a harvest mode.
 - **Record the link→file mapping when GET or Playwright saves a file.** Never match files to filings afterwards by content.
 - **Automatic:** retries, pacing, timeouts, restarts and resume. Don't ask about them.
 - **Ask a human only for** a hard access block, spending money (vision fallback, paid API), or a large ontology change.
