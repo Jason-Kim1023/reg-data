@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from regintel.agents.runtime import AgentCompletion
 from regintel.cli.main import main
 from regintel.config import load_settings
 from regintel.fetch.http import FetchResponse
@@ -65,7 +66,7 @@ def _ok(url: str, body: bytes = b"<html>listed</html>", media: str = "text/html"
     return FetchResponse(status=200, headers={"content-type": media}, body=body, url=url)
 
 
-def _run(db, tmp_path: Path, raw: dict, transport, *, max_sources: int = 25, browser=None):
+def _run(db, tmp_path: Path, raw: dict, transport, *, max_sources: int = 25, browser=None, agent=None):
     db.execute(text("SET TIME ZONE 'UTC'"))
     prepared = prepare_discover(db, "jp.mic", raw, operator="test", max_sources=max_sources)
     db.commit()
@@ -78,6 +79,7 @@ def _run(db, tmp_path: Path, raw: dict, transport, *, max_sources: int = 25, bro
         operator="test",
         browser=browser,
         host_delay_s=0,
+        agent=agent,
     )
     return prepared, result
 
@@ -751,7 +753,7 @@ def test_headed_success_records_both_browser_rungs(db, tmp_path: Path):
     ).mappings().all()
     assert any(row["outcome"] == "http_block" and "rung=headless" in row["note"] for row in notes)
     assert any(
-        row["outcome"] == "ok" and "rung=headed" in row["note"] and row["obtained_via"] == "browser_download"
+        row["outcome"] == "ok" and "rung=headed" in row["note"] and row["obtained_via"] == "browser_automation"
         for row in notes
     )
     mode = db.execute(text("SELECT fetch_mode FROM raw.fetch")).scalar()
@@ -800,6 +802,76 @@ def test_template_ignores_third_party_pages(db, tmp_path: Path):
     assert "template html_table basis inferred" in result["inventory"]
 
 
+_EXEMPT = "These frequencies are licence-exempt and are not sold at auction."
+_LATER = "The minister published a later notice and this round was superseded."
+_ROUNDED = "The published figure is a rounded total and not each fee."
+_FOOTER = "Under the Online Safety Act Ofcom regulates search services and user-to-user services."
+_COOKIE = "We use cookies to measure how you use the site. Accept all cookies."
+_SHARED = "This notice is repeated on every page of the site and is not about one award."
+_SPECTRUM_INDEX = "https://example.test/spectrum/spectrum-awards"
+_EXEMPT_URL = "https://example.test/spectrum/spectrum-awards/exempt"
+_LEFT_URL = "https://example.test/spectrum/spectrum-awards/left"
+_ROUNDED_URL = "https://example.test/spectrum/spectrum-awards/rounded"
+
+
+def _ofcom(main: str) -> bytes:
+    return f"""<!DOCTYPE html>
+<html lang="en"><body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header><nav><a href="/">Home</a><a href="/online-safety">Online safety</a></nav></header>
+<div class="cookie-banner">{_COOKIE}</div>
+<main id="main">{main}</main>
+<aside>Related consultations.</aside>
+<footer><h2>Online safety</h2><p>{_FOOTER}</p></footer>
+</body></html>
+""".encode()
+
+
+def _spectrum_index(*items: tuple[str, str]) -> bytes:
+    rows = "\n".join(f'<li><a href="{href}">{name}</a></li>' for href, name in items)
+    return _ofcom(f"<p>{_SHARED}</p><h1>Spectrum awards</h1><ul>{rows}</ul>")
+
+
+class _ReasonAgent:
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    def complete(self, session, task):
+        del session
+        self.prompts.append(task.prompt)
+        if "870-876 MHz" in task.prompt:
+            payload = {"label": "licence-exempt", "reason": _EXEMPT, "span": _EXEMPT}
+        elif "1785-1805 MHz" in task.prompt:
+            payload = {"label": "superseded", "reason": _LATER, "span": _LATER}
+        elif "412-414 MHz" in task.prompt:
+            payload = {"label": "online safety", "reason": "regulated services", "span": _FOOTER}
+        else:
+            payload = {"label": None, "reason": None, "span": None}
+        return AgentCompletion(
+            ok=True,
+            text=json.dumps(payload),
+            error=None,
+            exit_code=0,
+            duration_ms=1,
+            tokens_in=None,
+            tokens_out=None,
+            prompt_hash="abc",
+            output_sha256=None,
+        )
+
+
+def _reconciliation(db):
+    return db.execute(
+        text(
+            """
+            SELECT a.payload->'index_reconciliation'
+              FROM registry.source s
+              JOIN artifact.artifact a ON a.artifact_id = s.current_discovery_artifact_id
+            """
+        )
+    ).scalar()
+
+
 def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: Path):
     from regintel.workflow.saved_import import import_saved
 
@@ -816,24 +888,22 @@ def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: P
 
     raw = _raw(
         [
-            _seed("https://example.test/index", role="index"),
-            _seed("https://example.test/award", role="index_item"),
-            _seed("https://example.test/left", role="index_item"),
+            _seed(_SPECTRUM_INDEX, role="index"),
+            _seed(_EXEMPT_URL, role="index_item"),
+            _seed(_LEFT_URL, role="index_item"),
         ]
     )
     prepared, waiting = _run(db, tmp_path, raw, blocked, browser=browser)
     assert waiting["status"] == "waiting"
-    assert ("https://example.test/award", "host_challenged") in _gap_reasons(db)
+    assert (_EXEMPT_URL, "host_challenged") in _gap_reasons(db)
     page = tmp_path / "award.html"
-    page.write_bytes(
-        b"<html><body>These frequencies are licence-exempt and are not sold at auction.</body></html>"
-    )
+    page.write_bytes(_ofcom(f"<h1>870-876 MHz and 915-921 MHz</h1><p>{_EXEMPT}</p>"))
     store = ObjectStore(f"file://{tmp_path}/objects")
     saved = import_saved(
         db,
         prepared["run_id"],
         file=str(page),
-        source_url="https://example.test/award",
+        source_url=_EXEMPT_URL,
         obtained_via="browser_download",
         store=store,
         egress="vm",
@@ -846,40 +916,45 @@ def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: P
         db,
         prepared["run_id"],
         file=str(page),
-        source_url="https://example.test/award",
+        source_url=_EXEMPT_URL,
         obtained_via="browser_download",
         store=store,
         egress="vm",
         operator="test",
     )
     assert again["idempotent"] is True
-    fetches = db.execute(
-        text("SELECT count(*) FROM raw.fetch WHERE url = 'https://example.test/award'")
-    ).scalar()
+    fetches = db.execute(text("SELECT count(*) FROM raw.fetch WHERE url = :url"), {"url": _EXEMPT_URL}).scalar()
     assert int(fetches) == 1
     via = db.execute(
         text(
             """
             SELECT obtained_via FROM registry.access_observation
-             WHERE url = 'https://example.test/award' AND outcome = 'ok'
+             WHERE url = :url AND outcome = 'ok'
             """
-        )
+        ),
+        {"url": _EXEMPT_URL},
     ).scalar()
     assert via == "browser_download"
-    assert ("https://example.test/award", "host_challenged") not in _gap_reasons(db)
+    assert (_EXEMPT_URL, "host_challenged") not in _gap_reasons(db)
     index = tmp_path / "index.html"
-    index.write_bytes(b"<html><body>Award index for the authority.</body></html>")
+    index.write_bytes(
+        _spectrum_index(
+            ("/spectrum/spectrum-awards/exempt", "870-876 MHz and 915-921 MHz"),
+            ("/spectrum/spectrum-awards/left", "1785-1805 MHz Northern Ireland"),
+        )
+    )
     imported_index = import_saved(
         db,
         "example.spectrum",
         file=str(index),
-        source_url="https://example.test/index",
+        source_url=_SPECTRUM_INDEX,
         obtained_via="browser_download",
         store=store,
         egress="vm",
         operator="test",
     )
     assert imported_index["run_id"] == prepared["run_id"]
+    agent = _ReasonAgent()
     resumed = execute_discover(
         db,
         prepared["run_id"],
@@ -889,34 +964,30 @@ def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: P
         operator="test",
         host_delay_s=0,
         finish_stored=True,
+        agent=agent,
     )
     assert resumed["status"] == "completed"
-    assert ("https://example.test/left", "host_challenged") in _gap_reasons(db)
-    assert ("https://example.test/award", "host_challenged") not in _gap_reasons(db)
-    recon = db.execute(
-        text(
-            """
-            SELECT a.payload->'index_reconciliation'
-              FROM registry.source s
-              JOIN artifact.artifact a ON a.artifact_id = s.current_discovery_artifact_id
-            """
-        )
-    ).scalar()
-    award = next(item for item in recon if item["url"].endswith("/award"))
-    assert award["why"] == "licence-exempt"
-    assert "licence-exempt" in award["evidence_span"]
-    assert award["reason_basis"] == "inferred"
+    assert (_LEFT_URL, "host_challenged") in _gap_reasons(db)
+    assert (_EXEMPT_URL, "host_challenged") not in _gap_reasons(db)
+    recon = _reconciliation(db)
+    award = next(item for item in recon if item["url"] == _EXEMPT_URL)
+    index_row = next(item for item in recon if item["url"] == _SPECTRUM_INDEX)
+    assert award["why"] == _EXEMPT
+    assert award["evidence_span"] == _EXEMPT
+    assert award["reason_basis"] == "documented"
+    assert award["award"] == "870-876 MHz and 915-921 MHz"
     assert award["raw_object"]
-    assert "why licence-exempt" in resumed["inventory"]
+    assert index_row["why"] is None
+    assert f"why {_EXEMPT}" in resumed["inventory"]
+    assert _FOOTER not in "\n".join(agent.prompts)
+    assert _COOKIE not in "\n".join(agent.prompts)
     left = tmp_path / "left.html"
-    left.write_bytes(
-        b"<html><body>The minister published a later notice and this round was superseded.</body></html>"
-    )
+    left.write_bytes(_ofcom(f"<h1>1785-1805 MHz Northern Ireland</h1><p>{_LATER}</p>"))
     import_saved(
         db,
         prepared["run_id"],
         file=str(left),
-        source_url="https://example.test/left",
+        source_url=_LEFT_URL,
         obtained_via="browser_download",
         store=store,
         egress="vm",
@@ -931,6 +1002,7 @@ def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: P
         operator="test",
         host_delay_s=0,
         finish_stored=True,
+        agent=agent,
     )
     assert done["status"] == "completed"
     assert done["reason"] is None
@@ -938,17 +1010,55 @@ def test_saved_import_resume_quotes_a_reason_and_closes_the_gate(db, tmp_path: P
         text("SELECT status FROM workflow.workflow_step WHERE step_name = 'gate:access_block'")
     ).scalar()
     assert gate == "succeeded"
-    reasons = {
-        item["url"]: item["why"]
-        for item in db.execute(
-            text(
-                """
-                SELECT a.payload->'index_reconciliation'
-                  FROM registry.source s
-                  JOIN artifact.artifact a ON a.artifact_id = s.current_discovery_artifact_id
-                """
+    reasons = {item["url"]: item["why"] for item in _reconciliation(db)}
+    assert reasons[_LEFT_URL] == _LATER
+    assert reasons[_SPECTRUM_INDEX] is None
+    assert (_LEFT_URL, "host_challenged") not in _gap_reasons(db)
+
+
+def test_reasons_attach_to_awards_and_a_bad_span_is_a_gap(db, tmp_path: Path):
+    def transport(url: str) -> FetchResponse:
+        if url == _SPECTRUM_INDEX:
+            return _ok(
+                url,
+                _spectrum_index(
+                    ("/spectrum/spectrum-awards/exempt", "870-876 MHz and 915-921 MHz"),
+                    ("/spectrum/spectrum-awards/rounded", "412-414 MHz rounded fee"),
+                ),
             )
-        ).scalar()
-    }
-    assert reasons["https://example.test/left"] == "superseded"
-    assert ("https://example.test/left", "host_challenged") not in _gap_reasons(db)
+        if url == _EXEMPT_URL:
+            return _ok(url, _ofcom(f"<p>{_SHARED}</p><h1>870-876 MHz and 915-921 MHz</h1><p>{_EXEMPT}</p>"))
+        if url == _ROUNDED_URL:
+            return _ok(url, _ofcom(f"<p>{_SHARED}</p><h1>412-414 MHz rounded fee</h1><p>{_ROUNDED}</p>"))
+        return _ok(url)
+
+    agent = _ReasonAgent()
+    raw = _raw(
+        [
+            _seed(_SPECTRUM_INDEX, role="index"),
+            _seed(_EXEMPT_URL, role="index_item"),
+            _seed(_ROUNDED_URL, role="index_item"),
+        ]
+    )
+    _prepared, result = _run(db, tmp_path, raw, transport, agent=agent)
+    assert result["status"] == "completed"
+    assert len(agent.prompts) == 2
+    blob = "\n".join(agent.prompts)
+    assert _FOOTER not in blob
+    assert _COOKIE not in blob
+    assert _SHARED not in blob
+    assert "Skip to content" not in blob
+    assert "Award: 870-876 MHz and 915-921 MHz" in blob
+    assert "Award: 412-414 MHz rounded fee" in blob
+    reasons = {item["url"]: item for item in _reconciliation(db)}
+    assert reasons[_SPECTRUM_INDEX]["why"] is None
+    assert reasons[_EXEMPT_URL]["why"] == _EXEMPT
+    assert reasons[_EXEMPT_URL]["reason_basis"] == "documented"
+    assert reasons[_ROUNDED_URL]["why"] is None
+    assert (_ROUNDED_URL, "reason_not_found") in _gap_reasons(db)
+    assert (_EXEMPT_URL, "reason_not_found") not in _gap_reasons(db)
+    for line in result["inventory"].splitlines():
+        if f"observed {_SPECTRUM_INDEX} role" in line:
+            assert " why " not in line
+        if f"observed {_EXEMPT_URL} role" in line:
+            assert f"why {_EXEMPT}" in line

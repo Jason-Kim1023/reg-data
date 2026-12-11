@@ -1,15 +1,83 @@
-"""Reasons come from a span that is actually in the page."""
+"""Reasons are quoted from an award page's main text, not from the chrome around it."""
 
 from regintel.agents.runtime import AgentCompletion
-from regintel.workflow.reasons import reason_for
+from regintel.workflow.reasons import (
+    awards_from_index,
+    drop_sentences,
+    isolate_main,
+    map_award_pages,
+    reason_for,
+    reason_for_award,
+    repeated_sentences,
+    sentences,
+    verify_span,
+)
+
+_INDEX = "https://www.ofcom.org.uk/spectrum/spectrum-awards"
+_EXEMPT = "These frequencies are licence-exempt and are not sold at auction."
+_LATER = "The minister published a later notice and this round was superseded."
+_SHARED = "This notice is repeated on every page of the site and is not about one award."
+_FOOTER = "Under the Online Safety Act Ofcom regulates search services and user-to-user services."
+_COOKIE = "We use cookies to measure how you use the site. Accept all cookies."
+
+
+def _page(main: str) -> bytes:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head><title>Ofcom</title></head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header>
+  <nav aria-label="Main">
+    <a href="/">Home</a>
+    <a href="/spectrum">Spectrum</a>
+    <a href="/online-safety">Online safety</a>
+  </nav>
+</header>
+<div id="cookie-banner" class="cookie-banner">{_COOKIE}</div>
+<main id="main">
+{main}
+<p>{_SHARED}</p>
+</main>
+<aside>Related consultations and contact the spectrum team.</aside>
+<div class="site-wide"><p>{_FOOTER}</p></div>
+<footer>
+  <h2>Online safety</h2>
+  <p>{_FOOTER}</p>
+  <p>Privacy policy. All rights reserved.</p>
+</footer>
+</body>
+</html>
+""".encode()
+
+
+def _index() -> bytes:
+    main = """
+<h1>Spectrum awards</h1>
+<p>Ofcom awards radio spectrum by auction and by other grants.</p>
+<ul>
+  <li><a href="/spectrum/spectrum-awards/870-915">870-876 MHz and 915-921 MHz</a></li>
+</ul>
+<article>
+  <h2>800 MHz and 2.6 GHz</h2>
+  <p>The 2.6 GHz band was awarded in 2013.</p>
+  <a href="/spectrum/spectrum-awards/800-2600">Read more</a>
+</article>
+<p><a href="/siteassets/notice.pdf">Results notice</a></p>
+<p><a href="/about/contact">Speak to the spectrum team</a></p>
+<p><a href="https://www.legislation.gov.uk/uksi/1999/3162/made">SI 1999/3162</a></p>
+"""
+    return _page(main)
 
 
 class _Agent:
     def __init__(self, text: str) -> None:
         self.text = text
+        self.prompts: list[str] = []
 
     def complete(self, session, task):
-        del session, task
+        del session
+        self.prompts.append(task.prompt)
         return AgentCompletion(
             ok=True,
             text=self.text,
@@ -23,46 +91,181 @@ class _Agent:
         )
 
 
-def test_licence_exempt_quotes_the_sentence():
-    body = b"<html><p>These frequencies are licence-exempt and are not sold.</p></html>"
-    found = reason_for(body, "text/html", role="index_item")
-    assert found is not None
-    assert found["why"] == "licence-exempt"
-    assert found["basis"] == "inferred"
-    assert found["span"] in "These frequencies are licence-exempt and are not sold."
-    assert "licence-exempt" in found["span"]
+def test_main_content_drops_nav_footer_cookies_and_the_online_safety_block():
+    text = isolate_main(_page(f"<p>{_EXEMPT}</p>"), "text/html")
+    assert _EXEMPT in text
+    assert "Online safety" not in text
+    assert "Online Safety Act" not in text
+    assert _COOKIE not in text
+    assert "Skip to content" not in text
+    assert "Related consultations" not in text
+    assert "Home" not in text
 
 
-def test_a_quoted_sentence_is_documented():
-    body = (
-        b"<html><p>The annual report names the winner and does not state the fee for this award.</p></html>"
+def test_role_main_article_and_the_largest_block_are_the_fallbacks():
+    role = b'<html><div role="main"><p>These frequencies are licence-exempt and are not sold.</p></div><footer><p>' + _FOOTER.encode() + b"</p></footer></html>"
+    assert "licence-exempt" in isolate_main(role, "text/html")
+    assert "Online Safety Act" not in isolate_main(role, "text/html")
+    article = b"<html><nav>Home</nav><article><p>" + _LATER.encode() + b"</p></article></html>"
+    assert isolate_main(article, "text/html") == _LATER
+    blocks = (
+        b"<html><body><nav>Home spectrum awards menu</nav>"
+        b"<div>Short note.</div>"
+        b"<div>The 2.6 GHz band was awarded by auction in 2013 and the fee is stated in the notice.</div>"
+        b"<footer><p>" + _FOOTER.encode() + b"</p></footer></body></html>"
     )
-    found = reason_for(body, "text/html", role="index_item")
-    assert found is not None
-    assert found["basis"] == "documented"
-    assert found["why"] == found["span"]
-    assert "does not state the fee" in found["span"]
+    found = isolate_main(blocks, "text/html")
+    assert found.startswith("The 2.6 GHz band")
+    assert "Short note" not in found
+    assert "Online Safety Act" not in found
 
 
-def test_no_reason_is_invented_without_a_span():
-    body = b"<html>listed</html>"
-    assert reason_for(body, "text/html", role="index_item") is None
-    invented = reason_for(
-        b"<html>fee unpublished today</html>",
-        "text/html",
-        role="index_item",
+def test_plain_text_and_a_decimal_sentence_stay_whole():
+    prose = f"{_FOOTER} The fee is stated."
+    assert isolate_main(prose.encode(), "text/plain") == prose
+    parts = sentences("The 2.6 GHz band was awarded in 2013. A later round superseded it.")
+    assert parts == [
+        "The 2.6 GHz band was awarded in 2013.",
+        "A later round superseded it.",
+    ]
+    page = "The 2.6 GHz band was awarded in 2013."
+    assert verify_span("The   2.6\nGHz band was awarded in 2013.", page) == page
+    assert verify_span("6 GHz band was awarded in 2013.", page) is None
+    assert verify_span("The 2.", page) is None
+    assert verify_span("x" * 401, "x" * 401) is None
+    assert verify_span("x" * 400, "x" * 400) == "x" * 400
+
+
+def test_a_sentence_repeated_on_three_pages_of_one_host_is_dropped():
+    first = f"{_SHARED} {_EXEMPT}"
+    second = f"{_SHARED} Another award was withdrawn before the grant."
+    third = f"{_SHARED} This future award is expected in 2028."
+    other = f"{_SHARED} The other host keeps this sentence."
+    banned = repeated_sentences(
+        [
+            ("ofcom.org.uk", first),
+            ("ofcom.org.uk", second),
+            ("ofcom.org.uk", third),
+            ("fcc.gov", other),
+        ]
+    )
+    assert _SHARED in banned["ofcom.org.uk"]
+    assert _SHARED not in banned["fcc.gov"]
+    assert drop_sentences(first, banned["ofcom.org.uk"]) == _EXEMPT
+    assert _SHARED in drop_sentences(other, banned["fcc.gov"])
+    two = repeated_sentences([("ofcom.org.uk", first), ("ofcom.org.uk", second)])
+    assert _SHARED not in two["ofcom.org.uk"]
+
+
+def test_the_index_lists_award_names_and_links_and_skips_chrome():
+    awards = awards_from_index(_index(), _INDEX)
+    assert awards == [
+        {
+            "name": "870-876 MHz and 915-921 MHz",
+            "url": "https://www.ofcom.org.uk/spectrum/spectrum-awards/870-915",
+        },
+        {
+            "name": "800 MHz and 2.6 GHz",
+            "url": "https://www.ofcom.org.uk/spectrum/spectrum-awards/800-2600",
+        },
+    ]
+    assert all("Online safety" not in award["name"] for award in awards)
+    assert all(not award["url"].endswith(".pdf") for award in awards)
+
+
+def test_award_pages_include_a_linked_file_and_not_the_index_or_another_award():
+    award_url = "https://www.ofcom.org.uk/spectrum/spectrum-awards/800-2600"
+    other = "https://www.ofcom.org.uk/spectrum/spectrum-awards/870-915"
+    pdf = "https://www.ofcom.org.uk/siteassets/4g-final-results.pdf"
+    award_html = _page(
+        f'<p>{_LATER}</p><p><a href="{pdf}">Final results</a> '
+        f'<a href="{_INDEX}">Spectrum awards</a> <a href="{other}">870-876 MHz and 915-921 MHz</a></p>'
+    )
+    awards = [{"name": "800 MHz and 2.6 GHz", "url": award_url}, {"name": "870 MHz", "url": other}]
+    fetched = [
+        {"url": _INDEX, "media_type": "text/html"},
+        {"url": award_url, "media_type": "text/html"},
+        {"url": other, "media_type": "text/html"},
+        {"url": pdf, "media_type": "application/pdf"},
+    ]
+    bodies = {
+        _INDEX: _index(),
+        award_url: award_html,
+        other: _page(f"<p>{_EXEMPT}</p>"),
+        pdf: b"%PDF-1.4",
+    }
+    mapped = map_award_pages(awards, fetched, bodies)
+    pages = [row["url"] for row in mapped[0]["pages"]]
+    assert pages == [award_url, pdf]
+
+
+def test_the_agent_sees_the_award_name_and_main_text_only():
+    body = _page(f"<p>{_EXEMPT}</p>")
+    text = isolate_main(body, "text/html")
+    text = drop_sentences(text, {_SHARED})
+    agent = _Agent(
+        '{"label": "licence-exempt", "reason": "'
+        + _EXEMPT
+        + '", "span": "'
+        + _EXEMPT
+        + '"}'
+    )
+    found = reason_for_award(text, "870-876 MHz and 915-921 MHz", session=object(), agent=agent)
+    assert found == {"label": "licence-exempt", "why": _EXEMPT, "span": _EXEMPT, "basis": "documented"}
+    prompt = agent.prompts[0]
+    assert "Award: 870-876 MHz and 915-921 MHz" in prompt
+    assert _EXEMPT in prompt
+    assert "Keyword hints, not reasons: licence-exempt." in prompt
+    assert "Online Safety Act" not in prompt
+    assert _COOKIE not in prompt
+    assert _SHARED not in prompt
+    assert "WebFetch and WebSearch stay denied" in prompt
+
+
+def test_a_footer_span_or_a_missing_agent_is_not_a_reason():
+    text = isolate_main(_page(f"<p>{_EXEMPT}</p>"), "text/html")
+    quoted = reason_for_award(
+        text,
+        "870-876 MHz",
         session=object(),
-        agent=_Agent('{"reason": "no fee", "span": "this span was not on the page"}'),
+        agent=_Agent('{"label": "online safety", "reason": "regulated services", "span": "' + _FOOTER + '"}'),
+    )
+    assert quoted is None
+    assert reason_for_award(text, "870-876 MHz", session=object(), agent=None) is None
+    assert reason_for_award(text, "870-876 MHz", session=None, agent=_Agent("{}")) is None
+    invented = reason_for_award(
+        text,
+        "870-876 MHz",
+        session=object(),
+        agent=_Agent('{"label": "no fee", "reason": "no fee", "span": "this span was not on the page"}'),
     )
     assert invented is None
+    assert reason_for(_page(f"<p>{_EXEMPT}</p>"), "text/html", role="index", session=object(), agent=_Agent("{}")) is None
 
 
-def test_agent_reason_is_kept_only_when_the_span_is_on_the_page():
-    found = reason_for(
-        b"<html>fee unpublished today</html>",
-        "text/html",
-        role="index_item",
+def test_a_paraphrase_is_inferred_and_an_explicit_span_is_documented():
+    text = "The annual report names the winner and does not state the fee."
+    inferred = reason_for_award(
+        text,
+        "1785-1805 MHz",
         session=object(),
-        agent=_Agent('{"reason": "no fee", "span": "fee unpublished today"}'),
+        agent=_Agent(
+            '{"label": "no fee stated", "reason": "the notice does not state the fee", "span": "'
+            + text
+            + '"}'
+        ),
     )
-    assert found == {"why": "no fee", "span": "fee unpublished today", "basis": "inferred"}
+    assert inferred is not None
+    assert inferred["basis"] == "inferred"
+    assert inferred["why"] == "the notice does not state the fee"
+    explicit = reason_for_award(
+        _EXEMPT,
+        "870 MHz",
+        session=object(),
+        agent=_Agent(
+            '{"label": "licence-exempt", "reason": "not sold as an auction", "span": "' + _EXEMPT + '"}'
+        ),
+    )
+    assert explicit is not None
+    assert explicit["basis"] == "documented"
+    assert explicit["why"] == "not sold as an auction"

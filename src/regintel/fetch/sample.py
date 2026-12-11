@@ -347,7 +347,7 @@ def _record(
     if note:
         text = f"{text}; {note}"
     if obtained_via is None and sha:
-        obtained_via = "browser_download" if mode == "browser" else "http"
+        obtained_via = "browser_automation" if mode == "browser" else "http"
     exec_(
         session,
         """

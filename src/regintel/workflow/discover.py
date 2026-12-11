@@ -43,7 +43,18 @@ from regintel.workflow.engine import (
     save_checkpoint,
     set_run,
 )
-from regintel.workflow.reasons import reason_for
+from regintel.workflow.reasons import (
+    awards_from_index,
+    drop_sentences,
+    is_html,
+    is_spectrum_awards_index,
+    isolate_main,
+    map_award_pages,
+    reason_for_award,
+    repeated_sentences,
+    same_url,
+    verify_span,
+)
 
 SOURCE_KEY = re.compile(r"^[a-z0-9]+(\.[a-z0-9_]+)+$")
 JURISDICTION = re.compile(r"^[A-Z0-9-]{2,16}$")
@@ -507,19 +518,147 @@ def discover_reason(status: str | None, state: str | None) -> str | None:
     return status or "incomplete"
 
 
-def _reason_for_fetch(session: Session, fetched: dict, role: str, agent) -> dict | None:
-    uri = fetched.get("storage_uri")
-    body = read_storage_uri(str(uri)) if uri else None
-    if not body:
-        return None
-    return reason_for(
-        body,
-        fetched.get("media_type"),
-        role=role,
-        session=session,
-        agent=agent,
-        url=str(fetched.get("url") or ""),
+def _bodies(fetches: list[dict]) -> dict[str, bytes]:
+    bodies: dict[str, bytes] = {}
+    for row in fetches:
+        uri = row.get("storage_uri")
+        if not uri or row["url"] in bodies:
+            continue
+        body = read_storage_uri(str(uri))
+        if body:
+            bodies[row["url"]] = body
+    return bodies
+
+
+def _recon_row(recon: list[dict], url: str) -> dict | None:
+    for item in recon:
+        if item.get("disposition") == "fetched" and same_url(str(item.get("url") or ""), url):
+            return item
+    return None
+
+
+def _attach_award_reasons(
+    session: Session,
+    *,
+    seeds: tuple[Seed, ...],
+    by_url: dict[str, dict],
+    recon: list[dict],
+    gaps: list[dict],
+    claims: list[Claim],
+    agent,
+) -> None:
+    """One reason per award listed on a spectrum awards index. The index row stays empty."""
+    index_url = next(
+        (
+            seed.url
+            for seed in seeds
+            if seed.role == "index" and seed.url in by_url and is_spectrum_awards_index(seed.url)
+        ),
+        None,
     )
+    if index_url is None:
+        index_url = next((url for url in by_url if is_spectrum_awards_index(url)), None)
+    if index_url is None:
+        return
+    bodies = _bodies(list(by_url.values()))
+    index_body = bodies.get(index_url)
+    if not index_body:
+        return
+    awards = awards_from_index(index_body, index_url)
+    host_pages: list[tuple[str, str]] = []
+    isolated: dict[str, str] = {}
+    for url, row in by_url.items():
+        raw = bodies.get(url)
+        if not raw or not is_html(raw, row.get("media_type")):
+            continue
+        text = isolate_main(raw, row.get("media_type"))
+        isolated[url] = text
+        host_pages.append((_site(host_of(url)), text))
+    banned = repeated_sentences(host_pages)
+    for award in map_award_pages(awards, list(by_url.values()), bodies):
+        pages = [
+            page
+            for page in award["pages"]
+            if not same_url(str(page["url"]), index_url) and page.get("url") in bodies
+        ]
+        if not pages:
+            continue
+        chunks: list[str] = []
+        prepared: list[tuple[dict, str]] = []
+        for page in pages:
+            raw = bodies[str(page["url"])]
+            media = page.get("media_type")
+            if is_html(raw, media):
+                host_ban = banned.get(_site(host_of(str(page["url"]))), set())
+                text = drop_sentences(isolated.get(str(page["url"]), ""), host_ban)
+            else:
+                text = isolate_main(raw, media)
+            prepared.append((page, text))
+            if text:
+                chunks.append(text)
+        combined = "\n\n".join(chunks)
+        found = (
+            reason_for_award(combined, award["name"], session=session, agent=agent) if combined else None
+        )
+        target = _recon_row(recon, award["url"])
+        if target is None or target.get("role") == "index":
+            target = next(
+                (
+                    row
+                    for page, _text in prepared
+                    if (row := _recon_row(recon, str(page["url"]))) is not None and row.get("role") != "index"
+                ),
+                None,
+            )
+        if found is None:
+            what = award["url"] if target is None else str(target["url"])
+            gaps.append(
+                {
+                    "host": host_of(what),
+                    "http_status": 200,
+                    "what": what,
+                    "why": "reason_not_found",
+                }
+            )
+            if target is not None:
+                target["award"] = award["name"]
+            continue
+        holder = next(
+            (page for page, text in prepared if verify_span(found["span"], text)),
+            pages[0],
+        )
+        row = _recon_row(recon, str(holder["url"]))
+        if row is None or row.get("role") == "index":
+            row = target
+        if row is None:
+            continue
+        row["award"] = award["name"]
+        row["why"] = found["why"]
+        row["label"] = found["label"]
+        row["evidence_span"] = found["span"]
+        row["reason_basis"] = found["basis"]
+        when = _as_utc(holder["fetched_at"])
+        claims.append(
+            Claim(
+                statement=f"{found['why']}: {found['span']}"[:500],
+                basis=Basis.documented if found["basis"] == "documented" else Basis.inferred,
+                confidence=0.8 if found["basis"] == "documented" else 0.55,
+                evidence=(
+                    EvidenceRef(
+                        kind="document_span",
+                        object_sha256=str(holder["sha256"]),
+                        locator={"span": found["span"], "url": str(holder["url"])},
+                        url=str(holder["url"]),
+                        retrieved_at=when,
+                    ),
+                ),
+            )
+        )
+    for item in recon:
+        if item.get("role") == "index" or is_spectrum_awards_index(str(item.get("url") or "")):
+            item["why"] = None
+            item["evidence_span"] = None
+            item["reason_basis"] = None
 
 
 def _artifact_for(
@@ -607,35 +746,17 @@ def _artifact_for(
                 docs.append(DocRef(title=seed.label, url=seed.url, kind="other", retrieved_at=when))
             elif seed.role == "api_docs":
                 docs.append(DocRef(title=seed.label, url=seed.url, kind="api_docs", retrieved_at=when))
-            found = _reason_for_fetch(session, fetched, seed.role, agent)
             recon.append(
                 {
                     "disposition": "fetched",
                     "role": seed.role,
                     "url": seed.url,
-                    "why": None if found is None else found["why"],
-                    "evidence_span": None if found is None else found["span"],
+                    "why": None,
+                    "evidence_span": None,
                     "raw_object": fetched.get("sha256"),
-                    "reason_basis": None if found is None else found["basis"],
+                    "reason_basis": None,
                 }
             )
-            if found is not None:
-                claims.append(
-                    Claim(
-                        statement=f"{found['why']}: {found['span']}"[:500],
-                        basis=Basis.documented if found["basis"] == "documented" else Basis.inferred,
-                        confidence=0.8 if found["basis"] == "documented" else 0.55,
-                        evidence=(
-                            EvidenceRef(
-                                kind="document_span",
-                                object_sha256=str(fetched["sha256"]),
-                                locator={"span": found["span"], "url": seed.url},
-                                url=seed.url,
-                                retrieved_at=when,
-                            ),
-                        ),
-                    )
-                )
             continue
         blocked = _latest_observation(observations, seed.url)
         why = _gap_why(blocked)
@@ -658,6 +779,15 @@ def _artifact_for(
         claims.append(Claim(statement=f"Unfetched lead {seed.url}", basis=Basis.inferred, confidence=0.2))
         if why == "needs_desktop_browser":
             questions.append(f"needs_desktop_browser {seed.url}")
+    _attach_award_reasons(
+        session,
+        seeds=seeds,
+        by_url=by_url,
+        recon=recon,
+        gaps=gaps,
+        claims=claims,
+        agent=agent,
+    )
     index_fetched = any(seed.role == "index" and seed.url in by_url for seed in seeds)
     any_item = any(seed.role == "index_item" for seed in request.seeds)
     if index_fetched and not any_item:
